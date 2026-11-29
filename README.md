@@ -48,3 +48,31 @@ Existing database: run any migration you haven't run yet. They're all safe to ru
 ## Paywall
 Drill instructions live in the `drill_steps` table (migration 005). Coaches, families on a club's team (every club plan includes Home Drills and Recruiting)
 and families with Full Access ($4.99/month) can read them. Two free sample drills keep their steps in `app.js`.
+
+## Payments (Stripe) — update 031
+- **Clubs** get a 30-day free trial that starts when NextPass staff approve the club. After that the club admin picks a plan
+  (per team, Club 20, Club 50 or Unlimited), billed monthly or yearly (yearly = 2 months free). A club that hasn't paid is
+  **read-only**: everyone can still see everything, but nothing new can be added. While Stripe retries a failed payment the club keeps working.
+- **Families without a club** pay for Full Access: $4.99 per player a month, or $49.90 a year.
+- Only Stripe's webhook can turn paid access on or off. NextPass staff can make a club free in Approvals → Club plans and payments.
+- Code: `supabase/functions/billing` (checkout, billing page, plan changes, team count) and `supabase/functions/stripe-webhook`.
+  Stripe products and prices are created automatically the first time they're needed; nothing has to be set up in Stripe by hand.
+
+### Setting it up (test mode first)
+1. Create a Stripe account at stripe.com and leave it in **Test mode**.
+2. In Supabase, run `supabase/all_updates.sql` (or just `031_billing.sql`).
+3. Supabase → **Edge Functions** → *Deploy a new function* → *Via editor*. Name it `billing`, paste
+   `supabase/functions/billing/index.ts`, deploy. Do the same for `stripe-webhook` with `supabase/functions/stripe-webhook/index.ts`,
+   then open `stripe-webhook`'s settings and turn **off** *Verify JWT* (Stripe doesn't sign in to Supabase).
+4. Stripe → **Developers → Webhooks** → *Add endpoint*:
+   - URL: `https://acooqawdftsqbdrxgepc.supabase.co/functions/v1/stripe-webhook`
+   - Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
+     `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.upcoming`
+5. Supabase → **Edge Functions → Secrets**, add three secrets (never put these in the code or send them to anyone):
+   - `STRIPE_SECRET_KEY`: Stripe → Developers → API keys → *Secret key* (starts `sk_test_`)
+   - `STRIPE_WEBHOOK_SECRET`: the webhook endpoint's *Signing secret* (starts `whsec_`)
+   - `SITE_URL`: the site's address, e.g. `https://www.yoursite.com` (Stripe sends people back here)
+6. Test: sign in as a club admin → Pricing → *Choose …*, pay with card `4242 4242 4242 4242`, any future date and any CVC.
+   Card `4000 0000 0000 0341` is accepted at checkout but fails later, to test "payment failed".
+7. Going live: switch Stripe to live mode, make a live webhook endpoint (step 4), and replace `STRIPE_SECRET_KEY` and
+   `STRIPE_WEBHOOK_SECRET` with the live ones. Live products and prices are created automatically on the first checkout.

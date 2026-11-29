@@ -461,6 +461,7 @@ function snake(obj){
 function dbErr(error){
   const e = new Error(error.message || "Database error");
   e.code = (error.code === "42501" || /row-level security|permission denied/i.test(error.message||"")) ? "invalid_argument" : "unavailable";
+  if(error.code === "P0001" && error.message) e.userMessage = error.message;
   return e;
 }
 
@@ -533,6 +534,7 @@ async function loadMe(){
   const cid = S.me ? (S.me.role === "family" ? "fam:" + S.uid : S.me.role === "college" ? "college:" + S.uid : S.me.role === "pro" ? "pro:" + S.uid : S.me.clubId) : null;
   if(cid !== S.subClubId) subscribeClub(cid);
   fixView(); render();
+  if(S.billingBack){ const b = S.billingBack; S.billingBack = null; billingReturn(b); }
   loadSteps();
 }
 
@@ -566,6 +568,7 @@ async function loadKey(key){
   else if(key === "links") q = sb.from("family_links").select("*");
   else if(key === "teamCoaches") q = sb.from("team_coaches").select("*");
   else if(key === "teamCal") q = sb.rpc("team_calendar");
+  else if(key === "clubBilling"){ if(!S.owner) return; q = sb.rpc("platform_club_billing"); }
   else if(key === "homeSessions") q = sb.from("home_sessions").select("*").order("starts_at", {ascending:true}).limit(2000);
   /* the database's privacy rules pick the rows: profiles and family drills follow the player, not a club */
   else if(TABLE[key] && (fam || key === "members" || key === "profiles" || key === "assignments")) q = sb.from(TABLE[key]).select("*");
@@ -578,6 +581,7 @@ async function loadKey(key){
     if(key === "reactions"){ S.reactionsMissing = true; render(); return; } /* not there until database update 022 is run */
     if(key === "opps"){ S.oppsMissing = true; render(); return; } /* not there until database update 024 is run */
     if(key === "teamCal" || key === "homeSessions"){ S.calMissing = true; render(); return; } /* not there until database update 029 is run */
+    if(key === "clubBilling"){ S.clubBilling = []; return; } /* not there until database update 031 is run */
     S.notice = "Some data couldn't load. Reload the page to try again."; render(); return; }
   if(key === "club" && fam){ const before = JSON.stringify(S.clubs); S.clubs = (Array.isArray(data) ? data : []).map(camel); S.club = null; S.clubLoaded = true; if(before !== JSON.stringify(S.clubs)) loadSteps(); }
   else if(key === "club"){ const before = S.club && S.club.familyAccess, wasWaiting = clubWaiting(); S.club = data ? camel(data) : null; S.clubLoaded = true; if(S.club && before !== undefined && before !== S.club.familyAccess) loadSteps();
@@ -587,10 +591,11 @@ async function loadKey(key){
   else if(key === "shortlist") S.shortlist = (Array.isArray(data) ? data : []).map(camel);
   else if(key === "college") S.college = data ? camel(data) : null;
   else if(key === "pro"){ S.pro = data ? camel(data) : null; S.proLoaded = true; }
-  else if(key === "owner") S.owner = (data || []).length > 0;
+  else if(key === "owner"){ S.owner = (data || []).length > 0; if(S.owner) loadKey("clubBilling"); }
   else if(key === "scouts") S.scouts = (Array.isArray(data) ? data : []).map(camel);
   else if(key === "teamCoaches") S.teamCoaches = data || [];
   else if(key === "teamCal"){ S.teamCal = (Array.isArray(data) ? data : []).map(camel); S.calMissing = false; S.calReady = true; }
+  else if(key === "clubBilling") S.clubBilling = (Array.isArray(data) ? data : []).map(camel);
   else { if(key === "sessions") S.sessionsMissing = false; if(key === "reactions") S.reactionsMissing = false; if(key === "opps") S.oppsMissing = false; S[key] = data.map(camel); }
   if(key === "members" || key === "links"){
     const links = S.links || [];
@@ -709,6 +714,7 @@ function render(){
   else if(S.me && isStaff() && clubWaiting()) body = clubPending();
   else body = viewBody();
   const banners = (S.notice && !S.loading ? `<div class="banner">${esc(S.notice)}</div>` : "");
+  const strip = S.loading || S.publicPage || !S.me ? "" : billBanner();
   const ci = document.getElementById("chat-input");
   const keep = ci ? {v:ci.value, f:document.activeElement===ci, s:ci.selectionStart, e:ci.selectionEnd, ann:(document.getElementById("chat-ann")||{}).checked} : null;
   const th = document.getElementById("thread");
@@ -717,7 +723,7 @@ function render(){
   const pi = document.getElementById("pm-input"), pt = document.getElementById("pm-thread");
   const pkeep = pi ? {v:pi.value, f:document.activeElement===pi, s:pi.selectionStart, e:pi.selectionEnd, key:pt ? pt.dataset.key : ""} : null;
   const pAtBottom = !pt || (pt.scrollHeight - pt.scrollTop - pt.clientHeight < 60), pPrevScroll = pt ? pt.scrollTop : 0, pPrevKey = pt ? pt.dataset.key : null;
-  app.innerHTML = `<a class="skip" href="#main-content" data-act="skipMain">Skip to content</a>` + topbar() + `<main id="main-content" tabindex="-1">${banners}${body}</main>` + (!S.uid || S.publicPage ? siteFooter() : "");
+  app.innerHTML = `<a class="skip" href="#main-content" data-act="skipMain">Skip to content</a>` + topbar() + (strip ? `<div class="bill-strip">${strip}</div>` : "") + `<main id="main-content" tabindex="-1">${banners}${body}</main>` + (!S.uid || S.publicPage ? siteFooter() : "");
   setTitle();
   introMount(app);
   const ci2 = document.getElementById("chat-input");
@@ -1761,6 +1767,7 @@ function scoutApprovals(){
     <p class="small muted">New clubs, college coaches and pro scouts can't see any players until you approve them here. Check that the club is real, and that each person really works for the club, school or agency they name, before you approve.</p>
     ${pend.length ? `<div class="list">${pend.map(row).join("")}</div>` : `<p class="muted">Nobody is waiting.</p>`}
     ${rest.length ? `<details><summary class="small">Already decided (${rest.length})</summary><div class="list" style="margin-top:8px">${rest.map(row).join("")}</div></details>` : ""}
+    ${clubBillingList()}
   </div>`;
 }
 
@@ -2035,6 +2042,8 @@ function readHash(){
   if(PAGE_IDS.includes(h)){ S.publicPage = h; S.menuOpen = false; S.navQuiet = S.navOpen === "features" || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".nav-dd")); S.navOpen = null; S.publicSlug = null; S.pub = null; if(h !== "contact") S.contactSent = null; render(); window.scrollTo(0,0);
     if(h === "for-parents"){ const sec = document.getElementById("for-parents-sec"); if(sec){ sec.scrollIntoView({block:"start"}); sec.focus({preventScroll:true}); } }
     return; }
+  const bm = /^billing=(done|cancel|back)$/.exec(h);
+  if(bm){ try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} if(S.me) billingReturn(bm[1]); else S.billingBack = bm[1]; return; }
   if(h === "signin" || h === ""){ S.wantSignin = h === "signin"; S.publicPage = null; S.menuOpen = false; if(S.publicSlug){ S.publicSlug = null; S.pub = null; } render(); window.scrollTo(0,0); return; }
   if(h === "coach" || h === "parent" || h === "college" || h === "pro"){ savePortal(h === "coach" ? "coach" : h === "college" ? "college" : h === "pro" ? "pro" : "family"); S.publicPage = null; if(S.publicSlug){ S.publicSlug = null; S.pub = null; } if(!S.uid){ S.authMode = "signin"; } render(); return; }
   const m = /^profile-([a-z0-9]+)$/.exec(h);
@@ -2049,8 +2058,9 @@ function buyHomeCard(){
     <div class="row between"><h2 id="buy-home-h">Get Full Access: Home Drills and Recruiting</h2><span class="pill good">${free} free sample drills</span></div>
     <div><span class="price">${PRICES.family}</span> <span class="muted">${PRICES.familyPer}</span></div>
     <ul class="ticks">${FULL_ACCESS_LI}</ul>
-    <div><button class="btn primary" data-act="startPlan">Get Full Access for ${PRICES.family} a month</button></div>
-    <p class="small muted">Free when your player is on a club's team on ${APP_NAME}. Payments aren't connected in this version: this turns on Full Access without charging anything.</p>
+    ${intervalToggle()}
+    <div><button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${S.billInt === "year" ? `Get Full Access for ${money(FULL_YEAR)} a year` : `Get Full Access for ${PRICES.family} a month`}</button></div>
+    <p class="small muted">Per player without a club. Free when your player is on a club's team on ${APP_NAME}. Secure payment with Stripe; cancel any time.</p>
   </section>`;
 }
 function drillsView(){
@@ -2062,8 +2072,8 @@ function drillsView(){
     const kids = S.players.filter(p => (S.me.playerIds||[]).includes(p.id));
     recs = kids.map(k => recommendCard(k, {family:true, title: kids.length > 1 ? "Recommended for " + k.name : "Recommended for you"})).join("");
   }
-  const own = !staff && S.me.familyPlan && !(S.clubs || []).length;
-  if(own) recs = `<div class="card row between buy-on"><span><b>Full Access is on</b> <span class="muted">· ${PRICES.family} ${PRICES.familyPer}</span></span><button class="btn ghost sm" data-act="cancelPlan">Cancel</button></div>` + recs;
+  const own = !staff && S.me.familyPlan;
+  if(own) recs = `<div class="card row between buy-on"><span><b>Full Access is on</b> <span class="muted">· ${S.me.familyInterval === "year" ? "billed yearly" : "billed monthly"}${S.me.familyPeriodEnd ? ` · ${S.me.familyCancelAtPeriodEnd ? "ends" : "renews"} ${fmtDate(new Date(S.me.familyPeriodEnd).toLocaleDateString("en-CA"))}` : ""}</span>${S.me.familyBillingStatus === "past_due" ? `<br><span class="small" style="color:var(--warn)">Your last payment didn't go through. Update your card to keep Full Access.</span>` : ""}${(S.clubs || []).length ? `<br><span class="small muted">Your player is on a club's team, so Full Access is already included. You can cancel in Manage billing.</span>` : ""}</span>${S.me.stripeCustomerId ? `<button class="btn ghost sm" data-act="billPortal">Manage billing</button>` : ""}</div>` + recs;
   return `<div class="row between"><div class="stack" style="gap:4px"><h1>Home Drills</h1><p class="muted small">${staff?"Solo drills for home practice, plus any your club adds. For team practices, see Training → Team Drills.":"Drills you can do at home with a ball and a little space."}</p></div>
     ${staff?`<button class="btn primary" data-act="modal" data-m="drill">Add club drill</button>`:""}</div>
   ${recs}
@@ -2074,14 +2084,15 @@ function drillsView(){
 function plansView(){
   const staff = isStaff();
   return `<div class="stack" style="gap:4px"><h1>Pricing</h1><p class="muted">${staff ? "Every family on your teams gets Home Drills and Recruiting with your plan." : "Full Access is free when your player is on a club's team."}</p></div>
-  ${staff ? planSummary() : ""}
+  ${staff ? billingCard() : ""}
+  ${intervalToggle()}
   <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, staff)).join("")}</div>
   ${clubIncludes()}
   <div class="grid3 plans3">
     <div class="card plan">
       <span class="pill good" style="align-self:flex-start">For players without a club</span>
       <h2>Full Access</h2>
-      <div><span class="price">${PRICES.family}</span> <span class="muted">${PRICES.familyPer}</span></div>
+      <div>${S.billInt === "year" ? `<span class="price">${money(FULL_YEAR)}</span> <span class="muted">per year, per player</span>` : `<span class="price">${PRICES.family}</span> <span class="muted">${PRICES.familyPer}</span>`}</div>
       <p class="small muted">Included free for every family on a club's team.</p>
       <ul>${FULL_ACCESS_LI}</ul>
     </div>
@@ -2089,13 +2100,16 @@ function plansView(){
 }
 
 function clubPlanCard(k, staff){
-  const P = planOf(k), pi = staff ? planInfo() : null, cur = pi && pi.plan === k, admin = staff && isAdmin(), fits = !pi || planFits(k, pi.n);
+  const P = planOf(k), pi = staff ? planInfo() : null, admin = staff && isAdmin(), fits = !pi || planFits(k, pi.n), yr = S.billInt === "year";
+  const cb = staff ? clubBill() : {}, cur = !!(pi && pi.plan === k && (cb.subLive || cb.comped));
   return `<div class="card plan${cur ? " featured" : ""}">
-    <div class="row between"><span class="pill plain">${P.cap ? `Up to ${P.cap} teams` : k === "team" ? "Pay per team" : "Unlimited teams"}</span>${cur ? `<span class="pill good">✓ Your plan</span>` : ""}</div>
+    <div class="row between"><span class="pill plain">${P.cap ? `Up to ${P.cap} teams` : k === "team" ? "Pay per team" : "Unlimited teams"}</span>${cur ? `<span class="pill good">✓ Your plan${cb.subLive ? cb.interval === "year" ? ", yearly" : ", monthly" : ""}</span>` : ""}</div>
     <h2>${P.name}</h2>
-    <div><span class="price">${money(P.price)}</span> <span class="muted">${P.per}</span></div>
-    <p class="small ${pi ? "" : "muted"}">${pi ? (fits ? `For your ${pi.n} team${pi.n === 1 ? "" : "s"}: <b>${money(planCost(k, pi.n))}</b> a month.` : `Your club has ${pi.n} teams, more than this plan includes.`) : P.note}</p>
-    <div style="margin-top:auto">${staff ? (admin && !cur && fits ? `<button class="btn${pi.best === k ? " primary" : ""}" data-act="setPlan" data-id="${k}">Switch to ${P.short}</button>` : "")
+    <div><span class="price">${money(yr ? P.price * 10 : P.price)}</span> <span class="muted">${yr ? P.per.replace("per month", "per year") : P.per}</span></div>
+    <p class="small ${pi ? "" : "muted"}">${pi ? (fits ? `For your ${pi.n} team${pi.n === 1 ? "" : "s"}: <b>${money(planCost(k, pi.n) * (yr ? 10 : 1))}</b> a ${yr ? "year" : "month"}.` : `Your club has ${pi.n} teams, more than this plan includes.`) : yr ? "2 months free compared with paying monthly." : P.note}</p>
+    <div style="margin-top:auto">${staff ? (admin && fits && !cb.comped && !(cur && cb.interval === S.billInt) ? (cb.subLive
+          ? `<button class="btn" data-act="planChange" data-id="${k}">${cur ? `Switch to ${yr ? "yearly" : "monthly"}` : `Switch to ${P.short}`}</button>`
+          : `<button class="btn${pi.best === k ? " primary" : ""}" data-act="checkout" data-kind="club" data-plan="${k}">Choose ${P.short}</button>`) : "")
       : `<button type="button" class="btn${k === "t20" ? " primary" : ""}" data-act="pickPortal" data-id="coach">Start your club</button>`}</div>
   </div>`;
 }
@@ -2116,6 +2130,7 @@ function clubView(){
       <div class="row between"><h2>${esc(S.club.name)}</h2>${admin?`<button class="btn sm" data-act="modal" data-m="clubSettings">Edit</button>`:""}</div>
       <p>Coach join code: <span class="code">${esc(S.club.code)}</span> <button class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button> <button class="btn ghost sm" data-act="copy" data-text="${esc(coachInviteUrl())}" data-label="Coach invite link">Copy invite link</button></p>
       <p>Home Drills and Recruiting: <b>included for every family on your teams</b></p>
+      ${billLine()}
       ${(() => { const pi = planInfo(); return `<p>Plan: <b>${planName(pi.plan)}</b> · ${money(pi.cost)} a month for ${pi.n} team${pi.n === 1 ? "" : "s"}${pi.cap ? ` (up to ${pi.cap})` : ""}</p>${pi.best !== pi.plan && pi.save > 0 ? `<p class="small"><b>Tip:</b> ${planName(pi.best)} would save you ${money(pi.save)} a month. <button class="btn ghost sm" data-act="go" data-view="plans">Compare plans</button></p>` : ""}`; })()}
       <p class="muted small">${fams.length} famil${fams.length===1?"y":"ies"} connected.</p>
     </div>
@@ -2290,9 +2305,7 @@ const MODALS = {
     <div class="row"><button class="btn primary" type="submit">Add drill</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`,
   clubSettings: () => { const pi = planInfo(); return `<h2>Club settings</h2><form data-form="clubSettings">
     <label class="f" for="c-name">Club name<input type="text" id="c-name" name="name" required maxlength="80" value="${esc(S.club.name)}"></label>
-    <fieldset class="stack" style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:8px">Plan</legend>
-      ${PLANS.map(P => { const fits = planFits(P.k, pi.n); return `<label class="choice${fits ? "" : " off"}" for="pl-${P.k}"><input type="radio" id="pl-${P.k}" name="plan" value="${P.k}" ${pi.plan === P.k ? "checked" : ""} ${fits ? "" : "disabled"}><span><b>${P.name}: ${money(P.price)} ${P.per}</b><br><span class="small muted">${fits ? `With your ${pi.n} team${pi.n === 1 ? "" : "s"}: ${money(planCost(P.k, pi.n))} a month.${pi.best === P.k && pi.plan !== P.k ? " The cheapest for your club." : ""}` : `Includes up to ${P.cap} teams; your club has ${pi.n}.`}</span></span></label>`; }).join("")}
-    </fieldset>
+    <p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>
 
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`; },
   addChild: () => `<h2>Add a player</h2><form data-form="addChild">
@@ -2502,7 +2515,7 @@ const MODALS = {
 
 /* ---------- actions ---------- */
 const ACTS = {
-  go: (ds, el) => { S.calSession = null; S.view = ds.view === "chat" ? "messages" : ds.view; if(ds.view === "chat") S.msgKind = "team"; S.preview = false; S.menuOpen = false; S.navOpen = null; S.navQuiet = !!(el && el.closest && el.closest(".nav-dd"));
+  go: (ds, el) => { if(el && el.closest && el.closest(".modal")) closeModal(); S.calSession = null; S.view = ds.view === "chat" ? "messages" : ds.view; if(ds.view === "chat") S.msgKind = "team"; S.preview = false; S.menuOpen = false; S.navOpen = null; S.navQuiet = !!(el && el.closest && el.closest(".nav-dd"));
     if(ds.team){ S.teamFilter = ds.team; S.view = "roster"; }
     if(ds.sec) S.rsec = ds.sec; if(S.publicPage){ S.publicPage = null; try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} } window.scrollTo(0,0); render(); },
   open: ds => { S.playerId = ds.id; S.view = "player"; S.preview = false; S.chartSkill = "overall"; S.ptab = "dev"; S.recSec = null; window.scrollTo(0,0); render(); },
@@ -2527,7 +2540,7 @@ const ACTS = {
   },
   unassign: async ds => { await save(() => S.db.doc("assignments/" + ds.id).delete(), "Drill removed"); },
   delDrill: async ds => { await save(() => S.db.doc("drills/" + ds.id).delete(), "Drill deleted"); },
-  delTeam: async ds => { if(S.teamFilter === ds.id) S.teamFilter = "all"; await save(() => S.db.doc("teams/" + ds.id).delete(), "Team deleted"); },
+  delTeam: async ds => { if(S.teamFilter === ds.id) S.teamFilter = "all"; if(await save(() => S.db.doc("teams/" + ds.id).delete(), "Team deleted")) billSync(); },
   delReview: async (ds, el) => {
     await save(() => S.db.doc("reviews/" + ds.id).delete(), "Review deleted");
   },
@@ -2553,8 +2566,6 @@ const ACTS = {
     const ok = await save(() => rpc("decide_request", {rid:ds.id, approve:false, tid:null}), "Request declined");
     if(ok) refreshAll();
   },
-  startPlan: async () => { await save(() => S.db.doc("members/" + S.uid).update({familyPlan:"full", planStarted:today()}), "Full Access is on"); },
-  cancelPlan: async () => { await save(() => S.db.doc("members/" + S.uid).update({familyPlan:null}), "Full Access cancelled"); },
   buyHome: () => {   /* coaches (family preview) see Pricing; families go to the purchase option on Home Drills */
     ACTS.go({view: isStaff() ? "plans" : "drills"});
     const c = document.getElementById("buy-home"); if(c){ c.scrollIntoView({block:"start"}); c.focus({preventScroll:true}); }
@@ -2572,10 +2583,6 @@ const ACTS = {
   exitPublic: () => { try { history.replaceState(null, "", location.pathname + location.search); } catch(_){ try { location.hash = ""; } catch(__){} } S.publicSlug = null; S.pub = null; render(); },
   delPhoto: async ds => { const p = S.players.find(x=>x.id===ds.id); if(p) await saveProfile(p, {photo:null}, "Photo removed"); },
   slFilter: ds => { S.slFilter = ds.id; render(); },
-  setPlan: async ds => { if(!isAdmin()) return; const plan = planOf(ds.id).k;
-    if(!planFits(plan, (S.teams || []).length)){ toast("Your club has more teams than that plan includes.", true); return; }
-    const ok = await save(() => S.db.doc("clubs/" + S.club.id).update({plan}), "You're now on " + planName(plan));
-    if(ok){ S.club = {...S.club, plan}; render(); schedule("club"); } },
   scoutClear: () => { S.scout = {f:{}}; runScout(); },
   rsec: ds => { S.rsec = ds.id; render(); },
   rview: ds => { S.rview = ds.id; render(); },
@@ -2718,7 +2725,7 @@ const FORMS = {
     if(pi.cap && pi.n >= pi.cap){ toast(`Your plan includes up to ${pi.cap} teams. Switch to a bigger plan to add more.`, true); return; }
     closeModal(); const id = crypto.randomUUID();
     const ok = await save(() => S.db.collection("teams").doc(id).set({clubId:S.me.clubId, name:fd.get("name").trim(), ageGroup:fd.get("age").trim(), createdAt:Date.now()}), "Team added. You're its coach.");
-    if(ok){ await loadKey("teams"); await setTeamCoach(id, S.uid, true); }
+    if(ok){ await loadKey("teams"); await setTeamCoach(id, S.uid, true); billSync(); }
   },
   editPlayer: async (fd, form) => {
     closeModal();
@@ -2854,8 +2861,8 @@ const FORMS = {
     closeModal();
     await save(() => S.db.collection("comments").doc().set({clubId:S.me.clubId, playerId:form.dataset.id, kind:fd.get("kind")==="comment"?"comment":"reference", text:String(fd.get("text")).trim(), authorId:S.uid, authorName:S.me.name||"", authorTitle:String(fd.get("title")||"").trim(), date:today(), createdAt:Date.now()}), "Posted");
   },
-  clubSettings: async fd => { closeModal(); const plan = planOf(fd.get("plan")).k;
-    const ch = {name:fd.get("name").trim(), familyAccess:"included", plan};
+  clubSettings: async fd => { closeModal();
+    const ch = {name:fd.get("name").trim(), familyAccess:"included"};
     const ok = await save(() => S.db.doc("clubs/" + S.club.id).update(ch), "Club updated");
     if(ok){ S.club = {...S.club, ...ch}; render(); schedule("club"); } }
 };
@@ -3082,7 +3089,7 @@ document.addEventListener("change", ev => {
 
 /* ---------- public site pages (menu next to the logo) ---------- */
 const PRICES = {family:"$4.99", familyPer:"per month, per player"};
-const money = n => "$" + n.toFixed(2).replace(/\.00$/, "");
+const money = n => "$" + n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2}).replace(/\.00$/, "");
 /* club plans: every one includes everything for players and coaches; they differ only in teams */
 const PLANS = [
   {k:"team", name:"Club (per team)", short:"Club", price:9.99, cap:null, per:"per team, per month", note:"10 teams: $99.90 a month."},
@@ -3526,13 +3533,14 @@ function pagePricing(){
   return `<section class="page-hero stack"><span class="eyebrow">Pricing</span>
     <h1>Simple plans for clubs and families</h1>
     <p class="lead">Every club plan includes everything for players and coaches. Pay per team, or pick a plan for 20, 50 or unlimited teams. College coaches and pro scouts are free.</p></section>
+  ${intervalToggle()}
   <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, false)).join("")}</div>
   ${clubIncludes()}
   <div class="grid2 plans3">
     <div class="card plan">
       <span class="pill good" style="align-self:flex-start">For players without a club</span>
       <h2>Full Access</h2>
-      <div><span class="price">${PRICES.family}</span> <span class="muted">${PRICES.familyPer}</span></div>
+      <div>${S.billInt === "year" ? `<span class="price">${money(FULL_YEAR)}</span> <span class="muted">per year, per player</span>` : `<span class="price">${PRICES.family}</span> <span class="muted">${PRICES.familyPer}</span>`}</div>
       <p class="small muted">Included free for every family on a club's team.</p>
       <ul>${FULL_ACCESS_LI}</ul>
       <p class="small muted">Always free: latest review, ratings, profile and team chat.</p>
@@ -4811,6 +4819,7 @@ async function onSession(session, event){
   if(location.hash === "#pro") savePortal("pro");
   try { S.invite = JSON.parse(localStorage.getItem("np-invite") || "null"); } catch(_){ S.invite = null; }
   if(readInviteHash(location.hash.slice(1))){ S.authMode = "signup"; try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} }
+  { const bm = /^#billing=(done|cancel|back)$/.exec(location.hash); if(bm){ S.billingBack = bm[1]; try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} } }
   if(!cfg.supabaseUrl || !cfg.supabaseKey || /YOUR_/.test(cfg.supabaseUrl + cfg.supabaseKey)){
     S.loading = false; S.noConfig = true; render(); return;
   }
@@ -5188,3 +5197,130 @@ function scoutHome(){
 }
 ACTS.homeReview = () => { S.ptab = "dev"; ACTS.go({view:"home"}); };
 ACTS.homeDrills = () => { S.sessTab = "plan"; ACTS.go({view:"sessions"}); };
+
+
+/* ---------- payments with Stripe ----------
+   Checkout, the billing page and plan changes run in the "billing" Supabase function; only
+   Stripe's webhook turns paid access on and off (database update 031). Clubs get a 30-day
+   trial; an unpaid club is read-only. Prices: monthly, or yearly with 2 months free. */
+const LIVE_BILL = ["active", "trialing", "past_due"];
+const FULL_YEAR = 49.9;
+function clubBill(){
+  const c = S.club || {}, end = c.trialEndsAt ? new Date(c.trialEndsAt).getTime() : 0;
+  const comped = c.billingStatus === "comped", subLive = LIVE_BILL.includes(c.billingStatus);
+  const trialLeft = end > Date.now() ? Math.ceil((end - Date.now()) / 864e5) : 0;
+  return {c, comped, subLive, trialLeft, trialEnd:end, interval:c.billingInterval || "month", pastDue:c.billingStatus === "past_due",
+    ending:!!c.cancelAtPeriodEnd, periodEnd:c.currentPeriodEnd ? new Date(c.currentPeriodEnd).getTime() : 0,
+    known:"billingStatus" in c, paid:c.status !== "approved" || !("billingStatus" in c) || comped || subLive || end > Date.now()};
+}
+const billDate = ms => fmtDate(new Date(ms).toLocaleDateString("en-CA"));
+function intervalToggle(){
+  const y = S.billInt === "year";
+  return `<div class="bill-int" role="group" aria-label="Billing period">
+    <button type="button" class="btn sm${y ? "" : " on"}" data-act="billInt" data-id="month" aria-pressed="${!y}">Monthly</button>
+    <button type="button" class="btn sm${y ? " on" : ""}" data-act="billInt" data-id="year" aria-pressed="${y}">Yearly <span class="bill-save">2 months free</span></button></div>`;
+}
+/* one line on the Club page */
+function billLine(){
+  const b = clubBill(); if(!b.known) return "";
+  const txt = b.comped ? `Billing: <b>free</b>, set by ${APP_NAME}`
+    : b.subLive ? `Billing: <b>${b.interval === "year" ? "yearly" : "monthly"}</b>${b.pastDue ? ` · <span style="color:var(--warn)">last payment failed</span>` : ""}${b.periodEnd ? ` · ${b.ending ? "ends" : "renews"} ${billDate(b.periodEnd)}` : ""}`
+    : b.trialLeft ? `Free trial: <b>${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left</b>`
+    : `Billing: <b style="color:var(--warn)">no plan, read-only</b>`;
+  return `<p>${txt}${isAdmin() ? ` <button class="btn ghost sm" data-act="go" data-view="plans">Pricing</button>` : ""}</p>`;
+}
+/* the club's payment status on the Pricing page */
+function billingCard(){
+  const b = clubBill(), pi = planInfo(), admin = isAdmin();
+  if(!b.known) return planSummary();
+  let head, body = "", acts = "";
+  if(b.comped){ head = `${APP_NAME} has made your club free`; body = `No payment needed. You're on ${planName(pi.plan)}.`; }
+  else if(b.subLive){
+    head = `${planName(pi.plan)}, billed ${b.interval === "year" ? "yearly" : "monthly"}`;
+    body = b.pastDue ? `Your last payment didn't go through. Stripe will try again; update your card so the club keeps running.`
+      : b.c.billingStatus === "trialing" && b.trialEnd > Date.now() ? `Free trial until ${billDate(b.trialEnd)}. Your card is charged after that.`
+      : b.periodEnd ? `${b.ending ? "Cancelled. Your plan ends on" : "Renews on"} ${billDate(b.periodEnd)}.` : "";
+    if(admin && b.c.stripeCustomerId) acts = `<button class="btn${b.pastDue ? " primary" : ""}" data-act="billPortal">${b.pastDue ? "Update card" : "Manage billing"}</button>`;
+  } else if(b.trialLeft){
+    head = `Free trial: ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left`;
+    body = `Your trial ends on ${billDate(b.trialEnd)}. ${admin ? "Choose a plan below to keep everything running. You won't be charged until the trial ends." : "Your club admin chooses a plan."}`;
+  } else {
+    head = "Your club is read-only";
+    body = admin ? "Your trial or plan has ended. Everyone can still see everything, but nothing new can be added. Choose a plan below to unlock the club." : "Your trial or plan has ended. Everyone can still see everything, but nothing new can be added until your club admin chooses a plan.";
+  }
+  return `<section class="card stack bill-card${b.paid && !b.pastDue ? "" : " bill-warn"}" aria-labelledby="bill-h">
+    <h2 id="bill-h">${head}</h2>${body ? `<p>${body}</p>` : ""}
+    <p class="small muted">${pi.n} team${pi.n === 1 ? "" : "s"}${pi.cap ? ` of ${pi.cap}` : ""}.${admin ? "" : " Only the club admin can change the plan."}</p>
+    ${acts ? `<div class="row">${acts}</div>` : ""}</section>`;
+}
+/* top-of-page notices: trial ending, payment failed, read-only */
+function billBanner(){
+  if(isScout()) return "";
+  if(!isStaff()){
+    const ro = (S.clubs || []).filter(c => c.readOnly);
+    return ro.length ? `<div class="banner bill-banner" role="status"><span><b>Read-only right now:</b> ${esc(ro.map(c => c.name).join(", "))}. You can still see everything, but nothing new can be added until the club renews its plan.</span></div>` : "";
+  }
+  if(!S.club || S.club.status !== "approved") return "";
+  const b = clubBill(), admin = isAdmin(), btn = l => admin && S.view !== "plans" ? ` <button class="btn sm" data-act="go" data-view="plans">${l}</button>` : "";
+  if(!b.known || b.comped) return "";
+  if(!b.paid) return `<div class="banner bill-banner warn" role="status"><span><b>${esc(S.club.name)} is read-only.</b> ${admin ? "Choose a plan to add reviews, drills, sessions and messages again." : "Everyone can still see everything, but nothing new can be added until your club admin chooses a plan."}</span>${btn("Choose a plan")}</div>`;
+  if(admin && b.pastDue) return `<div class="banner bill-banner warn" role="status"><span><b>Your last payment didn't go through.</b> Update your card to keep the club running.</span>${S.club.stripeCustomerId ? ` <button class="btn sm" data-act="billPortal">Update card</button>` : ""}</div>`;
+  if(admin && !b.subLive && b.trialLeft && b.trialLeft <= 7) return `<div class="banner bill-banner" role="status"><span><b>Your free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}.</b> Choose a plan to keep everything running.</span>${btn("Choose a plan")}</div>`;
+  return "";
+}
+/* the billing function */
+async function billing(body){
+  if(!sb || !sb.functions) throw Object.assign(new Error("x"), {userMessage:"Payments aren't switched on yet."});
+  const {data, error} = await sb.functions.invoke("billing", {body});
+  if(error){
+    let msg = "";
+    try { const j = await error.context.json(); msg = j && j.error; } catch(_){}
+    throw Object.assign(new Error(msg || error.message), {userMessage: msg || `Payments aren't switched on yet. The ${APP_NAME} team is finishing the connection to Stripe.`});
+  }
+  if(data && data.error) throw Object.assign(new Error(data.error), {userMessage:data.error});
+  return data || {};
+}
+ACTS.billInt = ds => { S.billInt = ds.id === "year" ? "year" : "month"; render(); const b = document.querySelector(`[data-act="billInt"][data-id="${S.billInt}"]`); if(b) b.focus(); };
+ACTS.checkout = async (ds, el) => {
+  if(el){ el.disabled = true; el.dataset.label = el.textContent; el.textContent = "Opening secure checkout…"; }
+  try { const r = await billing({action:"checkout", kind:ds.kind, plan:ds.plan, interval:S.billInt === "year" ? "year" : "month"}); if(r.url) location.href = r.url; }
+  catch(e){ toast(errMsg(e), true); if(el){ el.disabled = false; el.textContent = el.dataset.label; } }
+};
+ACTS.billPortal = async (ds, el) => {
+  if(el){ el.disabled = true; }
+  try { const r = await billing({action:"portal"}); if(r.url) location.href = r.url; }
+  catch(e){ toast(errMsg(e), true); if(el) el.disabled = false; }
+};
+ACTS.planChange = ds => {
+  const P = planOf(ds.id), yr = S.billInt === "year", n = (S.teams || []).length;
+  const cost = money(planCost(P.k, n) * (yr ? 10 : 1)) + (yr ? " a year" : " a month");
+  openModal(`<h2>Switch to ${esc(P.name)}, billed ${yr ? "yearly" : "monthly"}?</h2>
+    <p>For your ${n} team${n === 1 ? "" : "s"}: <b>${cost}</b>.</p>
+    <p class="small muted">Stripe adjusts your next invoice for the part of this billing period that's left.</p>
+    <div class="row"><button class="btn primary" data-act="planChangeGo" data-id="${P.k}">Switch plan</button><button class="btn" data-act="close">Cancel</button></div>`);
+};
+ACTS.planChangeGo = async (ds, el) => {
+  if(el) el.disabled = true;
+  const ok = await save(() => billing({action:"change", plan:ds.id, interval:S.billInt === "year" ? "year" : "month"}), "Plan changed");
+  closeModal(); if(ok){ await loadKey("club"); render(); }
+};
+/* per-team plans: keep the number of teams on the subscription in step (quietly) */
+function billSync(){ const b = clubBill(); if(isAdmin() && b.subLive && planOf(S.club.plan).k === "team") billing({action:"sync"}).catch(() => {}); }
+/* back from Stripe: the webhook can take a few seconds */
+function billingReturn(kind){
+  if(kind === "cancel"){ toast("Checkout cancelled. Nothing was charged."); return; }
+  if(kind === "done") toast("Thanks! Your payment is set up. It can take a few seconds to show here.");
+  S.view = isStaff() ? "plans" : "drills"; render();
+  let n = 0;
+  const again = async () => { n++; if(isStaff()) await loadKey("club"); else await loadMe(); render(); if(n < 6) setTimeout(again, 2500); };
+  setTimeout(again, 1500);
+}
+/* NextPass staff: who pays for what, and making a club free */
+function clubBillingList(){
+  const all = S.clubBilling || []; if(!all.length) return "";
+  const st = c => c.billingStatus === "comped" ? "Free" : LIVE_BILL.includes(c.billingStatus) ? `${planName(c.plan)} · ${c.billingInterval === "year" ? "yearly" : "monthly"}${c.billingStatus === "past_due" ? " · payment failed" : c.billingStatus === "trialing" ? " · trial" : ""}`
+    : c.trialEndsAt && new Date(c.trialEndsAt).getTime() > Date.now() ? `Trial until ${billDate(new Date(c.trialEndsAt).getTime())}` : c.status === "approved" ? "No plan (read-only)" : "Not approved";
+  return `<details><summary class="small">Club plans and payments (${all.length})</summary><div class="list" style="margin-top:8px">${all.map(c => `<div class="row between"><span><b>${esc(c.name)}</b> <span class="small muted">· ${c.teams} team${c.teams === 1 ? "" : "s"} · ${esc(st(c))}</span></span>
+      <button class="btn ghost sm" data-act="clubFree" data-id="${esc(c.id)}" data-free="${c.billingStatus === "comped" ? "0" : "1"}">${c.billingStatus === "comped" ? "Remove free" : "Make free"}</button></div>`).join("")}</div></details>`;
+}
+ACTS.clubFree = async ds => { if(await save(() => rpc("set_club_free", {cid:ds.id, free:ds.free === "1"}), ds.free === "1" ? "Club made free" : "Free removed")){ await loadKey("clubBilling"); if(S.club && S.club.id === ds.id) await loadKey("club"); render(); } };

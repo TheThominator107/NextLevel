@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="23">
+<html lang="en" data-i18nv="24">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1534,6 +1534,22 @@ tbody td{padding-top:14px;padding-bottom:14px}
 .home-card .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .home-alert{gap:12px;flex-wrap:wrap;border-left:4px solid #c4471c}
 .home-alert p{margin:0}
+
+/* payments: monthly / yearly switch, status card, notices */
+.bill-int{display:inline-flex;align-self:flex-start;gap:0;border:1px solid var(--line);border-radius:8px;padding:3px;background:var(--surface)}
+.bill-int .btn{border:0;background:transparent;color:var(--muted);border-radius:6px;min-height:38px}
+.bill-int .btn.on{background:var(--kit-navy);color:#ffffff}
+:root[data-theme="dark"] .bill-int .btn.on{background:#3b5998}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .bill-int .btn.on{background:#3b5998} }
+.bill-save{font-size:.75rem;font-weight:700;margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--good-soft);color:var(--good)}
+.bill-int .btn.on .bill-save{background:rgba(255,255,255,.18);color:#ffffff}
+.bill-card{border-left:4px solid var(--good)}
+.bill-card.bill-warn{border-left-color:#c4471c}
+.bill-card h2{margin:0}
+.bill-card p{margin:0}
+.bill-strip{background:var(--warn-soft);border-bottom:1px solid var(--line)}
+.bill-strip .bill-banner{max-width:1120px;margin:0 auto;padding:10px 20px;background:none;border-radius:0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bill-strip .bill-banner.warn{box-shadow:inset 4px 0 0 #c4471c}
 
 /* View session: the team's practice plan, read-only */
 .vs-head .cal-kind{align-self:flex-start}

@@ -118,3 +118,81 @@
 6685|{0} unirse a un equipo.
 6686|{0} · {1} min
 6687|{0}{1} de {2} esta semana
+# Payments (Nov 29)
+6688|, mensual
+6689|, establecido por {0}
+6690|, anual
+6691|2 meses gratis
+6692|2 meses gratis en comparación con pagar mes a mes.
+6693|Periodo de facturación
+6694|Facturación:
+6695|Cancelado. Tu plan termina el
+6696|Pago cancelado. No se cobró nada.
+6697|Elegir un plan
+6698|Elige un plan abajo para que todo siga funcionando. No se te cobrará hasta que termine la prueba.
+6699|Elige un plan para volver a añadir evaluaciones, ejercicios, sesiones y mensajes.
+6700|Elige un plan para que todo siga funcionando.
+6701|Elegir {0}
+6702|Club marcado como gratis
+6703|Planes y pagos de los clubes ({0})
+6704|Todos pueden seguir viéndolo todo, pero no se puede añadir nada nuevo hasta que el administrador del club elija un plan.
+6705|Ya no es gratis
+6706|Prueba gratis hasta el {0}. Después se cobra a tu tarjeta.
+6707|Prueba gratis:
+6708|Prueba gratis: quedan {0} día{1}
+6709|Obtener Acceso completo por {0} al año
+6710|Marcar como gratis
+6711|Gestionar la facturación
+6712|Mensual
+6713|No hace falta pagar. Estás en {0}.
+6714|Sin plan (solo lectura)
+6715|Abriendo el pago seguro…
+6716|Los pagos todavía no están activados.
+6717|Los pagos todavía no están activados. El equipo de {0} está terminando la conexión con Stripe.
+6718|Por jugador sin club. Gratis cuando tu jugador está en un equipo de un club en {0}. Pago seguro con Stripe; cancela cuando quieras.
+6719|Plan cambiado
+6720|Quitar gratis
+6721|Se renueva el
+6722|Stripe ajusta tu próxima factura por la parte que queda de este periodo.
+6723|Cambiar de plan
+6724|¿Cambiar a {0}, con facturación {1}?
+6725|¡Gracias! Tu pago está configurado. Puede tardar unos segundos en aparecer aquí.
+6726|Prueba hasta el {0}
+6727|Actualizar tarjeta
+6728|Actualiza tu tarjeta para que el club siga funcionando.
+6729|Anual
+6730|El administrador de tu club elige un plan.
+6731|Tu club está en solo lectura
+6732|Tu prueba gratis termina en {0} día{1}.
+6733|Tu último pago no se pudo completar.
+6734|Tu último pago no se pudo completar. Stripe lo volverá a intentar; actualiza tu tarjeta para que el club siga funcionando.
+6735|Tu último pago no se pudo completar. Actualiza tu tarjeta para mantener el Acceso completo.
+6736|Tu jugador está en un equipo de un club, así que el Acceso completo ya está incluido. Puedes cancelarlo en Gestionar la facturación.
+6737|Tu prueba termina el {0}. {1}
+6738|Tu prueba o tu plan ha terminado. Todos pueden seguir viéndolo todo, pero no se puede añadir nada nuevo hasta que el administrador del club elija un plan.
+6739|Tu prueba o tu plan ha terminado. Todos pueden seguir viéndolo todo, pero no se puede añadir nada nuevo. Elige un plan abajo para desbloquear el club.
+6740|al mes
+6741|al año
+6743|están
+6744|facturación mensual
+6745|facturación anual
+6751|termina
+6752|gratis
+6753|el último pago falló
+6755|mensual
+6756|sin plan, solo lectura
+6758|al año
+6759|al año, por jugador
+6760|se renueva
+6763|anual
+6764|quedan {0} día{1}
+6765|{0} ha hecho gratis tu club
+6766|{0} está en solo lectura.
+6767|{0} en solo lectura ahora mismo. Todos pueden seguir viéndolo todo, pero no se puede añadir nada nuevo hasta que el club renueve su plan.
+6769|{0}, facturación {1}
+6770|· el pago falló
+6771|· prueba
+6772|· {0} equipo{1} · {2}
+6773|✓ Tu plan{0}
+6774|Solo lectura ahora mismo:
+6775|{0}. Todos pueden seguir viéndolo todo, pero no se puede añadir nada nuevo hasta que el club renueve su plan.

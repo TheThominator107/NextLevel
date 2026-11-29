@@ -1,0 +1,228 @@
+// NextPass: billing (Supabase Edge Function)
+// Starts Stripe Checkout, opens Stripe's billing page, changes a club's plan and keeps the
+// number of teams (or players) on a subscription up to date.
+// Secrets it needs (Supabase -> Edge Functions -> Secrets): STRIPE_SECRET_KEY, SITE_URL.
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
+import Stripe from "npm:stripe@17.7.0";
+import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+
+const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", { httpClient: Stripe.createFetchHttpClient() });
+const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
+
+// prices in cents; per-unit plans are charged per team (clubs) or per player (Full Access)
+const CATALOG: Record<string, { name: string; month: number; year: number; perUnit?: boolean; cap?: number }> = {
+  team:      { name: "NextPass Club (per team)",          month: 999,   year: 9990,   perUnit: true },
+  t20:       { name: "NextPass Club 20",                  month: 14999, year: 149990, cap: 20 },
+  t50:       { name: "NextPass Club 50",                  month: 34999, year: 349990, cap: 50 },
+  unlimited: { name: "NextPass Club Unlimited",           month: 49999, year: 499990 },
+  full:      { name: "NextPass Full Access (per player)", month: 499,   year: 4990,   perUnit: true },
+};
+const LIVE = ["active", "trialing", "past_due"];
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+class Oops extends Error {}
+
+// one product per plan (fixed id) and one price per plan and billing period (lookup key),
+// created the first time they're needed, so nothing has to be set up by hand in Stripe
+async function priceFor(plan: string, interval: "month" | "year"): Promise<string> {
+  const key = `nextpass_${plan}_${interval}_v1`;
+  const found = await stripe.prices.list({ lookup_keys: [key], active: true, limit: 1 });
+  if (found.data[0]) return found.data[0].id;
+  const productId = `nextpass_${plan}`;
+  try { await stripe.products.retrieve(productId); }
+  catch { await stripe.products.create({ id: productId, name: CATALOG[plan].name, metadata: { nextpass_plan: plan } }); }
+  const price = await stripe.prices.create({
+    product: productId, currency: "usd", unit_amount: CATALOG[plan][interval], recurring: { interval },
+    lookup_key: key, metadata: { nextpass_plan: plan, interval },
+  });
+  return price.id;
+}
+
+function siteUrl(req: Request): string {
+  const set = (Deno.env.get("SITE_URL") ?? "").replace(/\/+$/, "");
+  if (set) return set;
+  const o = req.headers.get("origin") ?? "";
+  if (/^https:\/\/[a-z0-9.-]+$/i.test(o) || /^http:\/\/localhost(:\d+)?$/.test(o)) return o;
+  throw new Oops("SITE_URL isn't set for the billing function.");
+}
+
+async function teamCount(clubId: string): Promise<number> {
+  const { count } = await db.from("teams").select("id", { count: "exact", head: true }).eq("club_id", clubId);
+  return count ?? 0;
+}
+// Full Access is per player: the family's players who aren't on a club's team
+async function familyPlayers(memberId: string): Promise<number> {
+  const { data: links } = await db.from("family_links").select("player_id").eq("member_id", memberId);
+  const ids = (links ?? []).map((l: { player_id: string }) => l.player_id);
+  if (!ids.length) return 0;
+  const { data: pl } = await db.from("players").select("id, club_id").in("id", ids);
+  return (pl ?? []).filter((p: { club_id: string | null }) => !p.club_id).length;
+}
+
+type Who = { kind: "club"; member: any; club: any } | { kind: "family"; member: any };
+async function who(req: Request, want: "club" | "family" | "any"): Promise<Who & { email: string }> {
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: { user } } = await db.auth.getUser(jwt);
+  if (!user) throw new Oops("Please sign in again.");
+  const { data: member } = await db.from("members").select("*").eq("id", user.id).maybeSingle();
+  if (!member) throw new Oops("Finish setting up your account first.");
+  if (member.role === "admin" || member.role === "coach") {
+    if (want === "family") throw new Oops("Full Access is for families. Club plans are on the Pricing page.");
+    if (member.role !== "admin") throw new Oops("Only your club admin can change the club's plan or payment.");
+    const { data: club } = await db.from("clubs").select("*").eq("id", member.club_id).single();
+    if (club.status !== "approved") throw new Oops("Your club is waiting for approval. You can choose a plan once it's approved.");
+    return { kind: "club", member, club, email: user.email ?? "" };
+  }
+  if (member.role !== "family") throw new Oops("This account doesn't pay for a plan.");
+  if (want === "club") throw new Oops("Only a club admin can do that.");
+  return { kind: "family", member, email: user.email ?? "" };
+}
+
+async function customerFor(w: Who & { email: string }): Promise<string> {
+  if (w.kind === "club") {
+    if (w.club.stripe_customer_id) return w.club.stripe_customer_id;
+    const c = await stripe.customers.create({ email: w.email || undefined, name: w.club.name, metadata: { club_id: w.club.id } });
+    await db.from("clubs").update({ stripe_customer_id: c.id }).eq("id", w.club.id);
+    return c.id;
+  }
+  if (w.member.stripe_customer_id) return w.member.stripe_customer_id;
+  const c = await stripe.customers.create({ email: w.email || undefined, name: w.member.name || undefined, metadata: { member_id: w.member.id } });
+  await db.from("members").update({ stripe_customer_id: c.id }).eq("id", w.member.id);
+  return c.id;
+}
+
+// the same bookkeeping the webhook does, so the app shows a change straight away
+async function applySubscription(sub: Stripe.Subscription) {
+  const item = sub.items.data[0];
+  const plan = (item?.price?.metadata?.nextpass_plan) || sub.metadata?.plan || "";
+  const interval = item?.price?.recurring?.interval === "year" ? "year" : "month";
+  const end = (sub as any).current_period_end ?? (item as any)?.current_period_end ?? null;
+  const fields = {
+    status: sub.status, interval, end: end ? new Date(end * 1000).toISOString() : null, cancel: !!sub.cancel_at_period_end,
+  };
+  if (sub.metadata?.kind === "club" && sub.metadata.club_id) {
+    await db.from("clubs").update({
+      billing_status: fields.status, billing_interval: fields.interval, current_period_end: fields.end,
+      cancel_at_period_end: fields.cancel, stripe_subscription_id: sub.id,
+    }).eq("id", sub.metadata.club_id);
+    if (LIVE.includes(sub.status) && CATALOG[plan] && plan !== "full") await db.from("clubs").update({ plan }).eq("id", sub.metadata.club_id);
+  } else if (sub.metadata?.kind === "family" && sub.metadata.member_id) {
+    await db.from("members").update({
+      family_plan: LIVE.includes(sub.status) ? "full" : null, family_billing_status: fields.status, family_interval: fields.interval,
+      family_period_end: fields.end, family_cancel_at_period_end: fields.cancel, stripe_subscription_id: sub.id,
+    }).eq("id", sub.metadata.member_id);
+  }
+}
+
+async function currentSub(id: string | null): Promise<Stripe.Subscription | null> {
+  if (!id) return null;
+  try { const s = await stripe.subscriptions.retrieve(id); return LIVE.includes(s.status) ? s : null; } catch { return null; }
+}
+
+async function portalConfig(): Promise<string> {
+  const list = await stripe.billingPortal.configurations.list({ active: true, limit: 20 });
+  const mine = list.data.find(c => c.metadata?.nextpass === "1");
+  if (mine) return mine.id;
+  const c = await stripe.billingPortal.configurations.create({
+    business_profile: { headline: "NextPass: manage your payment method, invoices and plan" },
+    features: {
+      invoice_history: { enabled: true },
+      payment_method_update: { enabled: true },
+      customer_update: { enabled: true, allowed_updates: ["email", "address", "name"] },
+      subscription_cancel: { enabled: true, mode: "at_period_end", cancellation_reason: { enabled: true, options: ["too_expensive", "unused", "switched_service", "other"] } },
+    },
+    metadata: { nextpass: "1" },
+  });
+  return c.id;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Use POST." }, 405);
+  try {
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || "");
+    const interval: "month" | "year" = body.interval === "year" ? "year" : "month";
+    const site = siteUrl(req);
+
+    if (action === "checkout") {
+      const w = await who(req, body.kind === "family" ? "family" : body.kind === "club" ? "club" : "any");
+      const plan = w.kind === "family" ? "full" : String(body.plan || "");
+      if (!CATALOG[plan] || (w.kind === "club" && plan === "full")) throw new Oops("Pick a plan.");
+      const subId = w.kind === "club" ? w.club.stripe_subscription_id : w.member.stripe_subscription_id;
+      if (await currentSub(subId)) throw new Oops(w.kind === "club" ? "Your club already has a plan. Use Switch plan to change it." : "Full Access is already on. Use Manage billing to change it.");
+      let quantity = 1;
+      if (w.kind === "club") {
+        const n = await teamCount(w.club.id), cap = CATALOG[plan].cap;
+        if (cap && n > cap) throw new Oops(`Your club has ${n} teams. That plan includes up to ${cap}.`);
+        if (CATALOG[plan].perUnit) quantity = Math.max(1, n);
+      } else quantity = Math.max(1, await familyPlayers(w.member.id));
+      const meta = w.kind === "club" ? { kind: "club", club_id: w.club.id, plan } : { kind: "family", member_id: w.member.id, plan };
+      const subscription_data: Stripe.Checkout.SessionCreateParams.SubscriptionData = { metadata: meta };
+      // a club still in its free trial isn't charged until the trial ends
+      if (w.kind === "club" && w.club.trial_ends_at) {
+        const t = Math.floor(new Date(w.club.trial_ends_at).getTime() / 1000);
+        if (t > Math.floor(Date.now() / 1000) + 49 * 3600) subscription_data.trial_end = t;
+      }
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        customer: await customerFor(w),
+        line_items: [{ price: await priceFor(plan, interval), quantity }],
+        subscription_data, metadata: meta,
+        client_reference_id: w.kind === "club" ? w.club.id : w.member.id,
+        allow_promotion_codes: true,
+        success_url: `${site}/#billing=done`,
+        cancel_url: `${site}/#billing=cancel`,
+      });
+      return reply({ url: session.url });
+    }
+
+    if (action === "portal") {
+      const w = await who(req, "any");
+      const customer = w.kind === "club" ? w.club.stripe_customer_id : w.member.stripe_customer_id;
+      if (!customer) throw new Oops("There's no payment set up yet.");
+      const s = await stripe.billingPortal.sessions.create({ customer, configuration: await portalConfig(), return_url: `${site}/#billing=back` });
+      return reply({ url: s.url });
+    }
+
+    if (action === "change") {
+      const w = await who(req, "club");
+      if (w.kind !== "club") throw new Oops("Only a club admin can do that.");
+      const plan = String(body.plan || "");
+      if (!CATALOG[plan] || plan === "full") throw new Oops("Pick a plan.");
+      const sub = await currentSub(w.club.stripe_subscription_id);
+      if (!sub) throw new Oops("Your club doesn't have a plan yet. Choose one to start.");
+      const n = await teamCount(w.club.id), cap = CATALOG[plan].cap;
+      if (cap && n > cap) throw new Oops(`Your club has ${n} teams. That plan includes up to ${cap}.`);
+      const updated = await stripe.subscriptions.update(sub.id, {
+        items: [{ id: sub.items.data[0].id, price: await priceFor(plan, interval), quantity: CATALOG[plan].perUnit ? Math.max(1, n) : 1 }],
+        proration_behavior: "create_prorations",
+        metadata: { ...sub.metadata, plan },
+      });
+      await applySubscription(updated);
+      return reply({ ok: true });
+    }
+
+    if (action === "sync") {
+      // after a team (or a player without a club) is added or removed
+      const w = await who(req, "any");
+      const sub = await currentSub(w.kind === "club" ? w.club.stripe_subscription_id : w.member.stripe_subscription_id);
+      if (!sub) return reply({ ok: true, skipped: true });
+      const item = sub.items.data[0], plan = item.price.metadata?.nextpass_plan || "";
+      if (!CATALOG[plan]?.perUnit) return reply({ ok: true, skipped: true });
+      const q = Math.max(1, w.kind === "club" ? await teamCount(w.club.id) : await familyPlayers(w.member.id));
+      if (q !== item.quantity) await stripe.subscriptions.update(sub.id, { items: [{ id: item.id, quantity: q }], proration_behavior: "create_prorations" });
+      return reply({ ok: true, quantity: q });
+    }
+
+    return reply({ error: "Unknown action." }, 400);
+  } catch (e) {
+    if (e instanceof Oops) return reply({ error: e.message }, 400);
+    console.error(e);
+    return reply({ error: "Payments are having a problem right now. Please try again in a minute." }, 500);
+  }
+});
