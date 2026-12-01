@@ -40,83 +40,215 @@ export const FORMATIONS = {
 };
 export const DEFAULT_FORMATION = {"7v7": "2-3-1", "9v9": "3-2-3", "11v11": "4-3-3"};
 
-/* the team's game plan: one choice with the ball and one without */
-export const ATTACK_STYLES = [
-  {k: "build", label: "Build from the back", text: "The goalkeeper and defenders play short. Midfielders drop to receive, and the team moves the ball up through the thirds with short passes."},
-  {k: "direct", label: "Direct play", text: "Get the ball forward early. Forwards stretch the opposing line, and midfielders arrive to win second balls."},
-  {k: "counter", label: "Counter-attack", text: "Win the ball and attack the space behind before the opponent can recover. The first pass goes forward whenever it's on."},
-  {k: "wide", label: "Play through the wings", text: "Stretch the field with wingers and fullbacks. Overload one side, then cross or cut the ball back."},
+/* ---------- what each position does ----------
+   Based on Total Football (Rinus Michels) and the positional play taught at the Ajax and
+   Barcelona academies (Johan Cruyff): triangles, finding the free man, third-man runs,
+   the pivot, the false nine, rotations, a high line and winning the ball back fast.
+   Left and right positions share one role, written so it fits either side. */
+export const LEVELS = [
+  {k: "beginner", label: "Beginner", text: "Basic positions and simple jobs with and without the ball."},
+  {k: "intermediate", label: "Intermediate", text: "Triangles, covering teammates and pressing on a trigger."},
+  {k: "advanced", label: "Advanced", text: "Rotations, overloads, the third man and the offside trap."},
 ];
-export const DEFEND_STYLES = [
-  {k: "high", label: "High press", text: "Press as soon as the ball is lost and when the opponent plays out from the back. Keep the lines close and win the ball high up the field."},
-  {k: "mid", label: "Mid block", text: "Let the opponent have the ball in their own half. Stay compact around the halfway line and press when the ball comes into midfield."},
-  {k: "low", label: "Low block", text: "Drop deep and protect the space in front of goal. Stay narrow and compact, and break out when the ball is won."},
-];
+export const ROLE_OF = {GK: "gk", CB: "cb", RB: "fb", LB: "fb", RWB: "wb", LWB: "wb", CDM: "cdm", CM: "cm", CAM: "cam", LM: "wm", RM: "wm", RW: "w", LW: "w", CF: "cf", ST: "st"};
+/* groups for the game plan and tactical concepts */
+export const GROUP_OF = {gk: "gk", cb: "cb", fb: "fullback", wb: "fullback", cdm: "mid", cm: "mid", cam: "mid", wm: "wide", w: "wide", cf: "front", st: "front"};
 
-/* basic tasks for every position in NextPass, with the ball and without it.
-   Draft wording, to be replaced with the club's own list. */
-export const POSITION_TASKS = {
-  GK: {
-    attack: ["Start attacks with short passes or throws to an open defender", "Stay available as a back-pass option behind the defenders", "Pick the right distribution: short to build, long to a forward when the press is high"],
-    defend: ["Organize the back line and call out runners", "Set your position on the line between the ball and the middle of the goal", "Come off the line to sweep balls played behind the defense"],
+/* each level: goal (objective), ball (with the ball), noBall (without the ball), moves (movements) */
+export const ROLE_TASKS = {
+  gk: {
+    beginner: {goal: "Keep the ball out of the goal and start attacks with simple passes.",
+      ball: ["Pass or roll the ball to an open defender", "Use both feet to receive back-passes", "If no one is open, kick it long and away from your goal"],
+      noBall: ["Get into your set position when the ball comes near", "Stay between the ball and the middle of the goal", "Call “Keeper!” loudly when you come for the ball"],
+      moves: ["Move along your line as the ball moves across the field", "Step off your line when the ball is far away"]},
+    intermediate: {goal: "Be the first attacker and the last defender: an extra outfield player.",
+      ball: ["Give an angle for back-passes so the team can switch play through you", "Find the free player: the open fullback or the midfielder who drops in", "Pass into feet with pace so the receiver can turn"],
+      noBall: ["Sweep behind the back line when it pushes up", "Organize the defenders with short, clear calls", "Read through balls early and come off your line to claim them"],
+      moves: ["Move up to the edge of your box when your team has the ball in the other half", "Adjust your position after every pass the opponent makes"]},
+    advanced: {goal: "Control the rhythm of the build-up and protect the space behind a high line.",
+      ball: ["Step in between the center backs to make 3 against 2 when the opponent presses", "Break the first line of pressure with a pass into a midfielder between the lines", "Choose short build-up or a long pass to the free forward, depending on the press"],
+      noBall: ["Play as a sweeper-keeper behind a high back line", "Help time the offside trap with your calls", "Start the counter-attack with a fast throw or pass as soon as you win the ball"],
+      moves: ["Stand as high as the space behind your back line needs", "Recover to your goal in a straight line when the ball is lost high up the field"]},
   },
-  RB: {
-    attack: ["Give width on the right when your team has the ball", "Overlap or underlap the right winger or right midfielder", "Deliver crosses or cut-backs from wide areas"],
-    defend: ["Mark the opposing left winger and stop crosses", "Tuck in toward the center backs when the ball is on the far side", "Recover quickly behind the ball after going forward"],
+  cb: {
+    beginner: {goal: "Protect the goal and pass to a teammate who is open.",
+      ball: ["Move wide when your goalkeeper has the ball", "Pass to the closest open teammate", "Keep it simple: control, then pass"],
+      noBall: ["Stay goal-side of the striker", "Stay close to your center back partner", "Clear the ball away from goal when you are in danger"],
+      moves: ["Drop back when the ball is played over your head", "Move up with the team when the ball goes forward"]},
+    intermediate: {goal: "Start attacks from the back and keep the team compact without the ball.",
+      ball: ["Make the field big: wide and deep when your team builds up", "Pass forward into the defensive midfielder or a forward who drops", "Dribble into open space to pull a presser and free a teammate"],
+      noBall: ["Step up together so the team stays compact from front to back", "Cover your partner when they step out to challenge", "Step in front of the striker to win the ball, not from behind"],
+      moves: ["Hold the line at the same height as your partner", "Shift across with the ball as one unit"]},
+    advanced: {goal: "Be a playmaker from the back and defend high as one line.",
+      ball: ["Carry the ball into midfield to create an extra player", "Break lines with passes into the attacking midfielder or the striker's feet", "Switch play to the far side when the opponent crowds one side"],
+      noBall: ["Lead the offside trap: step up together on the call", "Defend the space behind a high line and read through balls early", "Step into midfield to intercept, knowing a teammate covers you"],
+      moves: ["Rotate with the defensive midfielder when they drop between the center backs", "Push up to the halfway line when your team attacks"]},
   },
-  LB: {
-    attack: ["Give width on the left when your team has the ball", "Overlap or underlap the left winger or left midfielder", "Deliver crosses or cut-backs from wide areas"],
-    defend: ["Mark the opposing right winger and stop crosses", "Tuck in toward the center backs when the ball is on the far side", "Recover quickly behind the ball after going forward"],
+  fb: {
+    beginner: {goal: "Stop the winger on your side and help the team move the ball up the side.",
+      ball: ["Stay wide by the touchline when your team has the ball", "Pass to the winger or midfielder in front of you", "Stay behind the ball so a teammate can pass back to you"],
+      noBall: ["Mark the winger on your side", "Stay between the winger and your goal", "Block crosses: get your body in front of the ball"],
+      moves: ["Move forward when your team has the ball", "Run back to your position when the ball is lost"]},
+    intermediate: {goal: "Give width in attack and defend the wide areas as part of the back line.",
+      ball: ["Overlap the winger when they have the ball and cut inside", "Make a triangle with the winger and the central midfielder", "Cross low and hard across the box"],
+      noBall: ["Tuck in toward the center backs when the ball is on the far side", "Show the winger down the line, away from goal", "Track runners from midfield into your area"],
+      moves: ["Overlap outside the winger or underlap inside them", "Recover with a curved run back to the line"]},
+    advanced: {goal: "Be an extra midfielder or an extra attacker, wherever the space is.",
+      ball: ["Move inside into midfield to create an extra player in the center", "Make 2 against 1 on the wing with the winger, then cut the ball back", "Switch play with a long diagonal pass"],
+      noBall: ["Press the winger the moment they receive: that's your trigger", "Hold the offside line with the center backs", "Win the ball back within five seconds when it's lost on your side"],
+      moves: ["Swap positions with the winger and midfielder on your side, and fill the space they leave", "Read the ball to decide when to step up and when to drop"]},
   },
-  CB: {
-    attack: ["Split wide when the goalkeeper has the ball to open passing lines", "Play forward passes into midfielders between the lines", "Carry the ball forward into space when no one presses"],
-    defend: ["Protect the space in front of goal and win aerial duels", "Keep the back line together and step up as a unit", "Cover your partner when they step out to press"],
+  wb: {
+    beginner: {goal: "Cover the whole side of the field: help in defense and in attack.",
+      ball: ["Stay very wide by the touchline", "Pass forward to the winger or striker", "Cross the ball into the box"],
+      noBall: ["Run back to join the defenders", "Mark the opponent on your side", "Block crosses from your side"],
+      moves: ["Go up the line when your team has the ball", "Run back into the defense when the ball is lost"]},
+    intermediate: {goal: "Give the team width so the midfielders and forwards can play inside.",
+      ball: ["Hold the width so the opposing fullback has to choose who to mark", "Make a triangle with the wide center back and the central midfielder", "Arrive at the back post for crosses from the other side"],
+      noBall: ["Join the defenders to make a back five when the team defends deep", "Press the opposing fullback when the ball goes wide", "Recover fast behind the ball after you attack"],
+      moves: ["Push high when your team has the ball in the other half", "Drop into the back line when the ball is lost"]},
+    advanced: {goal: "Create overloads wide and decide when your side attacks.",
+      ball: ["Combine with the winger and midfielder to make 3 against 2 on the wing", "Attack the space behind the fullback with well-timed runs", "Move inside when the winger stays wide, so markers don't know who to follow"],
+      noBall: ["Press high to keep the opponent in their own half", "Stay level with the back line so the offside trap works", "Press the ball right after your team loses it"],
+      moves: ["Rotate with the winger: one wide, one inside", "Time your runs to arrive as the ball is played"]},
   },
-  RWB: {
-    attack: ["Hold the full width of the field on the right", "Get forward to cross and support the attack", "Combine with the right center back and midfielders to move the ball up"],
-    defend: ["Drop into the back line to make a back five", "Track the opposing left winger or left back", "Press the ball on your side when it's played wide"],
+  cdm: {
+    beginner: {goal: "Protect your defenders and help move the ball from the back to the front.",
+      ball: ["Show for the ball in front of the defenders", "Play simple passes to an open teammate", "Turn only when there is space behind you"],
+      noBall: ["Stay in front of your defenders", "Block passes into the middle", "Win the ball and pass it forward"],
+      moves: ["Move across the field with the ball", "Stay behind the ball when your team attacks"]},
+    intermediate: {goal: "Link defense and attack and keep the team in balance.",
+      ball: ["Check your shoulder before you receive so you know where to pass", "Switch play from one side to the other", "Find the free player between the opposing lines"],
+      noBall: ["Block passes into the opposing attacking midfielder", "Win the second balls", "Cover the space when a fullback goes forward"],
+      moves: ["Drop between the center backs to make a back three in the build-up", "Stay central and close to the center backs when defending"]},
+    advanced: {goal: "Organize the team's positional play as the pivot (Cruyff's number 4).",
+      ball: ["Move to wherever you create an extra player in the build-up", "Play the third-man pass: pass to one player to find another who is open", "Control the tempo: slow the game down or speed it up"],
+      noBall: ["Lead the counter-press in the center of the field", "Stop counter-attacks early, before they gain speed", "Step up with the back line to keep the team compact"],
+      moves: ["Rotate with the center backs and central midfielders to escape your marker", "Always give a passing angle behind the ball"]},
   },
-  LWB: {
-    attack: ["Hold the full width of the field on the left", "Get forward to cross and support the attack", "Combine with the left center back and midfielders to move the ball up"],
-    defend: ["Drop into the back line to make a back five", "Track the opposing right winger or right back", "Press the ball on your side when it's played wide"],
+  cm: {
+    beginner: {goal: "Help in attack and defense and keep the ball moving.",
+      ball: ["Find open space to receive the ball", "Pass and move", "Shoot from outside the box when you have a chance"],
+      noBall: ["Get back behind the ball when it's lost", "Mark the closest opposing midfielder", "Win the ball and look forward"],
+      moves: ["Move into the open spaces between opponents", "Run box to box with the play"]},
+    intermediate: {goal: "Connect the lines and create triangles all over the field.",
+      ball: ["Receive on the half-turn with an open body", "Make triangles with the fullback and winger on your side", "Use one-twos to get past pressure"],
+      noBall: ["Press the opposing midfielder when the trigger is on", "Cover the space between your fullback and center back", "Track runners from midfield"],
+      moves: ["Move into the half-space between the opposing fullback and center back", "Make late runs into the box"]},
+    advanced: {goal: "Create overloads in midfield and arrive in the box at the right moment.",
+      ball: ["Crowd one side to draw the opponent in, then switch play to the free side", "Play passes that break the opposing lines to the forwards", "Make third-man runs past the player who receives"],
+      noBall: ["Counter-press: be the first or second player to the ball after it's lost", "Close the passing lanes into the center", "Step up with the line for the offside trap"],
+      moves: ["Rotate with the attacking midfielder and the winger", "Drop to help the build-up or push into the attack, wherever you're needed"]},
   },
-  CDM: {
-    attack: ["Show for the ball in front of the defenders and keep possession moving", "Switch play from one side to the other", "Stay behind the ball as balance when fullbacks go forward"],
-    defend: ["Screen the defenders and block passes into the opposing number 10", "Win second balls and break up counter-attacks", "Drop between the center backs when one steps out"],
+  cam: {
+    beginner: {goal: "Create chances and help the forwards score.",
+      ball: ["Find space behind the opposing midfielders", "Pass to the forwards", "Shoot when you're near the box"],
+      noBall: ["Press the opponent with the ball when they're near you", "Help the midfield when the ball is lost", "Block passes to their holding midfielder"],
+      moves: ["Move into the space between the opponent's midfield and defense", "Follow the forwards into the box"]},
+    intermediate: {goal: "Play between the lines and make the final pass.",
+      ball: ["Receive between the lines facing forward", "Play through balls behind the defense", "Use one-twos with the striker"],
+      noBall: ["Lead the press on the opposing holding midfielder", "Cut the pass into the center", "Drop into midfield when the team defends deep"],
+      moves: ["Find the pocket of space between the opposing lines", "Arrive late in the box for cut-backs"]},
+    advanced: {goal: "Be the free player who unbalances the defense.",
+      ball: ["Drop deep to create an extra player in midfield, then turn and attack", "Pull a defender out of position to create space for runners", "Choose the right moment for the final pass or the shot"],
+      noBall: ["Start the counter-press as soon as the ball is lost", "Force the opponent's build-up to one side", "Be ready to launch the counter-attack when the ball is won"],
+      moves: ["Swap positions with the striker and the wingers", "Move away from the ball to open passing lanes for teammates"]},
   },
-  CM: {
-    attack: ["Find space between the opposing lines to receive and turn", "Link defense and attack with forward passes", "Make late runs into the box"],
-    defend: ["Press the opposing midfielders and cut passing lines", "Help the fullback or wide player on your side", "Get back behind the ball quickly after losing it"],
+  wm: {
+    beginner: {goal: "Use the space on your side of the field and help your fullback defend.",
+      ball: ["Stay wide to receive the ball", "Run with the ball down the side", "Cross into the box"],
+      noBall: ["Track the opposing fullback back", "Help your fullback against the winger", "Stay in line with the other midfielders"],
+      moves: ["Stay wide when your team has the ball", "Move inside when the ball is on the other side"]},
+    intermediate: {goal: "Stretch the field in attack and keep the midfield line compact in defense.",
+      ball: ["Receive on the half-turn, facing forward", "Make a triangle with the fullback and the central midfielder", "Attack the back post when the ball is on the other side"],
+      noBall: ["Shift inside to stay compact with the midfield", "Press the fullback when they receive", "Double up on the winger with your fullback"],
+      moves: ["Wide and high with the ball, narrow and compact without it", "Make diagonal runs behind the defense"]},
+    advanced: {goal: "Create and use overloads on your side to break the opponent's shape.",
+      ball: ["Pull the fullback wide to open a gap for a runner", "Combine in 3 against 2 with the fullback and central midfielder", "Switch play quickly when the opponent crowds your side"],
+      noBall: ["Use the touchline as an extra defender: trap the opponent against it", "Counter-press right away when you lose the ball wide", "Be ready to sprint forward on the counter-attack"],
+      moves: ["Rotate with your fullback: one wide, one inside", "Make runs from inside to outside to stretch the defense"]},
   },
-  CAM: {
-    attack: ["Receive between the opposing midfield and defense", "Create chances with through balls and final passes", "Shoot from outside the box and arrive in the box"],
-    defend: ["Lead the press on the opposing holding midfielder", "Block passes into the center of the field", "Drop in alongside the midfielders when the team defends deep"],
+  w: {
+    beginner: {goal: "Beat defenders, create chances and score goals.",
+      ball: ["Stay wide so you have space to dribble", "Take on your defender 1v1", "Cross or shoot"],
+      noBall: ["Press the defender on your side", "Track back when your fullback needs help", "Win the ball back high up the field"],
+      moves: ["Stay on your side of the field", "Run into the box when the ball is on the other side"]},
+    intermediate: {goal: "Stretch the defense and create 1v1 situations.",
+      ball: ["Hold the width so the middle of the field opens up", "Cut inside onto your stronger foot to shoot or pass", "Cross low or cut the ball back to the penalty spot"],
+      noBall: ["Press the fullback when they receive, and block the pass inside", "Force play down the line toward the touchline", "Track the fullback's runs"],
+      moves: ["Make diagonal runs behind the fullback", "Attack the back post when the ball is on the far side"]},
+    advanced: {goal: "Isolate your defender and decide the game in the final third.",
+      ball: ["Stay wide for a 1v1 while the team crowds the other side (overload to isolate)", "Read when to stay wide and when to move inside", "Combine with the fullback's overlap or underlap"],
+      noBall: ["Lead the press with a curved run that cuts off the pass back", "Counter-press right after losing the ball", "Stay high as the outlet for the counter-attack"],
+      moves: ["Swap sides with the other winger to confuse the defense", "Rotate with the striker and the attacking midfielder"]},
   },
-  LM: {
-    attack: ["Keep width on the left and receive on the half-turn", "Take on the fullback 1v1 or combine with the left back", "Cross or attack the back post when the ball is on the right"],
-    defend: ["Track the opposing right back or right midfielder", "Stay connected to the midfield line", "Help the left back double-team the winger"],
+  cf: {
+    beginner: {goal: "Be the target for passes and help score goals.",
+      ball: ["Show for the ball with your back to goal", "Pass to a teammate running forward", "Shoot when you get a chance"],
+      noBall: ["Press the defender with the ball", "Block passes into the middle", "Chase the ball when it's lost"],
+      moves: ["Move toward the ball to receive", "Get into the box when the ball is wide"]},
+    intermediate: {goal: "Link the play and create space for runners.",
+      ball: ["Hold the ball up and lay it off to a midfielder", "Turn when the defender gives you space", "Use one-twos with the attacking midfielder"],
+      noBall: ["Block the pass into the defensive midfielder", "Press the center back on the trigger", "Force the play to one side"],
+      moves: ["Drop off the defenders to receive between the lines", "Spin in behind when the defender follows you"]},
+    advanced: {goal: "Play as a false nine: pull the center backs out of position.",
+      ball: ["Drop into midfield to create 4 against 3 in the center", "Draw a center back with you to open space for the wingers' runs", "Arrive late in the box to finish what others create"],
+      noBall: ["Start the press and lead the counter-press", "Cut off the passing lane between the center backs", "Stay alert to break on the counter-attack"],
+      moves: ["Rotate with the attacking midfielder and the wingers", "Move away from the ball to drag defenders with you"]},
   },
-  RM: {
-    attack: ["Keep width on the right and receive on the half-turn", "Take on the fullback 1v1 or combine with the right back", "Cross or attack the back post when the ball is on the left"],
-    defend: ["Track the opposing left back or left midfielder", "Stay connected to the midfield line", "Help the right back double-team the winger"],
-  },
-  RW: {
-    attack: ["Stay wide on the right to stretch the defense", "Beat your fullback 1v1 or cut inside to shoot", "Run in behind when the ball is on the opposite side"],
-    defend: ["Press the opposing left back when they receive", "Block the pass inside and force play down the line", "Track back to help your right back"],
-  },
-  LW: {
-    attack: ["Stay wide on the left to stretch the defense", "Beat your fullback 1v1 or cut inside to shoot", "Run in behind when the ball is on the opposite side"],
-    defend: ["Press the opposing right back when they receive", "Block the pass inside and force play down the line", "Track back to help your left back"],
-  },
-  CF: {
-    attack: ["Drop off the defenders to link play and bring others in", "Hold the ball up with your back to goal", "Arrive in the box to finish chances"],
-    defend: ["Start the press and block passes into the holding midfielder", "Force the center backs to play to one side", "Win the ball back high up the field"],
-  },
-  ST: {
-    attack: ["Run in behind the defense and stretch the back line", "Make near-post and back-post runs for crosses", "Finish chances and stay onside"],
-    defend: ["Press the center backs and the goalkeeper", "Use curved runs to cut off the passing lane", "Be the first defender when the ball is lost"],
+  st: {
+    beginner: {goal: "Score goals.",
+      ball: ["Shoot when you have a chance", "Keep your shots low and on target", "Pass to a teammate in a better position"],
+      noBall: ["Press the defenders and the goalkeeper", "Be the first defender when the ball is lost", "Stay onside"],
+      moves: ["Run toward goal when a teammate has the ball", "Follow shots in for rebounds"]},
+    intermediate: {goal: "Stretch the defense and finish chances.",
+      ball: ["Run in behind the last defender", "Make near-post and back-post runs for crosses", "Finish with one or two touches"],
+      noBall: ["Press with curved runs to cut off passing lanes", "Force the defenders to play long", "Win the ball high up the field when the press is on"],
+      moves: ["Run on the shoulder of the last defender", "Check away, then sprint in behind"]},
+    advanced: {goal: "Move the back line around and lead the press.",
+      ball: ["Pin the center backs so midfielders can receive between the lines", "Time your runs to beat the offside trap", "Attack the space the false nine or the wingers create"],
+      noBall: ["Lead the press: the team presses when you go", "Counter-press right away when the ball is lost", "Stay high as the outlet when the team defends deep"],
+      moves: ["Make diagonal runs between the center back and the fullback", "Rotate with the false nine and the wingers"]},
   },
 };
+export function roleTasks(pos, level){
+  const r = ROLE_TASKS[ROLE_OF[pos]]; if(!r) return null;
+  return r[level] || r.intermediate;
+}
+
+/* the team's game plan: one choice with the ball and one without, plus tactical concepts.
+   Each has one job per group: gk, cb, fullback (fullbacks and wingbacks), mid, wide, front */
+export const ATTACK_STYLES = [
+  {k: "build", label: "Build from the back", text: "The goalkeeper and defenders play short. Midfielders drop to receive, and the team moves the ball up through the thirds with short passes and triangles.",
+    jobs: {gk: "Play short to a center back or the midfielder who drops", cb: "Split wide and look for the pass into midfield", fullback: "Push up and wide to stretch the press", mid: "Drop into gaps to receive and turn; make triangles", wide: "Hold the width to pull the opposing fullbacks wide", front: "Pin the center backs, then drop to receive when the lane opens"}},
+  {k: "direct", label: "Direct play", text: "Get the ball forward early. Forwards stretch the opposing line, and midfielders arrive to win second balls.",
+    jobs: {gk: "Look for the forward early with a long pass", cb: "Play into the striker's chest or the space behind", fullback: "Cover the second-ball area behind the wingers", mid: "Arrive around the forward to win second balls", wide: "Run behind the fullback for flick-ons", front: "Win the first ball or run in behind the defense"}},
+  {k: "counter", label: "Counter-attack", text: "Win the ball and attack the space behind before the opponent can recover. The first pass goes forward whenever it's on, and the attack ends with a shot within a few passes.",
+    jobs: {gk: "Release the ball fast with a throw or pass to the free player", cb: "Win the ball and play the first pass forward", fullback: "Sprint forward on the outside to support the attack", mid: "Carry the ball forward fast or find a runner", wide: "Sprint into the space behind as soon as the ball is won", front: "Stay high and attack the space behind the defense"}},
+  {k: "wide", label: "Play through the wings", text: "Stretch the field with wingers and fullbacks. Crowd one side, then cross or cut the ball back.",
+    jobs: {gk: "Distribute to the fullbacks", cb: "Play to the wide players early", fullback: "Overlap and cross", mid: "Support the 2 against 1 on the wing and arrive in the box", wide: "Beat the fullback, then cross or cut back", front: "Attack the near post and the back post"}},
+];
+export const DEFEND_STYLES = [
+  {k: "high", label: "High press", text: "Press as soon as the ball is lost and when the opponent plays out from the back. Keep the lines close and win the ball high up the field.",
+    jobs: {gk: "Stand high to sweep balls behind the line", cb: "Push up to the halfway line and squeeze the space", fullback: "Jump forward to press the opposing fullback", mid: "Mark the closest midfielder tightly", wide: "Press the fullbacks and block the pass inside", front: "Press the center backs and goalkeeper, and show them one way"}},
+  {k: "mid", label: "Mid block", text: "Let the opponent have the ball in their own half. Stay compact around the halfway line and press when the ball comes into midfield.",
+    jobs: {gk: "Be ready for balls played behind the line", cb: "Hold the line just outside your own third", fullback: "Stay narrow, close to the center backs", mid: "Stay compact and press when the ball enters midfield", wide: "Tuck in to make a compact midfield line", front: "Block passes into the defensive midfielder"}},
+  {k: "low", label: "Low block", text: "Drop deep and protect the space in front of goal. Stay narrow and compact, and break out when the ball is won.",
+    jobs: {gk: "Command the box and claim crosses", cb: "Protect the box and win headers", fullback: "Stay narrow and block crosses", mid: "Screen the defense and block shots", wide: "Track back to defend with the fullbacks", front: "Stay ready as the outlet for the counter-attack"}},
+];
+export const CONCEPTS = [
+  {k: "overload", label: "Overloads", text: "Get more players than the opponent in one area (3 against 2, 4 against 3), draw them in, then attack, or switch to the far side where a teammate is 1v1.",
+    jobs: {gk: "Join the build-up as an extra player", cb: "Carry the ball forward to add a player in midfield", fullback: "Move inside or overlap to make 2 against 1 or 3 against 2", mid: "Move to the ball side to be the extra player", wide: "On the far side, stay wide to be 1v1 after the switch", front: "Drop to the ball side or pin defenders so others are free"}},
+  {k: "offside", label: "Offside trap", text: "The back line steps up together on one call so attackers are left offside. It only works with a compact, high team, pressure on the ball and a sweeper-keeper behind.",
+    jobs: {gk: "Watch the line and sweep balls played behind it", cb: "The leader calls “Up!” and the whole line steps up together", fullback: "Stay level with the center backs; never drop on your own", mid: "Press the ball so the passer can't pick a clean pass behind", wide: "Press the passer so the ball can't be played over the top", front: "Put pressure on the ball to stop easy long passes"}},
+  {k: "counterpress", label: "Counter-pressing", text: "When the ball is lost, the closest players press right away to win it back within about five seconds, before the opponent can escape. If it doesn't work, drop back into shape.",
+    jobs: {gk: "Stand high to sweep any ball that escapes the press", cb: "Step up to squeeze the space behind the press", fullback: "Close the outlet pass on your side", mid: "The two closest players attack the ball; the others close passing lanes", wide: "Sprint inside to trap the player with the ball", front: "Press the player with the ball right away"}},
+  {k: "rotate", label: "Position rotations", text: "Total Football: players swap positions during play, and whoever leaves a space has it filled by a teammate, so the team keeps its shape.",
+    jobs: {gk: "Stay connected to the back line as an extra player", cb: "Step into midfield when the space is free; a midfielder covers you", fullback: "Rotate with the winger and midfielder on your side", mid: "Fill the space a teammate leaves", wide: "Swap with the fullback or the striker and keep the width", front: "Drop and let a midfielder or winger run past you"}},
+  {k: "thirdman", label: "Third-man runs", text: "One player passes to a second, who lays it off first time to a third player running into space. The third player is free because the defenders are watching the ball.",
+    jobs: {gk: "Pass to a defender who can find the midfielder running free", cb: "Play into a midfielder's feet while the third player runs", fullback: "Run past the winger as they receive", mid: "Lay the ball off first time, or run past the player receiving", wide: "Run in behind when the striker drops to receive", front: "Drop to receive and lay the ball off to the runner"}},
+];
+export function groupOf(pos){ return GROUP_OF[ROLE_OF[pos]] || "mid"; }
 
 /* ---------- the board ---------- */
 const ORANGE = "#d9572a", BLUE = "#1f5fc9";

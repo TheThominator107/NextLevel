@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { LANG, LOC, langToggle, setLang } from "./i18n.js";
 import { introHtml, introMount } from "./intro.js";
-import { FORMATS, FORMAT_NOTE, FORMATIONS, DEFAULT_FORMATION, ATTACK_STYLES, DEFEND_STYLES, POSITION_TASKS, formationPlayers, boardSvg, boardPoint, toPx } from "./tactics.js";
+import { FORMATS, FORMAT_NOTE, FORMATIONS, DEFAULT_FORMATION, ATTACK_STYLES, DEFEND_STYLES, CONCEPTS, LEVELS as TAC_LEVELS, roleTasks, groupOf, formationPlayers, boardSvg, boardPoint, toPx } from "./tactics.js";
 import { TEAM_DRILLS, teamDrillById, METHODS, PHASES, PHASE_NOTE, TIPS_LABEL, diagramSvg, DIAGRAM_KEY, playersText, LEVELS as TD_LEVELS, LEVEL_NOTE as TD_LEVEL_NOTE } from "./teamdrills.js";
 "use strict";
 const APP_NAME = "NextPass";
@@ -5353,11 +5353,11 @@ function newTac(format, teamId){
   format = FORMATS.includes(format) ? format : "11v11";
   const formation = DEFAULT_FORMATION[format];
   return {id:null, title:"", teamId:teamId ?? tacTeamDefault(), format, formation, opp:"",
-    home:formationPlayers(format, formation, "home"), away:[], arrows:[], ball:null, attack:"build", defend:"mid", notes:""};
+    home:formationPlayers(format, formation, "home"), away:[], arrows:[], ball:null, attack:"build", defend:"mid", level:"intermediate", concepts:[], notes:""};
 }
 function tac(){
   if(!S.tac){
-    try { const j = JSON.parse(localStorage.getItem(tacKey()) || "null"); if(j && Array.isArray(j.home) && FORMATS.includes(j.format)) S.tac = j; } catch(_){}
+    try { const j = JSON.parse(localStorage.getItem(tacKey()) || "null"); if(j && Array.isArray(j.home) && FORMATS.includes(j.format)) S.tac = {level:"intermediate", concepts:[], ...j}; } catch(_){}
     if(!S.tac) S.tac = newTac("11v11");
   }
   return S.tac;
@@ -5365,6 +5365,7 @@ function tac(){
 function keepTac(){ try { localStorage.setItem(tacKey(), JSON.stringify(S.tac)); } catch(_){} }
 function tacPosName(k){ return positionLabel(k); }
 function tacStyle(list, k){ return list.find(x => x.k === k) || list[0]; }
+function tacLevel(k){ return TAC_LEVELS.find(x => x.k === k) || TAC_LEVELS[1]; }
 function tacDesc(t){ const opp = t.opp ?? t.oppFormation; return `${t.format} · ${t.formation}${opp ? ` vs ${opp}` : ""}`; }
 function tacRefocus(side, i){
   const el = document.querySelector(`#tac-board .tac-p[data-side="${side}"][data-i="${i}"]`); if(el) el.focus({preventScroll:true});
@@ -5374,7 +5375,8 @@ function tacticsView(){
   const tab = S.tacTab === "saved" ? "saved" : "board";
   const n = (S.tactics || []).length;
   const head = `<div class="stack" style="gap:4px"><h1>Tactics</h1>
-    <p class="muted small">Pick a format and formation, drag the jerseys into place and draw runs and passes. Tap a jersey to see that position's job with and without the ball.</p></div>
+    <p class="muted small">Pick a format and formation, drag the jerseys into place and draw runs and passes. Tap a jersey to see that position's job with and without the ball.</p>
+    <p class="muted small">Position tasks follow Total Football and positional play, as taught in the Ajax and Barcelona academies (Rinus Michels, Johan Cruyff).</p></div>
     <div class="subtabs" role="tablist" aria-label="Tactics sections">
       <button role="tab" data-act="tacTab" data-id="board" aria-selected="${tab === "board"}">Tactical board</button>
       <button role="tab" data-act="tacTab" data-id="saved" aria-selected="${tab === "saved"}">Saved tactics${n ? ` (${n})` : ""}</button>
@@ -5391,10 +5393,11 @@ function tacBoardHtml(){
   const setup = `<section class="card stack tac-setup" aria-labelledby="tac-setup-h">
     <h2 id="tac-setup-h" class="h3">Format and formations</h2>
     <div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button type="button" data-act="tacFormat" data-id="${f}" class="${t.format === f ? "on" : ""}" aria-pressed="${t.format === f}">${f}</button>`).join("")}</div>
-    <p class="small muted">${FORMAT_NOTE[t.format]}</p>
+    <p class="small muted"><span>${FORMAT_NOTE[t.format]}</span> <span>${tacLevel(t.level).label}:</span> <span>${tacLevel(t.level).text}</span></p>
     <div class="tac-fields">
       <label class="f small" for="tac-form"><span><span class="tac-dot home" aria-hidden="true"></span>Your team (orange)</span><select id="tac-form" data-tac="formation">${forms.map(k => `<option value="${k}" ${k === t.formation ? "selected" : ""}>${k}</option>`).join("")}</select></label>
       <label class="f small" for="tac-opp"><span><span class="tac-dot away" aria-hidden="true"></span>Opponent (blue)</span><select id="tac-opp" data-tac="opp"><option value="">No opponent</option>${forms.map(k => `<option value="${k}" ${k === t.opp ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+      <label class="f small" for="tac-level">Player level<select id="tac-level" data-tac="level">${TAC_LEVELS.map(l => `<option value="${l.k}" ${l.k === t.level ? "selected" : ""}>${l.label}</option>`).join("")}</select></label>
       <label class="f small" for="tac-team">Team<select id="tac-team" data-tac="teamId">${teams.map(x => `<option value="${esc(x.id)}" ${x.id === t.teamId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}<option value="" ${t.teamId ? "" : "selected"}>No team</option></select></label>
     </div>
   </section>`;
@@ -5416,11 +5419,16 @@ function tacBoardHtml(){
   return `<div class="tac-grid"><div class="stack">${setup}${board}</div><div class="stack">${tacPanelHtml(t, sel)}${tacPlanHtml(t)}${tacSaveHtml(t)}</div></div>`;
 }
 
-function tacTasksHtml(pos){
-  const T = POSITION_TASKS[pos];
+function tacTasksHtml(pos, level, t, home = true){
+  const T = roleTasks(pos, level);
   if(!T) return `<p class="small muted">No tasks written for this position yet.</p>`;
-  return `<div class="tac-tasks"><div><h4>With the ball</h4><ul class="ticks">${T.attack.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
-    <div><h4>Without the ball</h4><ul class="ticks">${T.defend.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>`;
+  const list = (h, xs) => `<div><h4>${h}</h4><ul class="ticks">${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  const g = groupOf(pos);
+  const plan = [tacStyle(ATTACK_STYLES, t.attack), tacStyle(DEFEND_STYLES, t.defend), ...CONCEPTS.filter(c => (t.concepts || []).includes(c.k))];
+  return `<div class="tac-tasks">
+    <p class="tac-goal"><b>Objective</b> <span>${esc(T.goal)}</span></p>
+    ${list("With the ball", T.ball)}${list("Without the ball", T.noBall)}${list("Movements", T.moves)}
+    ${home ? `<div><h4>In your game plan</h4><ul class="tac-planjobs">${plan.map(x => `<li><b>${esc(x.label)}</b> <span>${esc(x.jobs[g])}</span></li>`).join("")}</ul></div>` : ""}</div>`;
 }
 function tacPanelHtml(t, sel){
   const p = sel && (sel.side === "home" ? t.home : t.away)[sel.i];
@@ -5437,10 +5445,12 @@ function tacPanelHtml(t, sel){
       <button type="button" class="btn ghost sm" data-act="tacDeselect">Close</button></div>
     <div class="tac-fields">
       <label class="f small" for="tac-pos">Position<select id="tac-pos" data-tac="pos">${FIELD_POSITIONS.map(([k, l]) => `<option value="${k}" ${k === p.pos ? "selected" : ""}>${k} – ${esc(l)}</option>`).join("")}</select></label>
+      <label class="f small" for="tac-plevel">Level for this position<select id="tac-plevel" data-tac="plevel"><option value="">Same as the team</option>${TAC_LEVELS.map(l => `<option value="${l.k}" ${l.k === p.level ? "selected" : ""}>${l.label}</option>`).join("")}</select></label>
       ${home ? `<label class="f small" for="tac-player">Player<select id="tac-player" data-tac="player"><option value="">No name</option>${team.map(x => `<option value="${esc(x.id)}" ${x.id === p.playerId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>${t.teamId ? "" : `<span class="muted">Pick a team above to add player names.</span>`}</label>` : ""}
     </div>
     ${home ? "" : `<p class="small muted">What this opponent usually does:</p>`}
-    ${tacTasksHtml(p.pos)}
+    <p class="small"><span class="pill plain">${tacLevel(p.level || t.level).label}</span></p>
+    ${tacTasksHtml(p.pos, p.level || t.level, t, home)}
   </section>`;
 }
 function tacPlanHtml(t){
@@ -5448,6 +5458,8 @@ function tacPlanHtml(t){
   return `<section class="card stack" aria-labelledby="tac-plan-h"><h2 id="tac-plan-h" class="h3">Game plan</h2>
     <fieldset class="plain stack tac-optset"><legend class="small"><b>With the ball</b></legend>${opt("attack", ATTACK_STYLES, t.attack)}</fieldset>
     <fieldset class="plain stack tac-optset"><legend class="small"><b>Without the ball</b></legend>${opt("defend", DEFEND_STYLES, t.defend)}</fieldset>
+    <fieldset class="plain stack tac-optset"><legend class="small"><b>Tactical concepts</b> <span class="muted">(pick any)</span></legend>${CONCEPTS.map(x => { const on = (t.concepts || []).includes(x.k);
+      return `<label class="tac-opt${on ? " on" : ""}"><input type="checkbox" value="${x.k}" data-tac="concept" ${on ? "checked" : ""}><span><b>${esc(x.label)}</b>${on ? `<span class="small">${esc(x.text)}</span>` : ""}</span></label>`; }).join("")}</fieldset>
   </section>`;
 }
 function tacSaveHtml(t){
@@ -5465,7 +5477,8 @@ function tacSavedHtml(){
       <div class="tac-mini" aria-hidden="true">${boardSvg({home:b.home || [], away:b.away || [], arrows:b.arrows || [], ball:b.ball || null}, null, {id:"tac-mini-" + x.id, label:""}).replace(/ tabindex="0" role="button"/g, "")}</div>
       <div class="stack" style="gap:2px"><h2 class="h3">${esc(x.title)}</h2>
         <span class="small muted">${esc(x.teamId ? teamName(x.teamId) : "No team")} · <span style="white-space:nowrap">${esc(tacDesc(x))}</span></span>
-        <span class="small">${esc(tacStyle(ATTACK_STYLES, x.attackStyle).label)} · ${esc(tacStyle(DEFEND_STYLES, x.defendStyle).label)}</span></div>
+        <span class="small"><span>${esc(tacLevel(b.level).label)}</span> · <span>${esc(tacStyle(ATTACK_STYLES, x.attackStyle).label)}</span> · <span>${esc(tacStyle(DEFEND_STYLES, x.defendStyle).label)}</span></span>
+        ${(b.concepts || []).length ? `<span class="small muted">${CONCEPTS.filter(c => b.concepts.includes(c.k)).map(c => `<span>${esc(c.label)}</span>`).join(" · ")}</span>` : ""}</div>
       <div class="row"><button class="btn sm primary" data-act="tacOpen" data-id="${esc(x.id)}" aria-label="Open ${esc(x.title)}">Open</button>
         <button class="btn sm" data-act="tacCopy" data-id="${esc(x.id)}" aria-label="Copy ${esc(x.title)} into a new board">Copy</button>
         ${x.createdBy === S.uid || isAdmin() ? `<button class="btn ghost sm" data-act="tacDel" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button>` : ""}</div>
@@ -5494,17 +5507,18 @@ ACTS.tacNew = () => { const t = tac(); S.tac = newTac(t.format, t.teamId); S.tac
 ACTS.tacSave = async () => {
   const t = tac(), id = t.id || crypto.randomUUID();
   const title = (t.title || "").trim() || `${t.teamId ? teamName(t.teamId) + ": " : ""}${t.formation}${t.opp ? " vs " + t.opp : ""}`;
-  const clip = list => list.slice(0, 11).map(p => ({pos:String(p.pos).slice(0, 4), x:Math.round(p.x * 10) / 10, y:Math.round(p.y * 10) / 10, ...(p.name ? {name:String(p.name).slice(0, 30), playerId:p.playerId || null} : {})}));
+  const clip = list => list.slice(0, 11).map(p => ({pos:String(p.pos).slice(0, 4), x:Math.round(p.x * 10) / 10, y:Math.round(p.y * 10) / 10, ...(p.name ? {name:String(p.name).slice(0, 30), playerId:p.playerId || null} : {}), ...(p.level ? {level:p.level} : {})}));
   const row = {clubId:S.me.clubId, teamId:t.teamId || null, title:title.slice(0, 100), format:t.format, formation:t.formation, oppFormation:t.opp || null,
     attackStyle:t.attack, defendStyle:t.defend, notes:(t.notes || "").slice(0, 2000), updatedAt:Date.now(),
-    board:{home:clip(t.home), away:clip(t.away), arrows:t.arrows.slice(0, 40).map(a => ({kind:a.kind, x1:Math.round(a.x1), y1:Math.round(a.y1), x2:Math.round(a.x2), y2:Math.round(a.y2)})), ball:t.ball ? {x:Math.round(t.ball.x), y:Math.round(t.ball.y)} : null}};
+    board:{home:clip(t.home), away:clip(t.away), arrows:t.arrows.slice(0, 40).map(a => ({kind:a.kind, x1:Math.round(a.x1), y1:Math.round(a.y1), x2:Math.round(a.x2), y2:Math.round(a.y2)})), ball:t.ball ? {x:Math.round(t.ball.x), y:Math.round(t.ball.y)} : null, level:t.level, concepts:(t.concepts || []).slice(0, 10)}};
   if(!t.id){ row.createdBy = S.uid; row.createdAt = Date.now(); }
   const ok = await save(() => S.db.collection("tactics").doc(id).set(row), t.id ? "Tactics updated" : "Tactics saved. Find them under Saved tactics.");
   if(ok){ t.id = id; t.title = row.title; keepTac(); render(); }
 };
 ACTS.tacOpen = ds => { const x = (S.tactics || []).find(y => y.id === ds.id); if(!x) return; const b = x.board || {};
   S.tac = {id:x.id, title:x.title, teamId:x.teamId || "", format:FORMATS.includes(x.format) ? x.format : "11v11", formation:x.formation, opp:x.oppFormation || "",
-    home:b.home || [], away:b.away || [], arrows:b.arrows || [], ball:b.ball || null, attack:x.attackStyle || "build", defend:x.defendStyle || "mid", notes:x.notes || ""};
+    home:b.home || [], away:b.away || [], arrows:b.arrows || [], ball:b.ball || null, attack:x.attackStyle || "build", defend:x.defendStyle || "mid",
+    level:TAC_LEVELS.some(l => l.k === b.level) ? b.level : "intermediate", concepts:Array.isArray(b.concepts) ? b.concepts : [], notes:x.notes || ""};
   S.tacSel = null; S.tacTab = "board"; keepTac(); render(); window.scrollTo(0, 0); };
 ACTS.tacCopy = ds => { ACTS.tacOpen(ds); if(S.tac){ S.tac.id = null; S.tac.title = S.tac.title + " (copy)"; keepTac(); render(); toast("Copied into a new board. Save it when you're ready."); } };
 ACTS.tacDel = async ds => { const ok = await save(() => S.db.doc("tactics/" + ds.id).delete(), "Tactics deleted");
@@ -5521,10 +5535,12 @@ document.addEventListener("change", ev => {
   else if(k === "teamId"){ t.teamId = el.value; t.home = t.home.map(({name, playerId, ...rest}) => rest); }
   else if(k === "pos" && p){ p.pos = el.value; }
   else if(k === "player" && p){ const pl = S.players.find(x => x.id === el.value); if(pl){ p.playerId = pl.id; p.name = shortName(pl.name); } else { delete p.playerId; delete p.name; } }
-  else if(k === "attack" || k === "defend"){ t[k] = el.value; }
+  else if(k === "attack" || k === "defend" || k === "level"){ t[k] = el.value; }
+  else if(k === "plevel" && p){ if(el.value) p.level = el.value; else delete p.level; }
+  else if(k === "concept"){ const c = new Set(t.concepts || []); el.checked ? c.add(el.value) : c.delete(el.value); t.concepts = CONCEPTS.map(x => x.k).filter(x => c.has(x)); }
   else return;
   keepTac(); render();
-  const again = document.querySelector(k === "attack" || k === "defend" ? `[data-tac="${k}"][value="${el.value}"]` : `[data-tac="${k}"]`); if(again) again.focus();
+  const again = document.querySelector(k === "attack" || k === "defend" || k === "concept" ? `[data-tac="${k}"][value="${el.value}"]` : `[data-tac="${k}"]`); if(again) again.focus();
 });
 document.addEventListener("input", ev => {
   const el = ev.target, k = el.dataset && el.dataset.tac; if(k !== "title" && k !== "notes") return;
