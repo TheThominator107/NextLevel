@@ -325,8 +325,81 @@ export function boardDemo(b, side, i, spec, defending = false){
     if(m.t === "curve") m.s = -sh.s;
     return m; });
   if(side === "away") d.players = d.players.map(p => ({x: 100 - p.x, y: 100 - p.y}));
+  d.timeline = demoTimeline(d, side);
   return {side, d};
 }
+/* ---------- the animation: beats played one after another ----------
+   Runs and teammates' moves next to each other happen together; each pass is its own beat,
+   together with the run of whoever it's played to. A player who has the ball when they
+   move takes it with them. Returns [{dur, items:[{actor | ball, from, to, ctrl, lag}]}];
+   each line shape gets .step, the beat in which it appears. */
+const near = (a, b, r = 4.5) => Math.hypot((a.x - b.x) * PW / 100, a.y - b.y) <= r;
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+export function demoTimeline(d, side){
+  const acts = d.shapes.filter(sh => ["run", "curve", "move", "pass"].includes(sh.t));
+  const ballSh = d.shapes.find(sh => sh.t === "ball");
+  const ctrlOf = sh => sh.t === "curve" ? {x: clampX((sh.x1 + sh.x2) / 2 + sh.s * Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1) * .35), y: (sh.y1 + sh.y2) / 2} : null;
+  /* a run that ends where a pass ends goes with that pass */
+  const paired = new Map();
+  acts.forEach((a, k) => { if(a.t !== "pass") return;
+    const r = acts.find((m, n) => n !== k && m.t !== "pass" && !paired.has(m) && near({x: m.x2, y: m.y2}, {x: a.x2, y: a.y2}, 5)); if(r) paired.set(r, a); });
+  const beats = [];
+  let ball = ballSh ? {x: ballSh.x, y: ballSh.y} : null, holder = null;
+  const atPlayer = p => d.players.findIndex(q => near(q, p, 3));
+  const foot = p => ({x: clampX(p.x + 3.2), y: clampY(p.y + 3.4)});
+  /* who has the ball at the start: the player it sits at the feet of */
+  if(ball){ const j = d.players.findIndex(q => near(foot(q), ball, 1.5) || near(q, ball, 2)); if(j >= 0) holder = j; }
+  const moveItem = (m) => {
+    const item = {actor: m.actor, side, from: {x: m.x1, y: m.y1}, to: {x: m.x2, y: m.y2}, ctrl: ctrlOf(m)};
+    const len = Math.hypot((m.x2 - m.x1) * PW / 100, m.y2 - m.y1);
+    return {item, dur: Math.max(.7, Math.min(1.6, len * .035))};
+  };
+  for(const a of acts){
+    if(a.t === "pass"){
+      const len = Math.hypot((a.x2 - a.x1) * PW / 100, a.y2 - a.y1);
+      const beat = {dur: Math.max(.6, Math.min(1.3, .35 + len * .018)), items: []};
+      const from = ball && !near(ball, {x: a.x1, y: a.y1}, 6) ? {x: a.x1, y: a.y1} : (ball || {x: a.x1, y: a.y1});
+      const j = atPlayer({x: a.x2, y: a.y2});
+      const to = j >= 0 ? foot({x: a.x2, y: a.y2}) : {x: a.x2, y: a.y2};
+      const run = [...paired.entries()].find(([, p]) => p === a);
+      if(run){ const mv = moveItem(run[0]); beat.items.push(mv.item); beat.dur = Math.max(beat.dur, mv.dur); run[0].step = beats.length; }
+      beat.items.push({ball: true, from, to: run ? foot({x: a.x2, y: a.y2}) : to, lag: run ? .35 : 0});
+      a.step = beats.length; beats.push(beat);
+      ball = run ? foot({x: a.x2, y: a.y2}) : to; holder = run ? run[0].actor : (j >= 0 ? j : null);
+      continue;
+    }
+    if(paired.has(a)) continue;
+    const last = beats[beats.length - 1];
+    const beat = last && last.moves ? last : (beats.push({dur: 0, items: [], moves: true}), beats[beats.length - 1]);
+    const mv = moveItem(a); beat.items.push(mv.item); beat.dur = Math.max(beat.dur, mv.dur); a.step = beats.length - 1;
+    /* dribbling: the ball goes with the player who has it */
+    if(ball && a.actor != null && (holder === a.actor || near(ball, foot({x: a.x1, y: a.y1}), 2.5) || near(ball, {x: a.x1, y: a.y1}, 2))){
+      const to = foot({x: a.x2, y: a.y2}); beat.items.push({ball: true, from: {...ball}, to, ctrl: mv.item.ctrl ? foot(mv.item.ctrl) : null}); ball = to; holder = a.actor; }
+  }
+  return beats.map(b => ({dur: b.dur, items: b.items}));
+}
+/* where everything is at time t (seconds) */
+export function demoFrame(timeline, t, gap = .2){
+  const pos = new Map(), steps = [];
+  let at = 0, k = 0;
+  for(const b of timeline){
+    const local = Math.max(0, Math.min(1, (t - at) / b.dur));
+    if(t >= at) steps.push(k === 0 || t > at ? Math.min(1, (t - at) / .25) : 0);
+    for(const it of b.items){
+      const lag = it.lag || 0, u = ease(Math.max(0, Math.min(1, (local - lag) / (1 - lag))));
+      const key = it.ball ? "ball" : it.side + ":" + it.actor;
+      if(it.actor == null && !it.ball) continue;
+      if(t < at){ if(!pos.has(key)) pos.set(key, {...it.from}); continue; }
+      const c = it.ctrl;
+      const x = c ? (1 - u) * (1 - u) * it.from.x + 2 * (1 - u) * u * c.x + u * u * it.to.x : it.from.x + (it.to.x - it.from.x) * u;
+      const y = c ? (1 - u) * (1 - u) * it.from.y + 2 * (1 - u) * u * c.y + u * u * it.to.y : it.from.y + (it.to.y - it.from.y) * u;
+      pos.set(key, {x, y});
+    }
+    at += b.dur + gap; k++;
+  }
+  return {pos, steps, done: t >= at};
+}
+export const timelineLength = (timeline, gap = .2) => timeline.reduce((a, b) => a + b.dur + gap, 0);
 /* screen point -> board coordinates (0-100 both ways) */
 export function boardPoint(svg, ev){
   const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
@@ -396,6 +469,7 @@ export function demoShapes(spec, team, i, defending = false){
     if(/^[udonlr]\d/.test(str)) str = "self+" + str;   /* shorthand: offsets from the player */
     const [b, off] = str.split("+");
     const p = base(b); const out = {...p};
+    const src = p.j != null ? p.j : p.me ? i : null;
     if(off){
       const ps = sideOf(p.x, s);
       for(const [, d, n] of off.matchAll(/([udonlr])(\d+)/g)){
@@ -406,7 +480,7 @@ export function demoShapes(spec, team, i, defending = false){
       }
       delete out.j; delete out.me;
     }
-    out.x = clampX(out.x); out.y = clampY(out.y);
+    out.x = clampX(out.x); out.y = clampY(out.y); out.src = src;
     if(p.j != null && !off) focus.add(p.j);
     if(p.stand && !off) shapes.push({t: "stand", x: out.x, y: out.y});
     return out;
@@ -415,10 +489,11 @@ export function demoShapes(spec, team, i, defending = false){
     const [c, arg] = [cmd[0], cmd.slice(2)];
     if(cmd[1] !== "@") throw new Error("bad command " + cmd);
     if(c === "B"){ ball = pt(arg); const b0 = arg.split("+")[0]; if(!arg.includes("+") && (b0 === "self" || FIND[b0.replace(/2$/, "")])){ ball.fx = ball.x + 3.2; ball.fy = ball.y + 3.4; } continue; }
-    if(c === "R" || c === "C"){ const to = pt(arg); shapes.push({t: c === "C" ? "curve" : "run", x1: P.x, y1: P.y, x2: to.x, y2: to.y, s}); shapes.push({t: "ghost", x: to.x, y: to.y, pos: P.pos}); continue; }
+    if(c === "R" || c === "C"){ const to = pt(arg); shapes.push({t: c === "C" ? "curve" : "run", x1: P.x, y1: P.y, x2: to.x, y2: to.y, s, actor: i}); shapes.push({t: "ghost", x: to.x, y: to.y, pos: P.pos}); continue; }
     if(c === "M" || c === "P" || c === "Q" || c === "A"){ const [a, b2] = arg.split(">"); const p1 = pt(a), p2 = pt(b2);
       if(c === "P" && !clues.p) clues.p = p1;
-      shapes.push({t: {M: "move", P: "pass", Q: "opp", A: "guide"}[c], x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y}); continue; }
+      if(c === "M" && p1.src != null) focus.add(p1.src);
+      shapes.push({t: {M: "move", P: "pass", Q: "opp", A: "guide"}[c], x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, ...(c === "M" ? {actor: p1.src} : {})}); continue; }
     if(c === "T"){ const [a, b2] = arg.split(",").map(pt); shapes.push({t: "tri", pts: [[P.x, P.y], [a.x, a.y], [b2.x, b2.y]]}); continue; }
     if(c === "H"){ arg.split(",").forEach(pt); continue; }
     if(c === "O"){ const p = pt(arg); if(!clues.o) clues.o = p; shapes.push({t: "oppdot", x: p.x, y: p.y}); continue; }
@@ -495,6 +570,7 @@ export function demoSvg(d, layer = "all"){
     return m;
   };
   const out = d.shapes.filter(sh => SHOWN.includes(sh.t) && (layer === "all" || (layer === "under") === UNDER.includes(sh.t))).map(trimmed).map(sh => {
+    const st = sh.step != null ? ` data-step="${sh.step}"` : "";
     switch(sh.t){
       case "zone": return `<rect x="${X(sh.x)}" y="${Y(sh.y)}" width="${X(sh.w)}" height="${Y(sh.h)}" rx="1" fill="#f2c81e" fill-opacity=".16" stroke="#f2c81e" stroke-opacity=".8" stroke-width=".35" stroke-dasharray="1.2 .8" class="tac-fade"/>`;
       case "box": return `<rect x="${X(sh.x)}" y="${Y(sh.y)}" width="${X(sh.w)}" height="${Y(sh.h)}" rx="2" fill="none" stroke="#f2c81e" stroke-width=".45" stroke-dasharray="1.4 .9" class="tac-fade"/>`;
@@ -505,14 +581,14 @@ export function demoSvg(d, layer = "all"){
       case "oppdot": return `<g class="tac-fade" transform="translate(${X(sh.x)} ${Y(sh.y)})"><circle r="2.3" fill="#1f5fc9" fill-opacity=".85" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5"/></g>`;
       case "stand": return `<circle cx="${X(sh.x)}" cy="${Y(sh.y)}" r="2.3" fill="#d9572a" fill-opacity=".55" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5" class="tac-fade"/>`;
       case "opp": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#9cc0ff" stroke-width=".55" stroke-dasharray="1.2 .8" marker-end="url(#tac-demo-opp)" class="tac-fade"/>`;
-      case "pass": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#fff" stroke-width=".6" stroke-dasharray="1.5 1" marker-end="url(#tac-demo-pass)" class="tac-fade tac-late"/>`;
-      case "move": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ffc9a8" stroke-width=".55" stroke-linecap="round" marker-end="url(#tac-demo-move)" pathLength="1" class="tac-draw"/>`;
-      case "run": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`;
+      case "pass": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#fff" stroke-width=".6" stroke-dasharray="1.5 1" marker-end="url(#tac-demo-pass)" class="tac-fade tac-late"/>`;
+      case "move": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ffc9a8" stroke-width=".55" stroke-linecap="round" marker-end="url(#tac-demo-move)" pathLength="1" class="tac-draw"/>`;
+      case "run": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`;
       case "curve": { const cx = sh.cx, cy = sh.cy;
-        return `<path d="M${X(sh.x1)} ${Y(sh.y1)} Q${X(cx)} ${Y(cy)} ${X(sh.x2)} ${Y(sh.y2)}" fill="none" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`; }
+        return `<path${st} d="M${X(sh.x1)} ${Y(sh.y1)} Q${X(cx)} ${Y(cy)} ${X(sh.x2)} ${Y(sh.y2)}" fill="none" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`; }
       case "ghost": return `<path d="${SHIRT}" transform="translate(${X(sh.x)} ${Y(sh.y)})" fill="#d9572a" fill-opacity=".25" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5" class="tac-fade tac-late"/>`;
       case "x": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-fade tac-late"><path d="M-1.4 -1.4 L1.4 1.4 M1.4 -1.4 L-1.4 1.4" stroke="#f2c81e" stroke-width=".7" stroke-linecap="round"/></g>`;
-      case "ball": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-fade"><circle r="1.5" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
+      case "ball": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-fade tac-dball"><circle r="1.5" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
     }
     return "";
   });
