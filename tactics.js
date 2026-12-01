@@ -719,6 +719,65 @@ export const TASK_DEMOS = {
       moves: ["O@self+u10o10 O@self+u10o26 R@behind+o18", "R@w+n4 M@w>self+u2 H@w"]},
   },
 };
+/* where the team plays each task: build (own half, building out), defend (a block in our half),
+   low (a deep block), attack and press (in the opponent's half). Same order as ROLE_TASKS. */
+export const TASK_PHASES = {
+  gk: {beginner: {ball: ["build", "build", "build"], noBall: ["low", "low", "low"], moves: ["defend", "attack"]}, intermediate: {ball: ["build", "build", "build"], noBall: ["defend", "defend", "defend"], moves: ["attack", "defend"]}, advanced: {ball: ["build", "build", "build"], noBall: ["press", "defend", "defend"], moves: ["attack", "press"]}},
+  cb: {beginner: {ball: ["build", "build", "build"], noBall: ["defend", "defend", "defend"], moves: ["defend", "build"]}, intermediate: {ball: ["build", "build", "build"], noBall: ["defend", "defend", "defend"], moves: ["defend", "defend"]}, advanced: {ball: ["build", "build", "build"], noBall: ["defend", "press", "defend"], moves: ["build", "build"]}},
+  fb: {beginner: {ball: ["build", "build", "attack"], noBall: ["defend", "defend", "defend"], moves: ["build", "defend"]}, intermediate: {ball: ["attack", "attack", "attack"], noBall: ["defend", "defend", "defend"], moves: ["attack", "defend"]}, advanced: {ball: ["attack", "attack", "attack"], noBall: ["defend", "defend", "press"], moves: ["attack", "defend"]}},
+  wb: {beginner: {ball: ["build", "build", "attack"], noBall: ["defend", "defend", "defend"], moves: ["build", "defend"]}, intermediate: {ball: ["attack", "build", "attack"], noBall: ["low", "press", "defend"], moves: ["attack", "defend"]}, advanced: {ball: ["attack", "attack", "attack"], noBall: ["press", "defend", "press"], moves: ["attack", "attack"]}},
+  cdm: {beginner: {ball: ["build", "build", "build"], noBall: ["defend", "defend", "defend"], moves: ["defend", "attack"]}, intermediate: {ball: ["build", "build", "build"], noBall: ["defend", "defend", "defend"], moves: ["build", "defend"]}, advanced: {ball: ["build", "build", "build"], noBall: ["press", "press", "defend"], moves: ["build", "attack"]}},
+  cm: {beginner: {ball: ["attack", "attack", "attack"], noBall: ["press", "defend", "defend"], moves: ["attack", "attack"]}, intermediate: {ball: ["attack", "attack", "attack"], noBall: ["press", "defend", "defend"], moves: ["attack", "attack"]}, advanced: {ball: ["attack", "attack", "attack"], noBall: ["press", "defend", "defend"], moves: ["attack", "build"]}},
+  cam: {beginner: {ball: ["attack", "attack", "attack"], noBall: ["press", "defend", "press"], moves: ["attack", "attack"]}, intermediate: {ball: ["attack", "attack", "attack"], noBall: ["press", "defend", "low"], moves: ["attack", "attack"]}, advanced: {ball: ["attack", "attack", "attack"], noBall: ["press", "press", "defend"], moves: ["attack", "attack"]}},
+  wm: {beginner: {ball: ["attack", "attack", "attack"], noBall: ["defend", "defend", "defend"], moves: ["build", "attack"]}, intermediate: {ball: ["attack", "attack", "attack"], noBall: ["defend", "press", "defend"], moves: ["build", "attack"]}, advanced: {ball: ["attack", "attack", "attack"], noBall: ["defend", "press", "defend"], moves: ["attack", "attack"]}},
+  w: {beginner: {ball: ["attack", "attack", "attack"], noBall: ["press", "defend", "press"], moves: ["attack", "attack"]}, intermediate: {ball: ["attack", "attack", "attack"], noBall: ["press", "press", "defend"], moves: ["attack", "attack"]}, advanced: {ball: ["attack", "attack", "attack"], noBall: ["press", "press", "low"], moves: ["attack", "attack"]}},
+  cf: {beginner: {ball: ["attack", "attack", "attack"], noBall: ["press", "defend", "press"], moves: ["attack", "attack"]}, intermediate: {ball: ["attack", "attack", "attack"], noBall: ["defend", "press", "press"], moves: ["attack", "attack"]}, advanced: {ball: ["attack", "attack", "attack"], noBall: ["press", "press", "low"], moves: ["attack", "attack"]}},
+  st: {beginner: {ball: ["attack", "attack", "attack"], noBall: ["press", "press", "attack"], moves: ["attack", "attack"]}, intermediate: {ball: ["attack", "attack", "attack"], noBall: ["press", "press", "press"], moves: ["attack", "attack"]}, advanced: {ball: ["attack", "attack", "attack"], noBall: ["press", "press", "low"], moves: ["attack", "attack"]}},
+};
+export const JOB_PHASES = {build: "build", direct: "build", counter: "defend", wide: "attack", high: "press", mid: "defend", low: "low",
+  overload: "attack", offside: "defend", counterpress: "press", rotate: "attack", thirdman: "attack"};
+/* jobs that the goalkeeper and center backs do while the team builds out */
+const BUILD_FOR_BACK = ["wide", "overload", "rotate", "thirdman"];
+export function taskPhase(pos, level, kind, i){
+  const r = TASK_PHASES[ROLE_OF[pos]]; if(!r) return "build";
+  return ((r[level] || r.intermediate)[kind] || [])[i] || "build";
+}
+export function jobPhase(styleKey, pos){
+  const g = groupOf(pos);
+  if((g === "gk" || g === "cb") && BUILD_FOR_BACK.includes(styleKey)) return "build";
+  return JOB_PHASES[styleKey] || "attack";
+}
+/* the shape of a team in each phase, in its own frame (attacking up): outfield players spread
+   between front and back (0 = the goal it attacks, 100 = its own goal), goalkeeper at gk */
+const SHAPES = {
+  build: {front: 42, back: 82, gk: 94, width: 1.05},
+  defend: {front: 48, back: 78, gk: 95, width: .85},
+  low: {front: 58, back: 86, gk: 96, width: .8},
+  attack: {front: 27, back: 57, gk: 91, width: 1.05},
+  press: {front: 24, back: 54, gk: 89, width: .95},
+  /* the opponent's side of each phase */
+  oppPress: {front: 24, back: 54, gk: 88, width: .95},
+  oppDefend: {front: 50, back: 80, gk: 95, width: .85},
+  oppBuild: {front: 42, back: 82, gk: 94, width: 1.05},
+  oppAttack: {front: 27, back: 57, gk: 91, width: 1.05},
+  oppDeep: {front: 16, back: 46, gk: 86, width: 1},
+};
+const OPP_OF = {build: "oppPress", attack: "oppDefend", press: "oppBuild", defend: "oppAttack", low: "oppDeep"};
+function shapeTeam(list, shape){
+  const out = list.filter(p => p.pos !== "GK");
+  if(!out.length) return list.map(p => ({...p}));
+  const ys = out.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), span = Math.max(hi - lo, 1);
+  return list.map(p => p.pos === "GK" ? {...p, y: shape.gk}
+    : {...p, x: Math.max(4, Math.min(96, 50 + (p.x - 50) * shape.width)), y: hi - lo < 1 ? (shape.front + shape.back) / 2 : shape.front + (p.y - lo) / span * (shape.back - shape.front)});
+}
+/* both teams where they'd be for a task in this phase */
+export function phaseScene(b, phase){
+  const S0 = SHAPES[phase] || SHAPES.build;
+  const home = shapeTeam(b.home || [], S0);
+  const away = (b.away || []).length ? mirror(shapeTeam(mirror(b.away), SHAPES[OPP_OF[phase] || "oppPress"])) : [];
+  return {...b, home, away};
+}
+
 /* drawings for the game plan and concept jobs, by group */
 export const JOB_DEMOS = {
   build: {gk: "B@self P@self>cb H@cb,cdm", cb: "B@gk P@gk>self+o12d4 R@o12d4 H@gk", fullback: "B@cb R@u14o4 H@cb", mid: "B@cb P@cb>self+d8 R@d8 T@cb,fb", wide: "R@touch Z@wing", front: "O@self+u4o6 O@self+u4n6 B@cdm P@cdm>self+d10 R@d10"},

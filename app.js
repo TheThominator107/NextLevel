@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { LANG, LOC, langToggle, setLang } from "./i18n.js";
 import { introHtml, introMount } from "./intro.js";
-import { FORMATS, FORMAT_NOTE, FORMATIONS, DEFAULT_FORMATION, ATTACK_STYLES, DEFEND_STYLES, CONCEPTS, LEVELS as TAC_LEVELS, roleTasks, groupOf, taskDemo, jobDemo, boardDemo, demoFrame, timelineLength, toPx as tacPx, formationPlayers, boardSvg, boardPoint, toPx } from "./tactics.js";
+import { FORMATS, FORMAT_NOTE, FORMATIONS, DEFAULT_FORMATION, ATTACK_STYLES, DEFEND_STYLES, CONCEPTS, LEVELS as TAC_LEVELS, roleTasks, groupOf, taskDemo, jobDemo, boardDemo, demoFrame, timelineLength, taskPhase, jobPhase, phaseScene, toPx as tacPx, formationPlayers, boardSvg, boardPoint, toPx } from "./tactics.js";
 import { TEAM_DRILLS, teamDrillById, METHODS, PHASES, PHASE_NOTE, TIPS_LABEL, diagramSvg, DIAGRAM_KEY, playersText, LEVELS as TD_LEVELS, LEVEL_NOTE as TD_LEVEL_NOTE } from "./teamdrills.js";
 "use strict";
 const APP_NAME = "NextPass";
@@ -5391,8 +5391,18 @@ function tacDemoSpec(t){
   const p = (d.side === "home" ? t.home : t.away)[d.i]; if(!p) return null;
   return d.k === "job" ? jobDemo(d.id, p.pos) : taskDemo(p.pos, p.level || t.level, d.k, d.n);
 }
+/* where the teams stand for the task: our phase, or the opponent's when it's their player's task */
+function tacDemoScene(t){
+  const d = S.tacDemo, p = d && (d.side === "home" ? t.home : t.away)[d.i]; if(!p) return null;
+  const phase = d.k === "job" ? jobPhase(d.id, p.pos) : taskPhase(p.pos, p.level || t.level, d.k, d.n);
+  if(d.side === "home") return phaseScene(t, phase);
+  /* an opponent's task: work it out as if they were the home team, then swap back */
+  const sw = phaseScene({...t, home:t.away.map(q => ({...q, x:100 - q.x, y:100 - q.y})), away:t.home.map(q => ({...q, x:100 - q.x, y:100 - q.y}))}, phase);
+  return {...t, home:sw.away.map(q => ({...q, x:100 - q.x, y:100 - q.y})), away:sw.home.map(q => ({...q, x:100 - q.x, y:100 - q.y}))};
+}
 function tacDemoNow(t){
   const spec = tacDemoSpec(t); if(!spec) return null;
+  t = tacDemoScene(t) || t; S.tacScene = t;
   const d = S.tacDemo, defending = d.k === "noBall" || (d.k === "job" && ["high", "mid", "low", "offside", "counterpress"].includes(d.id));
   try { const r = boardDemo(t, d.side, d.i, spec, defending); S.tacDemoCur = r; return r; } catch(e){ console.error(e); return null; }
 }
@@ -5425,7 +5435,7 @@ function tacBoardHtml(){
       <button type="button" class="btn sm" data-act="tacBall" aria-pressed="${!!t.ball}">${t.ball ? "Hide ball" : "Show ball"}</button>
     </div>
     <p class="small muted" id="tac-help">${tool === "move" ? "Drag a jersey to move it, or tap it to see its tasks. With the keyboard: Tab to a jersey, Enter to select, arrow keys to move." : tool === "pass" ? "Drag on the field to draw a pass (dashed white line)." : tool === "opp" ? "Drag on the field to draw an opponent's run (blue line)." : "Drag on the field to draw a player's run (orange line)."}</p>
-    <div class="tac-wrap">${boardSvg(t, sel, {tool, demo:tacDemoNow(t), label:`Tactical board, ${tacDesc(t)}. Orange is your team, attacking up. Blue is the opponent.`})}</div>
+    <div class="tac-wrap">${(() => { const demo = tacDemoNow(t); return boardSvg(demo ? S.tacScene : t, sel, {tool, demo, label:`Tactical board, ${tacDesc(t)}. Orange is your team, attacking up. Blue is the opponent.`}); })()}</div>
     ${tacDemoCaption()}
     <div class="row tac-legend small"><span><span class="tac-dot home" aria-hidden="true"></span>Your team, attacking up</span>${t.opp ? `<span><span class="tac-dot away" aria-hidden="true"></span>Opponent</span>` : ""}<span><span class="tac-line run" aria-hidden="true"></span>Run</span><span><span class="tac-line pass" aria-hidden="true"></span>Pass</span></div>
     <div class="row">
@@ -5521,7 +5531,7 @@ ACTS.tacDemo = (ds, el) => {
   const text = el ? el.querySelector(".tac-tx").textContent.replace(/\s+/g, " ").trim() : "";
   S.tacDemo = same ? null : {side:sel.side, i:sel.i, k, n, id, text}; S.tacDemoAnim = !same;
   S.tacTool = "move"; tacStop(); render();
-  if(S.tacDemo && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) tacPlay(450);
+  if(S.tacDemo && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) tacPlay(700, true);
   const again = document.querySelector(`.tac-task[data-k="${k}"]${k === "job" ? `[data-id="${id}"]` : `[data-n="${n}"]`}`); if(again) again.focus({preventScroll:true});
   if(!same){ const bd = document.getElementById("tac-board"); if(bd){ const r = bd.getBoundingClientRect();
     if(r.top < 60 || r.bottom > window.innerHeight) bd.scrollIntoView({block:"center", behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); } }
@@ -5535,7 +5545,7 @@ var tacRaf = 0;
 /* set while it plays, after the page's translation has run, so both languages are here */
 function tacPlayLabel(playing){ return LANG === "es" ? (playing ? "Reproduciendo…" : "Repetir") : (playing ? "Playing…" : "Replay"); }   /* var: read by tacticsView, which can run before this line */
 function tacStop(){ if(tacRaf) cancelAnimationFrame(tacRaf); tacRaf = 0; S.tacPlaying = false; }
-function tacPlay(delay = 0){
+function tacPlay(delay = 0, slide = false){
   tacStop();
   const demo = S.tacDemoCur, svg = document.getElementById("tac-board");
   if(!demo || !svg || !demo.d.timeline || !demo.d.timeline.length) return;
@@ -5549,6 +5559,11 @@ function tacPlay(delay = 0){
   for(const el of els.values()) if(el) svg.appendChild(el);
   if(ballEl) svg.appendChild(ballEl);
   const place = (el, p) => { if(!el || !p) return; const [x, y] = tacPx(p.x, p.y); el.setAttribute("transform", `translate(${x} ${y})`); };
+  /* everyone walks from where they stand on the board to where they'd be for this task */
+  const real = tac(), scene = S.tacScene, walk = [];
+  if(slide && scene) for(const side of ["home", "away"]) (scene[side] || []).forEach((p, j) => {
+    const r = (real[side] || [])[j], el = svg.querySelector(`.tac-p[data-side="${side}"][data-i="${j}"]`);
+    if(r && el && Math.hypot(r.x - p.x, r.y - p.y) > .5) walk.push({el, from:r, to:p, key:side + ":" + j}); });
   lines.forEach(l => { l.style.transition = "none"; l.style.opacity = "0"; l.classList.remove("tac-draw", "tac-fade", "tac-late"); });
   if(ballEl) ballEl.classList.remove("tac-fade");
   const btn = document.getElementById("tac-replay"); if(btn) btn.textContent = tacPlayLabel(true);
@@ -5556,7 +5571,10 @@ function tacPlay(delay = 0){
   const t0 = performance.now() + delay;
   const frame = now => {
     const t = Math.max(0, Math.min((now - t0) / 1000, total)), f = demoFrame(tl, t);
-    for(const [key, p] of f.pos) place(key === "ball" ? ballEl : els.get(key), p);
+    const w = walk.length ? Math.max(0, Math.min(1, 1 - (t0 - now) / delay)) : 1, we = w < .5 ? 2 * w * w : 1 - Math.pow(-2 * w + 2, 2) / 2;
+    if(ballEl) ballEl.style.opacity = w < 1 ? "0" : "1";
+    for(const m of walk) if(w < 1 || !f.pos.has(m.key)) place(m.el, {x:m.from.x + (m.to.x - m.from.x) * we, y:m.from.y + (m.to.y - m.from.y) * we});
+    if(w >= 1) for(const [key, p] of f.pos) place(key === "ball" ? ballEl : els.get(key), p);
     lines.forEach(l => { const k = +l.dataset.step; l.style.opacity = String(f.steps[k] != null ? f.steps[k] : 0); });
     if(t >= total){ tacRaf = 0; S.tacPlaying = false; lines.forEach(l => { l.style.opacity = "1"; });
       const b2 = document.getElementById("tac-replay"); if(b2) b2.textContent = tacPlayLabel(false); return; }
@@ -5632,6 +5650,7 @@ document.addEventListener("pointerdown", ev => {
   const svg = ev.target.closest && ev.target.closest("#tac-board"); if(!svg || ev.button > 0) return;
   const t = tac(), tool = S.tacTool || "move", pt = boardPoint(svg, ev);
   const g = ev.target.closest(".tac-p");
+  if(S.tacDemo){ tacDrag = {mode:"demo", side:g ? g.dataset.side : null, i:g ? +g.dataset.i : null, start:pt, svg}; ev.preventDefault(); return; }
   if(tool === "move"){
     tacDrag = g ? {mode:"move", side:g.dataset.side, i:+g.dataset.i, g, start:pt, moved:false, svg} : {mode:"tap", svg};
     if(g){ const it = tacItem(t, g.dataset.side, +g.dataset.i); if(it) tacDrag.off = {x:it.x - pt.x, y:it.y - pt.y}; }
@@ -5645,7 +5664,7 @@ document.addEventListener("pointerdown", ev => {
   ev.preventDefault();
 });
 document.addEventListener("pointermove", ev => {
-  if(!tacDrag || tacDrag.mode === "tap") return;
+  if(!tacDrag || tacDrag.mode === "tap" || tacDrag.mode === "demo") return;
   const pt = boardPoint(tacDrag.svg, ev);
   if(tacDrag.mode === "move"){
     if(!tacDrag.moved && Math.hypot(pt.x - tacDrag.start.x, pt.y - tacDrag.start.y) < 1.2) return;
@@ -5660,6 +5679,7 @@ function tacDragEnd(ev){
   const d = tacDrag; if(!d) return; tacDrag = null;
   if(ev.type === "pointercancel"){ render(); return; }
   const t = tac();
+  if(d.mode === "demo"){ tacStop(); S.tacDemo = null; if(d.side && d.side !== "ball") S.tacSel = {side:d.side, i:d.i}; render(); if(d.side && d.side !== "ball") tacRefocus(d.side, d.i); return; }
   if(d.mode === "tap"){ if(S.tacDemo){ S.tacDemo = null; render(); } else if(S.tacSel){ S.tacSel = null; render(); } return; }
   if(d.mode === "move"){
     if(d.moved && d.pos){ const it = tacItem(t, d.side, d.i); if(it){ it.x = d.pos.x; it.y = d.pos.y; } keepTac(); }
@@ -5680,6 +5700,7 @@ document.addEventListener("pointercancel", tacDragEnd);
 document.addEventListener("keydown", ev => {
   const g = ev.target.closest && ev.target.closest("#tac-board .tac-p"); if(!g) return;
   const side = g.dataset.side, i = +g.dataset.i, t = tac(), it = tacItem(t, side, i); if(!it) return;
+  if(S.tacDemo && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(ev.key)){ ev.preventDefault(); tacStop(); S.tacDemo = null; render(); tacRefocus(side, i); return; }
   if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); if(side === "ball") return;
     const same = S.tacSel && S.tacSel.side === side && S.tacSel.i === i; S.tacSel = same ? null : {side, i}; S.tacDemo = null; render(); tacRefocus(side, i); return; }
   const step = ev.shiftKey ? 5 : 2, d = {ArrowLeft:[-step, 0], ArrowRight:[step, 0], ArrowUp:[0, -step], ArrowDown:[0, step]}[ev.key]; if(!d) return;
