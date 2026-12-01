@@ -22,6 +22,8 @@ insert into public.platform_admins (user_id) select id from auth.users where low
 
 **Training sessions** (update 018): coaches plan team practices under Training → Team Drills from the team drill library in `teamdrills.js`. Saved sessions are visible only to coaches and admins in the same club.
 
+**Tactics** (update 032): Training → Tactics is a tactical board for 7v7, 9v9 and 11v11. Coaches pick a formation for their team (orange) and the opponent (blue), drag jerseys, draw runs and passes, put player names on jerseys and choose a game plan with and without the ball. Tapping a jersey shows that position's basic tasks with and without the ball (`POSITION_TASKS` in `tactics.js`). Saved tactics are visible only to coaches and admins in the club.
+
 **Spanish** (`i18n.js`, `i18n/`): the Español / English button in the menu switches language for that browser. The app still writes pages in English; `i18n.js` swaps in Spanish from `i18n/es.json` as each page draws, so names, notes and messages people type are never changed. To update translations:
 1. `python3 tools/i18n_extract.py` collects new English text into `i18n/en.json` (numbered).
 2. Add the Spanish in `i18n/es/*.tsv` as `number|Spanish`. Sentences the app assembles at run time go in `i18n/es/runtime.pairs` as `English<TAB>Spanish`; `{0}` is a value and `{0|one|many}` picks singular or plural.
@@ -42,7 +44,7 @@ Anything marked `translate="no"` (like the NextPass logo) is never translated.
 
 **Calendar (update 029)**: a calendar icon left of the envelope. Coaches see their teams' sessions (a saved Team Drills session with a date, plus its new start time and place) and scheduled meetings; a session can be kept off the team calendar. Families see their team's calendar sessions (date, time, place, length and focus only, never the coach's notes or drills), meetings, and the home sessions they schedule (drills, length, repeat weekly, mark done). Run update 029 to switch it on. Update 030 lets players and parents open "View session" to see the drill plan (read-only; session notes stay private to coaches).
 
-**Not sure which database updates you've run?** Run `supabase/all_updates.sql` once in the SQL Editor. It contains every update (002 to 030), is safe whatever state your database is in, and can be run again any time. If Supabase warns about a "destructive operation", click "Run this query": it only removes old, unused parts.
+**Not sure which database updates you've run?** Run `supabase/all_updates.sql` once in the SQL Editor. It contains every update (002 to 032), is safe whatever state your database is in, and can be run again any time. If Supabase warns about a "destructive operation", click "Run this query": it only removes old, unused parts.
 Existing database: run any migration you haven't run yet. They're all safe to run more than once.
 
 ## Paywall

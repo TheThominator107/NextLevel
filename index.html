@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="27">
+<html lang="en" data-i18nv="28">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1542,6 +1542,33 @@ tbody td{padding-top:14px;padding-bottom:14px}
 :root[data-theme="dark"] .bill-int .btn.on{background:#3b5998}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .bill-int .btn.on{background:#3b5998} }
 .bill-save{font-size:.75rem;font-weight:700;margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--good-soft);color:var(--good)}
+/* Training -> Tactics: the tactical board */
+.tac-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+@media (max-width:900px){.tac-grid{grid-template-columns:1fr}}
+.tac-wrap{max-width:560px;width:100%;margin:0 auto}
+.tac-svg{display:block;width:100%;height:auto;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:10px}
+.tac-svg .tac-p{cursor:grab;outline:none}
+.tac-svg .tac-p:active{cursor:grabbing}
+.tac-svg.drawing,.tac-svg.drawing .tac-p{cursor:crosshair}
+.tac-svg .tac-p:focus-visible path{stroke:#f2c81e;stroke-width:.9}
+.tac-svg .tac-ball:focus-visible circle:nth-child(2){stroke:#f2c81e;stroke-width:.6}
+.tac-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.tac-tools{gap:10px;flex-wrap:wrap;align-items:center}
+.tac-tools .seg button{white-space:nowrap}
+.tac-legend{gap:16px;flex-wrap:wrap;color:var(--muted)}
+.tac-dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tac-dot.home{background:#d9572a}.tac-dot.away{background:#1f5fc9}
+.tac-line{display:inline-block;width:22px;border-top:2.5px solid #d9572a;margin-right:6px;vertical-align:3px}
+.tac-line.pass{border-top:2.5px dashed var(--muted)}
+.tac-pos.home{border-top:3px solid #d9572a}.tac-pos.away{border-top:3px solid #1f5fc9}
+.tac-tasks{display:grid;gap:12px}.tac-tasks h4{margin:0 0 4px;font-size:.92rem}
+.tac-optset{gap:6px}
+.tac-opt{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--surface)}
+.tac-opt.on{border-color:var(--accent);background:var(--chip)}
+.tac-opt input{margin-top:3px;flex:none}
+.tac-opt > span{display:flex;flex-direction:column;gap:3px}
+.tac-saved{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:16px}
+.tac-mini{width:100%;max-width:170px;margin:0 auto}.tac-mini svg{pointer-events:none}
 .bill-int .btn.on .bill-save{background:rgba(255,255,255,.18);color:#ffffff}
 .price-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .bill-how{margin:-4px 0 0}

@@ -47,7 +47,7 @@ def main():
     global CSSWORDS
     CSSWORDS = css_words()
     seen = {}
-    for f in ["app.js", "intro.js", "teamdrills.js", "index.html"]:
+    for f in ["app.js", "intro.js", "teamdrills.js", "tactics.js", "index.html"]:
         src = open(os.path.join(ROOT, f)).read()
         for q in frags_from(src, f.endswith(".html")):
             seen.setdefault(q, f)
