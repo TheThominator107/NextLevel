@@ -284,7 +284,9 @@ export function boardSvg(b, sel, opts = {}){
   const u = opts.id || "tac-board";
   const marker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${col}"/></marker>`;
   let s = `<defs>${marker(u + "-run", "#ffb38a")}${marker(u + "-pass", "#fff")}${marker(u + "-opp", "#9cc0ff")}</defs>` + pitchLines();
-  s += `<g class="tac-arrows">${(b.arrows || []).map((a, i) => {
+  const everyone = [...(b.home || []), ...(b.away || [])];
+  s += `<g class="tac-arrows">${(b.arrows || []).map((a0, i) => {
+    const a = {...a0}; [a.x1, a.y1] = trimAtJersey(everyone, a0.x1, a0.y1, a0.x2, a0.y2); [a.x2, a.y2] = trimAtJersey(everyone, a0.x2, a0.y2, a0.x1, a0.y1, JGAP + 1.1);
     const col = a.kind === "pass" ? "#fff" : a.kind === "opp" ? "#9cc0ff" : "#ffb38a";
     return `<line data-arrow="${i}" x1="${px(a.x1)}" y1="${py(a.y1)}" x2="${px(a.x2)}" y2="${py(a.y2)}" stroke="${col}" stroke-width=".7" stroke-linecap="round"${a.kind === "pass" ? ` stroke-dasharray="1.6 1.1"` : ""} marker-end="url(#${u}-${a.kind === "pass" ? "pass" : a.kind === "opp" ? "opp" : "run"})"/>`;
   }).join("")}</g><line class="tac-draft" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width=".7" stroke-linecap="round" visibility="hidden"/>`;
@@ -322,6 +324,7 @@ export function boardDemo(b, side, i, spec, defending = false){
     if(m.t === "tri") m.pts = sh.pts.map(([x, y]) => [100 - x, 100 - y]);
     if(m.t === "curve") m.s = -sh.s;
     return m; });
+  if(side === "away") d.players = d.players.map(p => ({x: 100 - p.x, y: 100 - p.y}));
   return {side, d};
 }
 /* screen point -> board coordinates (0-100 both ways) */
@@ -433,7 +436,7 @@ export function demoShapes(spec, team, i, defending = false){
     else { const m = mate("mid", false); ball = m.stand ? {x: 50, y: 58} : near(m); }
   }
   shapes.push({t: "ball", x: ball.fx ?? ball.x, y: ball.fy ?? ball.y});
-  return {shapes, focus};
+  return {shapes, focus, players: team.map(p => ({x: p.x, y: p.y}))};
 }
 function zone(k, P, s, team){
   const out = team.filter(p => p.pos !== "GK");
@@ -467,10 +470,31 @@ function teamLine(k, team, focus){
 }
 const UNDER = ["zone", "box", "backline", "offline", "tri", "guide", "stand"];
 const SHOWN = ["run", "curve", "move", "pass", "ball"];   /* only lines, passes and where the ball is */
+/* lines start (and end) at the jersey's outline, in the direction they travel, not at its middle */
+const JR_X = 3.7, JR_Y = 3.4, JGAP = .5;
+function trimAtJersey(players, x, y, tx, ty, gap = JGAP){
+  /* is this end of the line on a jersey? then walk it toward the other end until it's just outside */
+  const k = PW / 100, inside = (p, px, py, g) => Math.hypot((px - p.x) * k / (JR_X + g), (py - p.y) / (JR_Y + g)) < 1;
+  const p = players.find(q => inside(q, x, y, 0)); if(!p) return [x, y];
+  const dx = (tx - x) * k, dy = ty - y, len = Math.hypot(dx, dy); if(len < 2) return [x, y];
+  const ux = dx / len, uy = dy / len;
+  for(let t = 0; t < len - 1.5; t += .2){ const nx = x + ux * t / k, ny = y + uy * t; if(!inside(p, nx, ny, gap)) return [nx, ny]; }
+  return [x, y];
+}
 export function demoSvg(d, layer = "all"){
   if(!d) return "";
   const X = v => (v * PW / 100).toFixed(2), Y = v => Number(v).toFixed(2);
-  const out = d.shapes.filter(sh => SHOWN.includes(sh.t) && (layer === "all" || (layer === "under") === UNDER.includes(sh.t))).map(sh => {
+  const pl = d.players || [];
+  const trimmed = sh => {
+    if(!["run", "curve", "move", "pass"].includes(sh.t)) return sh;
+    const m = {...sh};
+    const cx = sh.t === "curve" ? clampX((sh.x1 + sh.x2) / 2 + sh.s * Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1) * .35) : null, cy = sh.t === "curve" ? (sh.y1 + sh.y2) / 2 : null;
+    [m.x1, m.y1] = trimAtJersey(pl, sh.x1, sh.y1, cx ?? sh.x2, cy ?? sh.y2);
+    [m.x2, m.y2] = trimAtJersey(pl, sh.x2, sh.y2, cx ?? sh.x1, cy ?? sh.y1, JGAP + 1.1);   /* room for the arrowhead */
+    if(sh.t === "curve"){ m.cx = cx; m.cy = cy; }
+    return m;
+  };
+  const out = d.shapes.filter(sh => SHOWN.includes(sh.t) && (layer === "all" || (layer === "under") === UNDER.includes(sh.t))).map(trimmed).map(sh => {
     switch(sh.t){
       case "zone": return `<rect x="${X(sh.x)}" y="${Y(sh.y)}" width="${X(sh.w)}" height="${Y(sh.h)}" rx="1" fill="#f2c81e" fill-opacity=".16" stroke="#f2c81e" stroke-opacity=".8" stroke-width=".35" stroke-dasharray="1.2 .8" class="tac-fade"/>`;
       case "box": return `<rect x="${X(sh.x)}" y="${Y(sh.y)}" width="${X(sh.w)}" height="${Y(sh.h)}" rx="2" fill="none" stroke="#f2c81e" stroke-width=".45" stroke-dasharray="1.4 .9" class="tac-fade"/>`;
@@ -484,8 +508,7 @@ export function demoSvg(d, layer = "all"){
       case "pass": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#fff" stroke-width=".6" stroke-dasharray="1.5 1" marker-end="url(#tac-demo-pass)" class="tac-fade tac-late"/>`;
       case "move": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ffc9a8" stroke-width=".55" stroke-linecap="round" marker-end="url(#tac-demo-move)" pathLength="1" class="tac-draw"/>`;
       case "run": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`;
-      case "curve": { const mx = (sh.x1 + sh.x2) / 2, my = (sh.y1 + sh.y2) / 2, len = Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1);
-        const cx = clampX(mx + sh.s * len * .35), cy = my;
+      case "curve": { const cx = sh.cx, cy = sh.cy;
         return `<path d="M${X(sh.x1)} ${Y(sh.y1)} Q${X(cx)} ${Y(cy)} ${X(sh.x2)} ${Y(sh.y2)}" fill="none" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`; }
       case "ghost": return `<path d="${SHIRT}" transform="translate(${X(sh.x)} ${Y(sh.y)})" fill="#d9572a" fill-opacity=".25" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5" class="tac-fade tac-late"/>`;
       case "x": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-fade tac-late"><path d="M-1.4 -1.4 L1.4 1.4 M1.4 -1.4 L-1.4 1.4" stroke="#f2c81e" stroke-width=".7" stroke-linecap="round"/></g>`;
