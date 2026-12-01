@@ -5375,8 +5375,7 @@ function tacticsView(){
   const tab = S.tacTab === "saved" ? "saved" : "board";
   const n = (S.tactics || []).length;
   const head = `<div class="stack" style="gap:4px"><h1>Tactics</h1>
-    <p class="muted small">Pick a format and formation, drag the jerseys into place and draw runs and passes. Tap a jersey to see that position's job with and without the ball.</p>
-    <p class="muted small">Position tasks follow Total Football and positional play, as taught in the Ajax and Barcelona academies (Rinus Michels, Johan Cruyff).</p></div>
+    <p class="muted small">Pick a format and formation, drag the jerseys into place and draw runs and passes. Tap a jersey to see that position's job with and without the ball.</p></div>
     <div class="subtabs" role="tablist" aria-label="Tactics sections">
       <button role="tab" data-act="tacTab" data-id="board" aria-selected="${tab === "board"}">Tactical board</button>
       <button role="tab" data-act="tacTab" data-id="saved" aria-selected="${tab === "saved"}">Saved tactics${n ? ` (${n})` : ""}</button>

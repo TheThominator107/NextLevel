@@ -41,9 +41,8 @@ export const FORMATIONS = {
 export const DEFAULT_FORMATION = {"7v7": "2-3-1", "9v9": "3-2-3", "11v11": "4-3-3"};
 
 /* ---------- what each position does ----------
-   Based on Total Football (Rinus Michels) and the positional play taught at the Ajax and
-   Barcelona academies (Johan Cruyff): triangles, finding the free man, third-man runs,
-   the pivot, the false nine, rotations, a high line and winning the ball back fast.
+   Modern positional play: triangles, finding the free player, third-man runs, the pivot,
+   the false nine, rotations, a high line and winning the ball back fast.
    Left and right positions share one role, written so it fits either side. */
 export const LEVELS = [
   {k: "beginner", label: "Beginner", text: "Basic positions and simple jobs with and without the ball."},
@@ -121,7 +120,7 @@ export const ROLE_TASKS = {
       ball: ["Check your shoulder before you receive so you know where to pass", "Switch play from one side to the other", "Find the free player between the opposing lines"],
       noBall: ["Block passes into the opposing attacking midfielder", "Win the second balls", "Cover the space when a fullback goes forward"],
       moves: ["Drop between the center backs to make a back three in the build-up", "Stay central and close to the center backs when defending"]},
-    advanced: {goal: "Organize the team's positional play as the pivot (Cruyff's number 4).",
+    advanced: {goal: "Organize the team's positional play as the pivot.",
       ball: ["Move to wherever you create an extra player in the build-up", "Play the third-man pass: pass to one player to find another who is open", "Control the tempo: slow the game down or speed it up"],
       noBall: ["Lead the counter-press in the center of the field", "Stop counter-attacks early, before they gain speed", "Step up with the back line to keep the team compact"],
       moves: ["Rotate with the center backs and central midfielders to escape your marker", "Always give a passing angle behind the ball"]},
