@@ -5392,13 +5392,14 @@ function tacDemoSpec(t){
 }
 function tacDemoNow(t){
   const spec = tacDemoSpec(t); if(!spec) return null;
-  try { return boardDemo(t, S.tacDemo.side, S.tacDemo.i, spec); } catch(e){ console.error(e); return null; }
+  const d = S.tacDemo, defending = d.k === "noBall" || (d.k === "job" && ["high", "mid", "low", "offside", "counterpress"].includes(d.id));
+  try { return boardDemo(t, d.side, d.i, spec, defending); } catch(e){ console.error(e); return null; }
 }
 function tacDemoCaption(){
   const d = S.tacDemo; if(!d || !d.text) return "";
   return `<div class="tac-showing" role="status"><p class="small"><b>On the board</b> <span>${esc(d.text)}</span></p>
     <div class="row"><button type="button" class="btn sm" data-act="tacDemoBack">Back to the task</button><button type="button" class="btn ghost sm" data-act="tacDemoClear">Clear</button></div>
-    <p class="tac-key small muted"><span><span class="tac-line run" aria-hidden="true"></span>Run</span><span><span class="tac-line pass" aria-hidden="true"></span>Pass</span><span><span class="tac-line opp" aria-hidden="true"></span>Opponent</span><span><span class="tac-dot zone" aria-hidden="true"></span>Space or line</span></p></div>`;
+    <p class="tac-key small muted"><span><span class="tac-line run" aria-hidden="true"></span>Run</span><span><span class="tac-line pass" aria-hidden="true"></span>Pass</span><span><span class="tac-ballkey" aria-hidden="true"></span>Ball</span></p></div>`;
 }
 function tacBoardHtml(){
   const t = tac(), tool = S.tacTool || "move", sel = S.tacSel || null;
