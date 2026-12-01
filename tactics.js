@@ -303,9 +303,10 @@ export function boardSvg(b, sel, opts = {}){
   };
   const demo = opts.demo || null;
   if(demo){ s = s.replace(/<g class="tac-arrows">[\s\S]*?<\/g>/, "") + demoDefs + demoSvg(demo.d, "under"); }
-  const dim = (side, i) => demo && !(demo.side === side && demo.d.focus.has(i));
-  s += (b.away || []).map((p, i) => shirt("away", p, i, dim("away", i))).join("");
-  s += (b.home || []).map((p, i) => shirt("home", p, i, dim("home", i))).join("");
+  /* while a task is shown, only the players it involves are on the board */
+  const shown = (side, i) => !demo || (demo.side === side ? demo.d.focus.has(i) : demo.d.oppFocus.has(i));
+  s += (b.away || []).map((p, i) => shown("away", i) ? shirt("away", p, i) : "").join("");
+  s += (b.home || []).map((p, i) => shown("home", i) ? shirt("home", p, i) : "").join("");
   if(demo) s += demoSvg(demo.d, "over");
   if(b.ball && !demo) s += `<g class="tac-p tac-ball" data-side="ball" data-i="0" transform="translate(${px(b.ball.x)} ${py(b.ball.y)})" tabindex="0" role="button" aria-label="Ball"><circle r="3.2" fill="transparent"/><circle r="1.4" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
   return `<svg class="tac-svg${opts.tool && opts.tool !== "move" ? " drawing" : ""}" id="${u}" viewBox="-4 -4 ${PW + 8} 108" role="group" aria-label="${escX(opts.label || "Tactical board")}">${s}</svg>`;
@@ -326,6 +327,14 @@ export function boardDemo(b, side, i, spec, defending = false){
     return m; });
   if(side === "away") d.players = d.players.map(p => ({x: 100 - p.x, y: 100 - p.y}));
   d.timeline = demoTimeline(d, side);
+  /* the opponents the task is about: the real player nearest each opponent in the drawing */
+  const others = (side === "away" ? b.home : b.away) || [];
+  d.oppFocus = new Set();
+  for(const o of d.shapes.filter(sh => sh.t === "oppdot")){
+    let best = -1, bd = 1e9;
+    others.forEach((p, j) => { const dd = Math.hypot((p.x - o.x) * PW / 100, p.y - o.y); if(dd < bd){ bd = dd; best = j; } });
+    if(best >= 0 && bd < 12) d.oppFocus.add(best);
+  }
   return {side, d};
 }
 /* ---------- the animation: beats played one after another ----------
@@ -610,7 +619,7 @@ export const TASK_DEMOS = {
   },
   cb: {
     beginner: {ball: ["B@gk P@gk>self+o12d3 R@o12d3 H@gk", "B@self O@cdm+u3 P@self>fb H@fb", "B@cdm P@cdm>self P@self>fb H@cdm,fb"],
-      noBall: ["O@self+u8n4 A@self+u8n4>goal R@n2", "H@cb A@self>cb R@n4", "B@self+d6 O@self+d3n6 P@self+d6>touch+u20"],
+      noBall: ["O@self+u8n4 A@self+u8n4>goal R@n2", "H@cb A@self>cb R@n4", "B@self O@self+d3n6 P@self>touch+u20"],
       moves: ["B@self+d14o3 Q@half+u10>self+d14 R@d14", "B@w+u5 R@u14 M@cb>cb+u14 M@fb>fb+u14"]},
     intermediate: {ball: ["B@gk R@o14d4 M@cb>cb+o14d4 M@fb>fb+u14o4 H@gk", "B@self P@self>cdm M@st>st+d10 H@cdm,st", "B@self R@u12 Q@cdm+u8>self+u15 P@self+u12>cdm H@cdm"],
       noBall: ["L@compact R@u10 M@cb>cb+u10 M@fb>fb+u10 M@fb2>fb2+u10", "M@cb>cb+u10 O@cb+u14 R@n6d4 H@cb", "B@self+u12 O@self+u5 Q@cdm+u20>self+u4 R@u6 X@self+u5"],
@@ -634,7 +643,7 @@ export const TASK_DEMOS = {
     beginner: {ball: ["B@mid R@touch", "B@self P@self>st H@st", "R@touch+u40 P@touch+u40>pk"],
       noBall: ["B@half+u6 R@d20 L@back", "O@self+u8 R@u4", "B@self+u4o5 O@self+u4o5 R@o3"],
       moves: ["B@cb R@touch+u25", "M@self+u26>self+d16 B@half"]},
-    intermediate: {ball: ["B@mid R@touch+u10 O@self+u18n10 H@mid,st", "B@self P@self>cb P@cb>mid P@mid>self", "B@far+u45 P@far+u45>bbpost+d3 R@bbpost+d3"],
+    intermediate: {ball: ["B@mid R@touch+u10 O@self+u18n10 H@mid,st", "B@self P@self>cb P@cb>mid P@mid>self", "B@w2 M@w2>w2+u14 P@w2+u14>bbpost+d3 R@bbpost+d3"],
       noBall: ["R@d18 L@back B@half+u5", "B@self+u16 O@self+u16 Q@self+u16n30>self+u16 R@u12", "M@self+u25>self+d6 B@half"],
       moves: ["B@st R@u24", "R@d16 L@back"]},
     advanced: {ball: ["B@self P@self>w M@mid>mid+u8 P@w>mid+u8 R@u16", "O@self+u16 B@mid P@mid>self+u28 C@u28", "M@w>w+o6 R@n14u8 O@self+u12 H@w"],
@@ -669,7 +678,7 @@ export const TASK_DEMOS = {
       moves: ["R@btw Z@btw", "B@w+u12 M@st>st+u20 R@box"]},
     intermediate: {ball: ["Z@btw B@cdm P@cdm>btw R@btw", "B@self M@st>st+u20o8 P@self>st+u20o8 Z@behind H@st", "B@self P@self>st R@u14 P@st>self+u14 H@st"],
       noBall: ["O@self+u10 R@u8", "O@self+u4o16 O@self+d6n4 R@o4 X@self+o5", "R@d14 L@compact"],
-      moves: ["R@btw Z@btw", "B@w+u18 P@w+u18>pk R@pk H@w"]},
+      moves: ["R@btw Z@btw", "B@w M@w>w+u18 P@w+u18>pk R@pk H@w"]},
     advanced: {ball: ["B@cdm P@cdm>self+d12 R@d12 M@self+d12>self+u6", "B@cdm O@self+u8 R@d8 Q@self+u8>self+d2 M@w>btw H@w", "B@self+u14 R@u14 M@st>st+u12 P@self+u14>st+u12 P@self+u14>ogoal"],
       noBall: ["O@self+u8 B@self+u8 R@u7", "O@self+u20 B@self+u20 C@u16o6 Q@self+u20>self+u18n20", "B@cdm P@cdm>self R@u20 M@w>w+u20"],
       moves: ["R@st M@st>self H@st", "B@mid R@o14 P@mid>st H@st"]},
@@ -693,7 +702,7 @@ export const TASK_DEMOS = {
       noBall: ["O@self+u8o2 C@u6n2 X@self+u6n6", "O@self+u8 B@self+u8 R@u4n3 Q@self+u8>touch+u2", "Q@self+u4o4>self+d24o4 R@d22"],
       moves: ["B@mid O@self+u6 P@mid>behind+n6 R@behind+n6", "B@far+u26 R@bbpost+d2"]},
     advanced: {ball: ["B@w2 Z@fwing O@self+u5 R@touch P@w2>touch", "R@touch R@hs", "B@self M@fb>self+u10o3 P@self>self+u10o3 H@fb"],
-      noBall: ["O@self+u14n10 O@self+u14o6 C@u12n6 X@self+u14n2", "O@self+u6 B@self+u6 R@u5", "B@obox+u4 P@obox+u4>self"],
+      noBall: ["O@self+u14n10 O@self+u14o6 C@u12n6 X@self+u14n2", "O@self+u6 B@self+u6 R@u5", "B@cb P@cb>self"],
       moves: ["R@w2 M@w2>self H@w2", "R@st M@st>cam M@cam>self H@st,cam"]},
   },
   cf: {
@@ -708,14 +717,14 @@ export const TASK_DEMOS = {
       moves: ["R@cam M@cam>self M@w>self+u4o6 H@cam,w", "B@w O@self+u4 R@o12 Q@self+u4>self+u4o10"]},
   },
   st: {
-    beginner: {ball: ["B@self+u16 R@u16 P@self+u16>ogoal", "B@self+u18 P@self+u18>ogoal R@u18", "B@self+u16 M@w>w+u14 P@self+u16>w+u14 R@u16 H@w"],
+    beginner: {ball: ["B@self+u16 R@u16 P@self+u16>ogoal", "B@self R@u12 P@self+u12>ogoal", "B@self R@u12 M@w>w+u12 P@self+u12>w+u12 H@w"],
       noBall: ["O@self+u16o8 O@ogoal+d4 R@u14o6", "O@self+u4 B@self+u4 R@u3", "B@cam A@self+u14o40>self+u14n40 R@u12"],
-      moves: ["B@cam P@cam>self+u18 R@u18", "B@w+u12 P@w+u12>ogoal R@u24"]},
-    intermediate: {ball: ["B@cdm O@self+u8o6 O@self+u8n6 P@cdm>behind R@behind", "B@w+u26 R@bnpost+d4 R@bbpost+d4", "B@w+u20 P@w+u20>self+u24 R@u24 P@self+u24>ogoal"],
+      moves: ["B@cam P@cam>self+u18 R@u18", "B@w M@w>w+u12 P@w+u12>ogoal R@u24"]},
+    intermediate: {ball: ["B@cdm O@self+u8o6 O@self+u8n6 P@cdm>behind R@behind", "B@w+u26 R@bnpost+d4 R@bbpost+d4", "B@w M@w>w+u20 P@w+u20>self+u20 R@u20 P@self+u20>ogoal"],
       noBall: ["O@self+u16o10 O@self+u16n10 C@u14o8 X@self+u16", "O@self+u16 B@self+u16 R@u12 Q@self+u16>half+o30", "O@self+u18 B@self+u18 R@u16 L@compact"],
       moves: ["B@cdm O@self+u10o4 A@self+u10o40>self+u10n40 R@u8n3", "B@cdm M@self>self+d6o5 M@self+d6o5>behind P@cdm>behind"]},
     advanced: {ball: ["B@cdm P@cdm>mid+u20n6 O@self+u9o6 O@self+u9n6 R@u4 Z@btw M@mid>mid+u20n6 H@mid", "A@self+u10o40>self+u10n40 B@cdm P@cdm>behind R@behind", "M@w>w+d10n6 R@behind+o14 H@w"],
-      noBall: ["O@self+u16o8 R@u14o6 M@w>w+u10 M@w2>w2+u10 M@cam>cam+u10", "O@self+u5 B@self+u5 R@u4 M@w>self+u6o6", "L@compact B@obox+u2 P@obox+u2>self"],
+      noBall: ["O@self+u16o8 R@u14o6 M@w>w+u10 M@w2>w2+u10 M@cam>cam+u10", "O@self+u5 B@self+u5 R@u4 M@w>self+u6o6", "B@cb P@cb>self"],
       moves: ["O@self+u10o10 O@self+u10o26 R@behind+o18", "R@w+n4 M@w>self+u2 H@w"]},
   },
 };
@@ -786,7 +795,7 @@ export const JOB_DEMOS = {
   wide: {gk: "B@self P@self>fb H@fb", cb: "B@self P@self>w H@w", fullback: "B@w C@w+u8o3 P@w>w+u8o3 P@w+u8o3>pk", mid: "B@w T@w,fb R@box+o8", wide: "B@self O@self+u6 R@u14 P@self+u14>pk", front: "B@w+u18 R@bnpost+d4 M@mid>bbpost+d4"},
   high: {gk: "L@back R@u14", cb: "R@half L@compact", fullback: "O@self+u24 R@u20", mid: "O@self+u6 R@u4", wide: "O@self+u12o4 C@u10 X@self+u12n6", front: "O@self+u16o8 O@ogoal+d4 C@u14o6"},
   mid: {gk: "B@half R@u6", cb: "L@back R@d4", fullback: "R@n8 H@cb", mid: "L@compact R@d6 Z@center", wide: "R@n10 L@compact", front: "O@self+u12 O@self+d10 R@d6 X@self+d2"},
-  low: {gk: "B@x95y78 Q@x95y78>obox+u2 R@u4 Z@obox", cb: "Z@obox R@d10", fullback: "R@n10d8 Z@obox", mid: "R@d14 Z@front", wide: "R@d24 H@fb", front: "B@obox+u4 P@obox+u4>self R@d4"},
+  low: {gk: "B@x95y78 Q@x95y78>obox+u2 R@u4 Z@obox", cb: "Z@obox R@d10", fullback: "R@n10d8 Z@obox", mid: "R@d14 Z@front", wide: "R@d24 H@fb", front: "B@cb P@cb>self R@d4"},
   overload: {gk: "B@self R@u8 M@cb>cb+o10 H@cb", cb: "B@self R@u18 H@cdm", fullback: "B@w T@w,mid R@n10u10 O@w+u4 O@w+u6n8", mid: "B@w R@w+d4n8 O@w+u4 O@w+u5n10 H@w", wide: "B@w2 O@self+u5 R@touch Z@fwing", front: "B@w R@w+u8n10 O@self+u6"},
   offside: {gk: "L@off R@u10 Z@sweep", cb: "L@off R@u8 M@cb>cb+u8 M@fb>fb+u8 M@fb2>fb2+u8", fullback: "L@off R@u8 H@cb", mid: "O@self+u6 B@self+u6 R@u4 L@off", wide: "O@self+u8 B@self+u8 R@u6 L@off", front: "O@self+u16 B@self+u16 R@u12 L@off"},
   counterpress: {gk: "R@u16 L@back", cb: "R@u12 L@compact", fullback: "O@self+u14 R@u10 X@self+u10", mid: "O@self+u8 B@self+u8 R@u7 M@mid>self+u10o6", wide: "O@self+u4n10 B@self+u4n10 R@n9u3", front: "O@self+u6 B@self+u6 R@u5"},
