@@ -3,10 +3,11 @@
 // number of teams (or players) on a subscription up to date.
 // Secrets it needs (Supabase -> Edge Functions -> Secrets): STRIPE_SECRET_KEY, SITE_URL.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
-import Stripe from "npm:stripe@17.7.0";
+import Stripe from "npm:stripe@18.0.0";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
-const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", { httpClient: Stripe.createFetchHttpClient() });
+// Managed Payments (Stripe as merchant of record) needs API version 2025-03-31.basil or later
+const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", { apiVersion: "2025-03-31.basil", httpClient: Stripe.createFetchHttpClient() });
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
 
 // prices in cents; per-unit plans are charged per team (clubs) or per player (Full Access)
@@ -18,6 +19,9 @@ const CATALOG: Record<string, { name: string; month: number; year: number; perUn
   full:      { name: "NextPass Full Access (per player)", month: 499,   year: 4990,   perUnit: true },
 };
 const LIVE = ["active", "trialing", "past_due"];
+// Stripe Managed Payments needs an eligible tax code on every product:
+// club plans are software as a service for business use, Full Access for personal (family) use
+const TAX_CODE: Record<string, string> = { team: "txcd_10103001", t20: "txcd_10103001", t50: "txcd_10103001", unlimited: "txcd_10103001", full: "txcd_10103000" };
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -28,13 +32,20 @@ class Oops extends Error {}
 
 // one product per plan (fixed id) and one price per plan and billing period (lookup key),
 // created the first time they're needed, so nothing has to be set up by hand in Stripe
+async function ensureProduct(plan: string): Promise<string> {
+  const productId = `nextpass_${plan}`;
+  let product: Stripe.Product | null = null;
+  try { product = await stripe.products.retrieve(productId); } catch { product = null; }
+  if (!product) await stripe.products.create({ id: productId, name: CATALOG[plan].name, tax_code: TAX_CODE[plan], metadata: { nextpass_plan: plan } });
+  else if ((typeof product.tax_code === "string" ? product.tax_code : product.tax_code?.id) !== TAX_CODE[plan]) await stripe.products.update(productId, { tax_code: TAX_CODE[plan] });
+  return productId;
+}
 async function priceFor(plan: string, interval: "month" | "year"): Promise<string> {
   const key = `nextpass_${plan}_${interval}_v1`;
+  await ensureProduct(plan);   // also adds the tax code to products made before it was needed
   const found = await stripe.prices.list({ lookup_keys: [key], active: true, limit: 1 });
   if (found.data[0]) return found.data[0].id;
   const productId = `nextpass_${plan}`;
-  try { await stripe.products.retrieve(productId); }
-  catch { await stripe.products.create({ id: productId, name: CATALOG[plan].name, metadata: { nextpass_plan: plan } }); }
   const price = await stripe.prices.create({
     product: productId, currency: "usd", unit_amount: CATALOG[plan][interval], recurring: { interval },
     lookup_key: key, metadata: { nextpass_plan: plan, interval },
