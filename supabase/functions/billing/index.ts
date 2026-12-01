@@ -12,10 +12,11 @@ const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABA
 
 // prices in cents; per-unit plans are charged per team (clubs) or per player (Full Access)
 const CATALOG: Record<string, { name: string; month: number; year: number; perUnit?: boolean; cap?: number }> = {
-  team:      { name: "NextPass Club (per team)",          month: 999,   year: 9990,   perUnit: true },
-  t20:       { name: "NextPass Club 20",                  month: 14999, year: 149990, cap: 20 },
-  t50:       { name: "NextPass Club 50",                  month: 34999, year: 349990, cap: 50 },
-  unlimited: { name: "NextPass Club Unlimited",           month: 49999, year: 499990 },
+  // club plans: yearly is 10% off twelve months; Full Access: yearly is ten months
+  team:      { name: "NextPass Club (per team)",          month: 1499,  year: 16188,  perUnit: true },
+  t20:       { name: "NextPass Club 20",                  month: 19999, year: 215988, cap: 20 },
+  t50:       { name: "NextPass Club 50",                  month: 49999, year: 539988, cap: 50 },
+  unlimited: { name: "NextPass Club Unlimited",           month: 74999, year: 809988 },
   full:      { name: "NextPass Full Access (per player)", month: 499,   year: 4990,   perUnit: true },
 };
 const LIVE = ["active", "trialing", "past_due"];
@@ -30,8 +31,9 @@ const cors = {
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 class Oops extends Error {}
 
-// one product per plan (fixed id) and one price per plan and billing period (lookup key),
-// created the first time they're needed, so nothing has to be set up by hand in Stripe
+// one product per plan (fixed id) and one price per plan, billing period and amount (lookup key),
+// created the first time they're needed, so nothing has to be set up by hand in Stripe.
+// Changing an amount in CATALOG makes a new price; existing subscribers stay on their old price.
 async function ensureProduct(plan: string): Promise<string> {
   const productId = `nextpass_${plan}`;
   let product: Stripe.Product | null = null;
@@ -41,7 +43,7 @@ async function ensureProduct(plan: string): Promise<string> {
   return productId;
 }
 async function priceFor(plan: string, interval: "month" | "year"): Promise<string> {
-  const key = `nextpass_${plan}_${interval}_v1`;
+  const key = `nextpass_${plan}_${interval}_${CATALOG[plan][interval]}`;
   await ensureProduct(plan);   // also adds the tax code to products made before it was needed
   const found = await stripe.prices.list({ lookup_keys: [key], active: true, limit: 1 });
   if (found.data[0]) return found.data[0].id;
