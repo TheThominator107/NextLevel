@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="30">
+<html lang="en" data-i18nv="31">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1562,6 +1562,27 @@ tbody td{padding-top:14px;padding-bottom:14px}
 .tac-line.pass{border-top:2.5px dashed var(--muted)}
 .tac-pos.home{border-top:3px solid #d9572a}.tac-pos.away{border-top:3px solid #1f5fc9}
 .tac-tasks{display:grid;gap:12px}.tac-tasks h4{margin:0 0 4px;font-size:.92rem}
+.tac-tlist{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.tac-task{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:8px;padding:7px 9px;cursor:pointer;line-height:1.4}
+.tac-task:hover{background:var(--chip)}
+.tac-task:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tac-task[aria-pressed="true"]{background:var(--chip);border-color:var(--accent)}
+.tac-task .tac-tx{flex:1}.tac-task .tac-tx b{display:block;font-size:.85rem}
+.tac-show{flex:none;font-size:.75rem;font-weight:700;color:var(--accent);padding-top:2px}
+.tac-task:not([aria-pressed="true"]):not(:hover):not(:focus-visible) .tac-show{color:var(--muted)}
+.tac-showing{border:1px solid var(--accent);border-radius:10px;padding:10px 12px;display:grid;gap:8px;background:var(--surface)}
+.tac-showing p{margin:0}.tac-showing b{display:block;font-size:.8rem;color:var(--muted)}
+.tac-key{display:flex;flex-wrap:wrap;gap:12px}
+.tac-line.opp{border-top:2.5px dashed #1f5fc9}
+.tac-dot.zone{background:rgba(242,200,30,.35);border:1px dashed #b8930c}
+.tac-svg .tac-p.dim{opacity:.3}
+.tac-wrap.anim .tac-demo .tac-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:tacDraw .55s ease-out .1s forwards}
+.tac-wrap.anim .tac-demo .tac-fade{opacity:0;animation:tacFade .3s ease-out forwards}
+.tac-wrap.anim .tac-demo .tac-late{animation-delay:.45s}
+@keyframes tacDraw{to{stroke-dashoffset:0}}
+@keyframes tacFade{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.tac-wrap.anim .tac-demo .tac-draw,.tac-wrap.anim .tac-demo .tac-fade{animation:none;opacity:1;stroke-dashoffset:0}}
+.tac-svg{max-height:calc(100vh - 150px)}
 .tac-goal{margin:0;padding:10px 12px;border-radius:8px;background:var(--chip)}.tac-goal b{display:block;font-size:.8rem;color:var(--muted);margin-bottom:2px}
 .tac-planjobs{margin:0;padding-left:18px;display:grid;gap:6px}.tac-planjobs b{display:block;font-size:.85rem}
 .tac-optset{gap:6px}

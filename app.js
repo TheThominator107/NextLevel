@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { LANG, LOC, langToggle, setLang } from "./i18n.js";
 import { introHtml, introMount } from "./intro.js";
-import { FORMATS, FORMAT_NOTE, FORMATIONS, DEFAULT_FORMATION, ATTACK_STYLES, DEFEND_STYLES, CONCEPTS, LEVELS as TAC_LEVELS, roleTasks, groupOf, formationPlayers, boardSvg, boardPoint, toPx } from "./tactics.js";
+import { FORMATS, FORMAT_NOTE, FORMATIONS, DEFAULT_FORMATION, ATTACK_STYLES, DEFEND_STYLES, CONCEPTS, LEVELS as TAC_LEVELS, roleTasks, groupOf, taskDemo, jobDemo, boardDemo, formationPlayers, boardSvg, boardPoint, toPx } from "./tactics.js";
 import { TEAM_DRILLS, teamDrillById, METHODS, PHASES, PHASE_NOTE, TIPS_LABEL, diagramSvg, DIAGRAM_KEY, playersText, LEVELS as TD_LEVELS, LEVEL_NOTE as TD_LEVEL_NOTE } from "./teamdrills.js";
 "use strict";
 const APP_NAME = "NextPass";
@@ -5384,6 +5384,22 @@ function tacticsView(){
   return head + (tab === "saved" ? tacSavedHtml() : tacBoardHtml());
 }
 
+/* the task being shown on the board: {side, i, k, n} for a task, {side, i, k:"job", id} for a game plan job */
+function tacDemoSpec(t){
+  const d = S.tacDemo; if(!d) return null;
+  const p = (d.side === "home" ? t.home : t.away)[d.i]; if(!p) return null;
+  return d.k === "job" ? jobDemo(d.id, p.pos) : taskDemo(p.pos, p.level || t.level, d.k, d.n);
+}
+function tacDemoNow(t){
+  const spec = tacDemoSpec(t); if(!spec) return null;
+  try { return boardDemo(t, S.tacDemo.side, S.tacDemo.i, spec); } catch(e){ console.error(e); return null; }
+}
+function tacDemoCaption(){
+  const d = S.tacDemo; if(!d || !d.text) return "";
+  return `<div class="tac-showing" role="status"><p class="small"><b>On the board</b> <span>${esc(d.text)}</span></p>
+    <div class="row"><button type="button" class="btn sm" data-act="tacDemoBack">Back to the task</button><button type="button" class="btn ghost sm" data-act="tacDemoClear">Clear</button></div>
+    <p class="tac-key small muted"><span><span class="tac-line run" aria-hidden="true"></span>Run</span><span><span class="tac-line pass" aria-hidden="true"></span>Pass</span><span><span class="tac-line opp" aria-hidden="true"></span>Opponent</span><span><span class="tac-dot zone" aria-hidden="true"></span>Space or line</span></p></div>`;
+}
 function tacBoardHtml(){
   const t = tac(), tool = S.tacTool || "move", sel = S.tacSel || null;
   const forms = Object.keys(FORMATIONS[t.format]);
@@ -5407,7 +5423,8 @@ function tacBoardHtml(){
       <button type="button" class="btn sm" data-act="tacBall" aria-pressed="${!!t.ball}">${t.ball ? "Hide ball" : "Show ball"}</button>
     </div>
     <p class="small muted" id="tac-help">${tool === "move" ? "Drag a jersey to move it, or tap it to see its tasks. With the keyboard: Tab to a jersey, Enter to select, arrow keys to move." : tool === "pass" ? "Drag on the field to draw a pass (dashed white line)." : tool === "opp" ? "Drag on the field to draw an opponent's run (blue line)." : "Drag on the field to draw a player's run (orange line)."}</p>
-    <div class="tac-wrap">${boardSvg(t, sel, {tool, label:`Tactical board, ${tacDesc(t)}. Orange is your team, attacking up. Blue is the opponent.`})}</div>
+    <div class="tac-wrap${S.tacDemoAnim ? " anim" : ""}">${boardSvg(t, sel, {tool, demo:tacDemoNow(t), label:`Tactical board, ${tacDesc(t)}. Orange is your team, attacking up. Blue is the opponent.`})}</div>
+    ${tacDemoCaption()}
     <div class="row tac-legend small"><span><span class="tac-dot home" aria-hidden="true"></span>Your team, attacking up</span>${t.opp ? `<span><span class="tac-dot away" aria-hidden="true"></span>Opponent</span>` : ""}<span><span class="tac-line run" aria-hidden="true"></span>Run</span><span><span class="tac-line pass" aria-hidden="true"></span>Pass</span></div>
     <div class="row">
       <button type="button" class="btn sm" data-act="tacUndo" ${t.arrows.length ? "" : "disabled"}>Undo last line</button>
@@ -5415,19 +5432,24 @@ function tacBoardHtml(){
       <button type="button" class="btn sm" data-act="tacReset">Reset positions</button>
     </div>
   </section>`;
+  S.tacDemoAnim = false;
   return `<div class="tac-grid"><div class="stack">${setup}${board}</div><div class="stack">${tacPanelHtml(t, sel)}${tacPlanHtml(t)}${tacSaveHtml(t)}</div></div>`;
 }
 
 function tacTasksHtml(pos, level, t, home = true){
   const T = roleTasks(pos, level);
   if(!T) return `<p class="small muted">No tasks written for this position yet.</p>`;
-  const list = (h, xs) => `<div><h4>${h}</h4><ul class="ticks">${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  const d = S.tacDemo, sel = S.tacSel;
+  const on = (k, n, id) => !!(d && sel && d.side === sel.side && d.i === sel.i && d.k === k && (k === "job" ? d.id === id : d.n === n));
+  const btn = (k, n, inner, id) => `<li><button type="button" class="tac-task" data-act="tacDemo" data-k="${k}" ${k === "job" ? `data-id="${id}"` : `data-n="${n}"`} aria-pressed="${on(k, n, id)}"><span class="tac-tx">${inner}</span><span class="tac-show" aria-hidden="true">${on(k, n, id) ? "Showing" : "Show"}</span></button></li>`;
+  const list = (h, k, xs) => `<div><h4>${h}</h4><ul class="tac-tlist">${xs.map((x, n) => btn(k, n, esc(x))).join("")}</ul></div>`;
   const g = groupOf(pos);
   const plan = [tacStyle(ATTACK_STYLES, t.attack), tacStyle(DEFEND_STYLES, t.defend), ...CONCEPTS.filter(c => (t.concepts || []).includes(c.k))];
   return `<div class="tac-tasks">
     <p class="tac-goal"><b>Objective</b> <span>${esc(T.goal)}</span></p>
-    ${list("With the ball", T.ball)}${list("Without the ball", T.noBall)}${list("Movements", T.moves)}
-    ${home ? `<div><h4>In your game plan</h4><ul class="tac-planjobs">${plan.map(x => `<li><b>${esc(x.label)}</b> <span>${esc(x.jobs[g])}</span></li>`).join("")}</ul></div>` : ""}</div>`;
+    <p class="small muted">Tap a task or movement to see it on the board.</p>
+    ${list("With the ball", "ball", T.ball)}${list("Without the ball", "noBall", T.noBall)}${list("Movements", "moves", T.moves)}
+    ${home ? `<div><h4>In your game plan</h4><ul class="tac-tlist">${plan.map(x => btn("job", 0, `<b>${esc(x.label)}</b> <span>${esc(x.jobs[g])}</span>`, x.k)).join("")}</ul></div>` : ""}</div>`;
 }
 function tacPanelHtml(t, sel){
   const p = sel && (sel.side === "home" ? t.home : t.away)[sel.i];
@@ -5490,19 +5512,34 @@ function tacApplyFormation(side){
   if(side === "home"){ const old = t.home; t.home = formationPlayers(t.format, t.formation, "home", !!t.opp).map((p, i) => old[i] && old[i].name ? {...p, name:old[i].name, playerId:old[i].playerId} : p); }
   else t.away = t.opp ? formationPlayers(t.format, t.opp, "away") : [];
 }
+ACTS.tacDemo = (ds, el) => {
+  const sel = S.tacSel; if(!sel) return;
+  const k = ds.k, n = +ds.n || 0, id = ds.id || null;
+  const d = S.tacDemo, same = d && d.side === sel.side && d.i === sel.i && d.k === k && (k === "job" ? d.id === id : d.n === n);
+  const text = el ? el.querySelector(".tac-tx").textContent.replace(/\s+/g, " ").trim() : "";
+  S.tacDemo = same ? null : {side:sel.side, i:sel.i, k, n, id, text}; S.tacDemoAnim = !same;
+  S.tacTool = "move"; render();
+  const again = document.querySelector(`.tac-task[data-k="${k}"]${k === "job" ? `[data-id="${id}"]` : `[data-n="${n}"]`}`); if(again) again.focus({preventScroll:true});
+  if(!same){ const bd = document.getElementById("tac-board"); if(bd){ const r = bd.getBoundingClientRect();
+    if(r.top < 60 || r.bottom > window.innerHeight) bd.scrollIntoView({block:"center", behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); } }
+};
+ACTS.tacDemoClear = () => { S.tacDemo = null; render(); const b = document.querySelector(".tac-task"); if(b) b.focus({preventScroll:true}); };
+ACTS.tacDemoBack = () => { const d = S.tacDemo; if(!d) return;
+  const b = document.querySelector(`.tac-task[data-k="${d.k}"]${d.k === "job" ? `[data-id="${d.id}"]` : `[data-n="${d.n}"]`}`);
+  if(b){ b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); } };
 ACTS.tacTab = ds => { S.tacTab = ds.id; render(); const b = document.querySelector(`[data-act="tacTab"][data-id="${ds.id}"]`); if(b) b.focus(); };
 ACTS.tacFormat = ds => { const t = tac(); if(t.format === ds.id) return;
   t.format = ds.id; t.formation = DEFAULT_FORMATION[ds.id]; t.opp = t.opp ? Object.keys(FORMATIONS[ds.id])[0] : ""; t.arrows = [];
-  tacApplyFormation("home"); tacApplyFormation("away"); S.tacSel = null; keepTac(); render();
+  tacApplyFormation("home"); tacApplyFormation("away"); S.tacSel = null; S.tacDemo = null; keepTac(); render();
   const b = document.querySelector(`[data-act="tacFormat"][data-id="${ds.id}"]`); if(b) b.focus(); };
 ACTS.tacTool = ds => { S.tacTool = ds.id; render(); const b = document.querySelector(`[data-act="tacTool"][data-id="${ds.id}"]`); if(b) b.focus(); };
 ACTS.tacBall = () => { const t = tac(); t.ball = t.ball ? null : {x:50, y:50}; keepTac(); render(); const b = document.querySelector(`[data-act="tacBall"]`); if(b) b.focus(); };
 ACTS.tacUndo = () => { const t = tac(); t.arrows.pop(); keepTac(); render(); };
 ACTS.tacClearLines = () => { const t = tac(); t.arrows = []; keepTac(); render(); toast("Lines cleared"); };
 ACTS.tacReset = () => { tacApplyFormation("home"); tacApplyFormation("away"); keepTac(); render(); toast("Players back in formation"); };
-ACTS.tacPick = ds => { S.tacSel = {side:ds.side, i:+ds.i}; render(); const h = document.getElementById("tac-pos-h"); if(h){ h.tabIndex = -1; h.focus(); } };
-ACTS.tacDeselect = () => { const s = S.tacSel; S.tacSel = null; render(); if(s) tacRefocus(s.side, s.i); };
-ACTS.tacNew = () => { const t = tac(); S.tac = newTac(t.format, t.teamId); S.tacSel = null; keepTac(); render(); toast("New board"); };
+ACTS.tacPick = ds => { S.tacSel = {side:ds.side, i:+ds.i}; S.tacDemo = null; render(); const h = document.getElementById("tac-pos-h"); if(h){ h.tabIndex = -1; h.focus(); } };
+ACTS.tacDeselect = () => { const s = S.tacSel; S.tacSel = null; S.tacDemo = null; render(); if(s) tacRefocus(s.side, s.i); };
+ACTS.tacNew = () => { const t = tac(); S.tac = newTac(t.format, t.teamId); S.tacSel = null; S.tacDemo = null; keepTac(); render(); toast("New board"); };
 ACTS.tacSave = async () => {
   const t = tac(), id = t.id || crypto.randomUUID();
   const title = (t.title || "").trim() || `${t.teamId ? teamName(t.teamId) + ": " : ""}${t.formation}${t.opp ? " vs " + t.opp : ""}`;
@@ -5518,7 +5555,7 @@ ACTS.tacOpen = ds => { const x = (S.tactics || []).find(y => y.id === ds.id); if
   S.tac = {id:x.id, title:x.title, teamId:x.teamId || "", format:FORMATS.includes(x.format) ? x.format : "11v11", formation:x.formation, opp:x.oppFormation || "",
     home:b.home || [], away:b.away || [], arrows:b.arrows || [], ball:b.ball || null, attack:x.attackStyle || "build", defend:x.defendStyle || "mid",
     level:TAC_LEVELS.some(l => l.k === b.level) ? b.level : "intermediate", concepts:Array.isArray(b.concepts) ? b.concepts : [], notes:x.notes || ""};
-  S.tacSel = null; S.tacTab = "board"; keepTac(); render(); window.scrollTo(0, 0); };
+  S.tacSel = null; S.tacDemo = null; S.tacTab = "board"; keepTac(); render(); window.scrollTo(0, 0); };
 ACTS.tacCopy = ds => { ACTS.tacOpen(ds); if(S.tac){ S.tac.id = null; S.tac.title = S.tac.title + " (copy)"; keepTac(); render(); toast("Copied into a new board. Save it when you're ready."); } };
 ACTS.tacDel = async ds => { const ok = await save(() => S.db.doc("tactics/" + ds.id).delete(), "Tactics deleted");
   if(ok && S.tac && S.tac.id === ds.id){ S.tac.id = null; keepTac(); render(); } };
@@ -5527,6 +5564,7 @@ ACTS.tacDel = async ds => { const ok = await save(() => S.db.doc("tactics/" + ds
 document.addEventListener("change", ev => {
   const el = ev.target, k = el.dataset && el.dataset.tac; if(!k) return;
   const t = tac(), sel = S.tacSel, p = sel && (sel.side === "home" ? t.home : t.away)[sel.i];
+  if(["formation", "opp", "pos", "plevel", "level"].includes(k)) S.tacDemo = null;
   if(k === "formation"){ t.formation = el.value; t.arrows = []; tacApplyFormation("home"); S.tacSel = null; }
   else if(k === "opp"){ const had = !!t.opp; t.opp = el.value; tacApplyFormation("away");
     if(had !== !!t.opp){ tacApplyFormation("home"); t.arrows = []; }   /* with an opponent each team lines up in its own half */
@@ -5581,11 +5619,13 @@ function tacDragEnd(ev){
   const d = tacDrag; if(!d) return; tacDrag = null;
   if(ev.type === "pointercancel"){ render(); return; }
   const t = tac();
-  if(d.mode === "tap"){ if(S.tacSel){ S.tacSel = null; render(); } return; }
+  if(d.mode === "tap"){ if(S.tacDemo){ S.tacDemo = null; render(); } else if(S.tacSel){ S.tacSel = null; render(); } return; }
   if(d.mode === "move"){
     if(d.moved && d.pos){ const it = tacItem(t, d.side, d.i); if(it){ it.x = d.pos.x; it.y = d.pos.y; } keepTac(); }
-    if(d.side !== "ball" && !d.moved){ const same = S.tacSel && S.tacSel.side === d.side && S.tacSel.i === d.i; S.tacSel = same ? null : {side:d.side, i:d.i}; }
+    const was = S.tacSel;
+    if(d.side !== "ball" && !d.moved){ const same = was && was.side === d.side && was.i === d.i; S.tacSel = same ? null : {side:d.side, i:d.i}; }
     else if(d.side !== "ball") S.tacSel = {side:d.side, i:d.i};
+    if(!S.tacSel || !was || S.tacSel.side !== was.side || S.tacSel.i !== was.i) S.tacDemo = null;
     render(); tacRefocus(d.side, d.i); return;
   }
   if(Math.hypot(d.end.x - d.start.x, d.end.y - d.start.y) > 3){
@@ -5600,7 +5640,7 @@ document.addEventListener("keydown", ev => {
   const g = ev.target.closest && ev.target.closest("#tac-board .tac-p"); if(!g) return;
   const side = g.dataset.side, i = +g.dataset.i, t = tac(), it = tacItem(t, side, i); if(!it) return;
   if(ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); if(side === "ball") return;
-    const same = S.tacSel && S.tacSel.side === side && S.tacSel.i === i; S.tacSel = same ? null : {side, i}; render(); tacRefocus(side, i); return; }
+    const same = S.tacSel && S.tacSel.side === side && S.tacSel.i === i; S.tacSel = same ? null : {side, i}; S.tacDemo = null; render(); tacRefocus(side, i); return; }
   const step = ev.shiftKey ? 5 : 2, d = {ArrowLeft:[-step, 0], ArrowRight:[step, 0], ArrowUp:[0, -step], ArrowDown:[0, step]}[ev.key]; if(!d) return;
   ev.preventDefault();
   it.x = Math.max(2, Math.min(98, it.x + d[0])); it.y = Math.max(1, Math.min(99, it.y + d[1])); keepTac(); render(); tacRefocus(side, i);

@@ -4,7 +4,7 @@ import re, json, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from i18n_lits import literals
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-JUNK = re.compile(r'^[#./]|[\[\]{}=<>`\\]|^[a-z-]+:[^ ]|^\W*$|\.(js|css|png|svg|mp3|json)\b|^https?:|^[a-z]+[A-Z]\w*$|^[a-z0-9_-]+(/[a-z0-9_-]*)+$|^(np|nb)[.-]')
+JUNK = re.compile(r'^[#./]|[\[\]{}=<>`\\]|^[a-z-]+:[^ ]|^\W*$|\.(js|css|png|svg|mp3|json)\b|^https?:|^[a-z]+[A-Z]\w*$|^[a-z0-9_-]+(/[a-z0-9_-]*)+$|^(np|nb)[.-]|\b[A-Z]@\S|^(bad|unknown) [a-z]+$|^self\+$|^\(prefers-')
 CSSWORDS = None
 def css_words():
     s = open(os.path.join(ROOT, "index.html")).read()

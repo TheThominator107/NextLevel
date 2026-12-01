@@ -288,21 +288,41 @@ export function boardSvg(b, sel, opts = {}){
     const col = a.kind === "pass" ? "#fff" : a.kind === "opp" ? "#9cc0ff" : "#ffb38a";
     return `<line data-arrow="${i}" x1="${px(a.x1)}" y1="${py(a.y1)}" x2="${px(a.x2)}" y2="${py(a.y2)}" stroke="${col}" stroke-width=".7" stroke-linecap="round"${a.kind === "pass" ? ` stroke-dasharray="1.6 1.1"` : ""} marker-end="url(#${u}-${a.kind === "pass" ? "pass" : a.kind === "opp" ? "opp" : "run"})"/>`;
   }).join("")}</g><line class="tac-draft" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width=".7" stroke-linecap="round" visibility="hidden"/>`;
-  const shirt = (side, p, i) => {
+  const shirt = (side, p, i, dimmed) => {
     const on = sel && sel.side === side && sel.i === i, fill = side === "home" ? ORANGE : BLUE;
     const who = side === "home" ? "Orange" : "Blue";
     const label = `${who} ${p.pos}${p.name ? `, ${p.name}` : ""}`;
-    return `<g class="tac-p${on ? " on" : ""}" data-side="${side}" data-i="${i}" transform="translate(${px(p.x)} ${py(p.y)})" tabindex="0" role="button" aria-pressed="${on}" aria-label="${escX(label)}">
+    return `<g class="tac-p${on ? " on" : ""}${dimmed ? " dim" : ""}" data-side="${side}" data-i="${i}" transform="translate(${px(p.x)} ${py(p.y)})" tabindex="0" role="button" aria-pressed="${on}" aria-label="${escX(label)}">
       <circle r="5.2" fill="transparent"/>${on ? `<circle r="4.9" fill="none" stroke="#f2c81e" stroke-width=".7"/>` : ""}
       <path d="${SHIRT}" fill="${fill}" stroke="#fff" stroke-width=".35" stroke-linejoin="round"/>
       <text y=".75" text-anchor="middle" font-size="${p.pos.length > 2 ? 1.65 : 2}" font-weight="800" fill="#fff">${escX(p.pos)}</text>
       ${p.name ? `<text y="5.6" text-anchor="middle" font-size="1.75" font-weight="700" fill="#fff" stroke="#123" stroke-width=".55" paint-order="stroke" translate="no">${escX(p.name)}</text>` : ""}
     </g>`;
   };
-  s += (b.away || []).map((p, i) => shirt("away", p, i)).join("");
-  s += (b.home || []).map((p, i) => shirt("home", p, i)).join("");
-  if(b.ball) s += `<g class="tac-p tac-ball" data-side="ball" data-i="0" transform="translate(${px(b.ball.x)} ${py(b.ball.y)})" tabindex="0" role="button" aria-label="Ball"><circle r="3.2" fill="transparent"/><circle r="1.4" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
+  const demo = opts.demo || null;
+  if(demo){ s = s.replace(/<g class="tac-arrows">[\s\S]*?<\/g>/, "") + demoDefs + demoSvg(demo.d, "under"); }
+  const dim = (side, i) => demo && !(demo.side === side && demo.d.focus.has(i));
+  s += (b.away || []).map((p, i) => shirt("away", p, i, dim("away", i))).join("");
+  s += (b.home || []).map((p, i) => shirt("home", p, i, dim("home", i))).join("");
+  if(demo) s += demoSvg(demo.d, "over");
+  if(b.ball && !demo) s += `<g class="tac-p tac-ball" data-side="ball" data-i="0" transform="translate(${px(b.ball.x)} ${py(b.ball.y)})" tabindex="0" role="button" aria-label="Ball"><circle r="3.2" fill="transparent"/><circle r="1.4" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
   return `<svg class="tac-svg${opts.tool && opts.tool !== "move" ? " drawing" : ""}" id="${u}" viewBox="-4 -4 ${PW + 8} 108" role="group" aria-label="${escX(opts.label || "Tactical board")}">${s}</svg>`;
+}
+const demoMarker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${col}"/></marker>`;
+const demoDefs = `<defs>${demoMarker("tac-demo-run", "#ff9a5c")}${demoMarker("tac-demo-move", "#ffc9a8")}${demoMarker("tac-demo-pass", "#fff")}${demoMarker("tac-demo-opp", "#9cc0ff")}</defs>`;
+/* the drawing for a task, for a home or away player (the opponent is worked out mirrored) */
+export function boardDemo(b, side, i, spec){
+  const team = side === "away" ? mirror(b.away || []) : (b.home || []);
+  const d = demoShapes(spec, team, i); if(!d) return null;
+  if(side === "away") d.shapes = d.shapes.map(sh => { const m = {...sh};
+    for(const [kx, ky] of [["x", "y"], ["x1", "y1"], ["x2", "y2"]]) if(kx in m){ m[kx] = 100 - m[kx]; m[ky] = 100 - m[ky]; }
+    if(m.t === "zone" || m.t === "box"){ m.x = 100 - sh.x - sh.w; m.y = 100 - sh.y - sh.h; }
+    if(m.t === "offline") m.y = 100 - sh.y;
+    if(m.t === "backline"){ m.x1 = 100 - sh.x2; m.x2 = 100 - sh.x1; m.y = 100 - sh.y; }
+    if(m.t === "tri") m.pts = sh.pts.map(([x, y]) => [100 - x, 100 - y]);
+    if(m.t === "curve") m.s = -sh.s;
+    return m; });
+  return {side, d};
 }
 /* screen point -> board coordinates (0-100 both ways) */
 export function boardPoint(svg, ev){
@@ -311,3 +331,302 @@ export function boardPoint(svg, ev){
   return {x: Math.max(0, Math.min(100, p.x * 100 / PW)), y: Math.max(-2, Math.min(102, p.y))};
 }
 export const toPx = (x, y) => [px(x), py(y)];
+
+/* ---------- showing a task on the board ----------
+   Each task has a short drawing code, read relative to where the selected player and
+   teammates stand right now (the team attacks up). Commands, separated by spaces:
+     B@pt ball   R@pt run   C@pt curved run   M@pt>pt a teammate's move   P@pt>pt pass
+     T@pt,pt triangle with the player   Z@zone shaded area   L@off|back|compact team line
+     H@pt,pt highlight teammates   O@pt opponent   Q@pt>pt opponent's pass or run
+     X@pt spot to win or block the ball   A@pt>pt guide line
+   A point is a base with optional offsets: u/d forward/back, o/n out/in (toward the
+   base's touchline / the middle), l/r left/right; e.g. fb+u12, self+o8d4, x30y70.
+   Bases: self, ball, gk, cb, fb, w, mid, cdm, cam, st (add 2 for the far side: cb2, fb2,
+   w2, mid2, st2), behind, box, pk, bnpost, bbpost (posts near / far from the ball), edge,
+   obox, goal, ogoal, half, touch, far, hs, btw, bcb (between the center backs). */
+const FIND = {gk: ["GK"], cb: ["CB"], fb: ["RB", "LB", "RWB", "LWB"], w: ["RW", "LW", "RM", "LM"], mid: ["CM", "CDM", "CAM"], cdm: ["CDM", "CM"], cam: ["CAM", "CM", "CF"], st: ["ST", "CF"]};
+const STAND_IN = {gk: [50, 94], cb: [12, 77], fb: [36, 76], w: [34, 38], mid: [16, 56], cdm: [0, 64], cam: [0, 46], st: [0, 34]};
+const clampX = x => Math.max(3, Math.min(97, x)), clampY = y => Math.max(2, Math.min(98, y));
+const sideOf = (x, dflt) => x < 47 ? -1 : x > 53 ? 1 : dflt;
+
+export function demoShapes(spec, team, i){
+  const P = team[i]; if(!P || !spec) return null;
+  const s = sideOf(P.x, 1);
+  const focus = new Set([i]), shapes = [];
+  let ball = null;
+  const mate = (kind, far) => {
+    const codes = FIND[kind]; if(!codes) return null;
+    const want = far ? -s : s;
+    const c = team.map((p, j) => ({p, j})).filter(o => o.j !== i && codes.includes(o.p.pos))
+      .sort((a, b) => ((sideOf(a.p.x, want) === want ? 0 : 1) - (sideOf(b.p.x, want) === want ? 0 : 1)) || (codes.indexOf(a.p.pos) - codes.indexOf(b.p.pos)) || (Math.hypot(a.p.x - P.x, a.p.y - P.y) - Math.hypot(b.p.x - P.x, b.p.y - P.y)));
+    if(c.length) return {x: c[0].p.x, y: c[0].p.y, j: c[0].j};
+    const [dx, y] = STAND_IN[kind];
+    return {x: 50 + want * dx, y, stand: true};
+  };
+  const base = (b) => {
+    const m = /^x(\d+)y(\d+)$/.exec(b); if(m) return {x: +m[1], y: +m[2]};
+    const far = /2$/.test(b), k = b.replace(/2$/, "");
+    if(FIND[k]) return mate(k, far);
+    const bx = (ball || P).x, bs = sideOf(bx, s);
+    switch(b){
+      case "self": return {x: P.x, y: P.y, me: true};
+      case "ball": return ball ? {...ball} : {x: P.x, y: P.y};
+      case "behind": return {x: P.x, y: 12};
+      case "box": return {x: 50, y: 10};
+      case "pk": return {x: 50, y: 11};
+      case "bnpost": return {x: 50 + bs * 6, y: 6};
+      case "bbpost": return {x: 50 - bs * 9, y: 7};
+      case "edge": return {x: 50, y: 83};
+      case "obox": return {x: 50, y: 90};
+      case "goal": return {x: 50, y: 100};
+      case "ogoal": return {x: 50, y: 0};
+      case "half": return {x: P.x, y: 50};
+      case "touch": return {x: s > 0 ? 97 : 3, y: P.y};
+      case "far": return {x: s > 0 ? 12 : 88, y: P.y};
+      case "hs": return {x: 50 + s * 22, y: 30};
+      case "btw": return {x: Math.max(25, Math.min(75, P.x)), y: 32};
+      case "bcb": { const a = mate("cb", false), c = mate("cb", true); return {x: (a.x + c.x) / 2, y: Math.max(a.y, c.y) + 4}; }
+    }
+    throw new Error("unknown point " + b);
+  };
+  const pt = (str) => {
+    if(/^[udonlr]\d/.test(str)) str = "self+" + str;   /* shorthand: offsets from the player */
+    const [b, off] = str.split("+");
+    const p = base(b); const out = {...p};
+    if(off){
+      const ps = sideOf(p.x, s);
+      for(const [, d, n] of off.matchAll(/([udonlr])(\d+)/g)){
+        const v = +n;
+        if(d === "u") out.y -= v; else if(d === "d") out.y += v;
+        else if(d === "o") out.x += ps * v; else if(d === "n") out.x -= ps * v;
+        else if(d === "l") out.x -= v; else out.x += v;
+      }
+      delete out.j; delete out.me;
+    }
+    out.x = clampX(out.x); out.y = clampY(out.y);
+    if(p.j != null && !off) focus.add(p.j);
+    if(p.stand && !off) shapes.push({t: "stand", x: out.x, y: out.y});
+    return out;
+  };
+  for(const cmd of spec.trim().split(/\s+/)){
+    const [c, arg] = [cmd[0], cmd.slice(2)];
+    if(cmd[1] !== "@") throw new Error("bad command " + cmd);
+    if(c === "B"){ ball = pt(arg); const b0 = arg.split("+")[0]; if(!arg.includes("+") && (b0 === "self" || FIND[b0.replace(/2$/, "")])){ ball.fx = ball.x + 3.2; ball.fy = ball.y + 3.4; } continue; }
+    if(c === "R" || c === "C"){ const to = pt(arg); shapes.push({t: c === "C" ? "curve" : "run", x1: P.x, y1: P.y, x2: to.x, y2: to.y, s}); shapes.push({t: "ghost", x: to.x, y: to.y, pos: P.pos}); continue; }
+    if(c === "M" || c === "P" || c === "Q" || c === "A"){ const [a, b2] = arg.split(">"); const p1 = pt(a), p2 = pt(b2);
+      shapes.push({t: {M: "move", P: "pass", Q: "opp", A: "guide"}[c], x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y}); continue; }
+    if(c === "T"){ const [a, b2] = arg.split(",").map(pt); shapes.push({t: "tri", pts: [[P.x, P.y], [a.x, a.y], [b2.x, b2.y]]}); continue; }
+    if(c === "H"){ arg.split(",").forEach(pt); continue; }
+    if(c === "O"){ const p = pt(arg); shapes.push({t: "oppdot", x: p.x, y: p.y}); continue; }
+    if(c === "X"){ const p = pt(arg); shapes.push({t: "x", x: p.x, y: p.y}); continue; }
+    if(c === "Z"){ shapes.push({t: "zone", ...zone(arg, P, s, team)}); continue; }
+    if(c === "L"){ shapes.push(...teamLine(arg, team, focus)); continue; }
+    throw new Error("unknown command " + cmd);
+  }
+  if(ball) shapes.push({t: "ball", x: ball.fx ?? ball.x, y: ball.fy ?? ball.y});
+  return {shapes, focus};
+}
+function zone(k, P, s, team){
+  const out = team.filter(p => p.pos !== "GK");
+  const back = Math.max(...out.map(p => p.y), 60);
+  switch(k){
+    case "hs": return {x: s > 0 ? 64 : 22, y: 14, w: 14, h: 30};
+    case "btw": return {x: 20, y: 26, w: 60, h: 14};
+    case "behind": return {x: 4, y: 3, w: 92, h: 13};
+    case "box": return {x: 20, y: 0, w: 60, h: 16};
+    case "obox": return {x: 20, y: 84, w: 60, h: 16};
+    case "wing": return {x: s > 0 ? 84 : 0, y: 15, w: 16, h: 65};
+    case "fwing": return {x: s > 0 ? 0 : 84, y: 15, w: 16, h: 65};
+    case "center": return {x: 30, y: 45, w: 40, h: 25};
+    case "front": return {x: 25, y: 62, w: 50, h: 14};
+    case "sweep": return {x: 15, y: Math.min(back + 2, 86), w: 70, h: Math.max(4, 90 - Math.min(back + 2, 86))};
+    case "ahead": return {x: clampX(P.x - 10), y: clampY(P.y - 16), w: 20, h: 12};
+  }
+  throw new Error("unknown zone " + k);
+}
+function teamLine(k, team, focus){
+  const out = team.map((p, j) => ({p, j})).filter(o => o.p.pos !== "GK");
+  if(k === "compact"){ const xs = out.map(o => o.p.x), ys = out.map(o => o.p.y);
+    return [{t: "box", x: Math.min(...xs) - 4, y: Math.min(...ys) - 5, w: Math.max(...xs) - Math.min(...xs) + 8, h: Math.max(...ys) - Math.min(...ys) + 10}]; }
+  const deepest = Math.max(...out.map(o => o.p.y));
+  const line = out.filter(o => o.p.y >= deepest - 8);
+  line.forEach(o => focus.add(o.j));
+  const y = line.reduce((a, o) => a + o.p.y, 0) / line.length;
+  if(k === "back") return [{t: "backline", x1: Math.min(...line.map(o => o.p.x)), x2: Math.max(...line.map(o => o.p.x)), y}];
+  if(k === "off") return [{t: "offline", y: y - 1}];
+  throw new Error("unknown line " + k);
+}
+const UNDER = ["zone", "box", "backline", "offline", "tri", "guide", "stand"];
+export function demoSvg(d, layer = "all"){
+  if(!d) return "";
+  const X = v => (v * PW / 100).toFixed(2), Y = v => Number(v).toFixed(2);
+  const out = d.shapes.filter(sh => layer === "all" || (layer === "under") === UNDER.includes(sh.t)).map(sh => {
+    switch(sh.t){
+      case "zone": return `<rect x="${X(sh.x)}" y="${Y(sh.y)}" width="${X(sh.w)}" height="${Y(sh.h)}" rx="1" fill="#f2c81e" fill-opacity=".16" stroke="#f2c81e" stroke-opacity=".8" stroke-width=".35" stroke-dasharray="1.2 .8" class="tac-fade"/>`;
+      case "box": return `<rect x="${X(sh.x)}" y="${Y(sh.y)}" width="${X(sh.w)}" height="${Y(sh.h)}" rx="2" fill="none" stroke="#f2c81e" stroke-width=".45" stroke-dasharray="1.4 .9" class="tac-fade"/>`;
+      case "backline": return `<line x1="${X(sh.x1 - 3)}" y1="${Y(sh.y)}" x2="${X(sh.x2 + 3)}" y2="${Y(sh.y)}" stroke="#f2c81e" stroke-width=".6" stroke-opacity=".9" class="tac-fade"/>`;
+      case "offline": return `<g class="tac-fade"><line x1="0" y1="${Y(sh.y)}" x2="${PW}" y2="${Y(sh.y)}" stroke="#f2c81e" stroke-width=".55" stroke-dasharray="1.6 1"/>${[15, 50, 85].map(x => { const c = x * PW / 100; return `<path d="M${(c - 1.1).toFixed(2)} ${Y(sh.y - 1.6)} L${c.toFixed(2)} ${Y(sh.y - 3.4)} L${(c + 1.1).toFixed(2)} ${Y(sh.y - 1.6)}" fill="none" stroke="#f2c81e" stroke-width=".5"/>`; }).join("")}</g>`;
+      case "guide": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#f2c81e" stroke-width=".35" stroke-dasharray=".9 .9" stroke-opacity=".9" class="tac-fade"/>`;
+      case "tri": return `<polygon points="${sh.pts.map(([x, y]) => X(x) + "," + Y(y)).join(" ")}" fill="#f2c81e" fill-opacity=".14" stroke="#f2c81e" stroke-width=".45" stroke-linejoin="round" class="tac-fade"/>`;
+      case "oppdot": return `<g class="tac-fade" transform="translate(${X(sh.x)} ${Y(sh.y)})"><circle r="2.3" fill="#1f5fc9" fill-opacity=".85" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5"/></g>`;
+      case "stand": return `<circle cx="${X(sh.x)}" cy="${Y(sh.y)}" r="2.3" fill="#d9572a" fill-opacity=".55" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5" class="tac-fade"/>`;
+      case "opp": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#9cc0ff" stroke-width=".55" stroke-dasharray="1.2 .8" marker-end="url(#tac-demo-opp)" class="tac-fade"/>`;
+      case "pass": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#fff" stroke-width=".6" stroke-dasharray="1.5 1" marker-end="url(#tac-demo-pass)" class="tac-fade tac-late"/>`;
+      case "move": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ffc9a8" stroke-width=".55" stroke-linecap="round" marker-end="url(#tac-demo-move)" pathLength="1" class="tac-draw"/>`;
+      case "run": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`;
+      case "curve": { const mx = (sh.x1 + sh.x2) / 2, my = (sh.y1 + sh.y2) / 2, len = Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1);
+        const cx = clampX(mx + sh.s * len * .35), cy = my;
+        return `<path d="M${X(sh.x1)} ${Y(sh.y1)} Q${X(cx)} ${Y(cy)} ${X(sh.x2)} ${Y(sh.y2)}" fill="none" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`; }
+      case "ghost": return `<path d="${SHIRT}" transform="translate(${X(sh.x)} ${Y(sh.y)})" fill="#d9572a" fill-opacity=".25" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5" class="tac-fade tac-late"/>`;
+      case "x": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-fade tac-late"><path d="M-1.4 -1.4 L1.4 1.4 M1.4 -1.4 L-1.4 1.4" stroke="#f2c81e" stroke-width=".7" stroke-linecap="round"/></g>`;
+      case "ball": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-fade"><circle r="1.5" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
+    }
+    return "";
+  });
+  return `<g class="tac-demo" aria-hidden="true">${out.join("")}</g>`;
+}
+
+/* drawings for ROLE_TASKS, in the same order as the text */
+export const TASK_DEMOS = {
+  gk: {
+    beginner: {ball: ["B@self P@self>cb H@cb", "B@cb P@cb>self H@cb", "B@self O@cb+u4 O@fb+u4 P@self>st H@st"],
+      noBall: ["Q@x70y70>edge+o8 B@edge+o8 R@u2o2", "B@edge+o18 A@ball>goal R@u3o3", "Q@touch+u16>obox+u4 B@obox+u4 R@u6"],
+      moves: ["B@x22y72 R@l4 A@ball>goal", "B@half R@u8"]},
+    intermediate: {ball: ["B@cb P@cb>self P@self>cb2 H@cb,cb2", "B@self O@cb+u4 P@self>fb H@fb", "B@self P@self>cdm H@cdm"],
+      noBall: ["L@back Q@half>cb+d12 R@u14", "L@back H@cb,cb2,fb,fb2", "Q@half+o5>edge+u2 R@u10"],
+      moves: ["B@half+u15 R@u12", "Q@x78y66>x25y68 B@x25y68 R@l5 A@ball>goal"]},
+    advanced: {ball: ["O@cb+u5n4 O@cb2+u5n4 M@cb>cb+o8 M@cb2>cb2+o8 R@u10 B@self", "B@self O@cb+u8 O@cb2+u8 P@self>cdm H@cdm", "B@self O@cb+u4 P@self>cb P@self>st H@cb,st"],
+      noBall: ["L@back Z@sweep Q@half+u10>cb+d12 R@u20", "L@off H@cb,cb2,fb,fb2", "B@self P@self>w M@w>w+u25 H@w"],
+      moves: ["L@back B@half+u15 R@u16", "M@self+u20>self B@half+u12"]},
+  },
+  cb: {
+    beginner: {ball: ["B@gk P@gk>self+o12d3 R@o12d3 H@gk", "B@self O@cdm+u3 P@self>fb H@fb", "B@cdm P@cdm>self P@self>fb H@cdm,fb"],
+      noBall: ["O@self+u8n4 A@self+u8n4>goal R@n2", "H@cb A@self>cb R@n4", "B@self+d6 O@self+d3n6 P@self+d6>touch+u20"],
+      moves: ["Q@half+u10>self+d14 R@d14", "B@w+u5 R@u14 M@cb>cb+u14 M@fb>fb+u14"]},
+    intermediate: {ball: ["B@gk R@o14d4 M@cb>cb+o14d4 M@fb>fb+u14o4 H@gk", "B@self P@self>cdm M@st>st+d10 H@cdm,st", "B@self R@u12 Q@cdm+u8>self+u15 P@self+u12>cdm H@cdm"],
+      noBall: ["L@compact R@u10 M@cb>cb+u10 M@fb>fb+u10 M@fb2>fb2+u10", "M@cb>cb+u10 O@cb+u14 R@n6d4 H@cb", "O@self+u5 Q@cdm+u20>self+u4 R@u6 X@self+u5"],
+      moves: ["L@back H@cb A@self>cb", "B@x88y60 R@r8 M@cb>cb+r8 M@fb>fb+r8 M@fb2>fb2+r8"]},
+    advanced: {ball: ["B@self R@u22 O@cdm+u4 H@cdm,mid", "B@self O@cdm+u6 O@mid+u6 P@self>cam H@cam", "B@self O@self+u10 O@fb+u8 O@cdm+u6o6 P@self>fb2 H@fb2"],
+      noBall: ["L@off R@u8 M@cb>cb+u8 M@fb>fb+u8 M@fb2>fb2+u8", "L@back Z@sweep Q@half+u4>self+d12 R@d10", "O@self+u20o10 Q@self+u20o10>self+u14 R@u14 X@self+u14 M@cdm>cdm+d10"],
+      moves: ["M@cdm>bcb R@o10 H@cdm", "B@st R@half"]},
+  },
+  fb: {
+    beginner: {ball: ["B@cb P@cb>touch+u4 R@touch+u4", "B@self P@self>w H@w", "B@w P@w>self H@w"],
+      noBall: ["O@self+u10 R@u5 A@self+u5>self+u10", "O@self+u8o2 A@self+u8o2>goal R@n2", "B@self+u6o4 O@self+u6o4 R@u3o2"],
+      moves: ["B@mid R@u18", "M@self+u20>self B@half+u10"]},
+    intermediate: {ball: ["B@w M@w>w+n10 C@w+u6o3 H@w", "B@self T@w,mid H@w,mid", "R@touch+u52 P@touch+u52>pk"],
+      noBall: ["B@far+u10 R@n12 H@cb", "O@self+u8 B@self+u8 R@u3n3 Q@self+u8>self+o9d4", "Q@mid+u10>self+n10d4 R@n8"],
+      moves: ["B@w C@w+u8o3 R@w+u8n6", "B@half+u8 M@self+u22o2>self"]},
+    advanced: {ball: ["B@cb R@n22u12 H@cdm,mid", "B@w O@w+u3 C@w+u10o2 P@w>w+u10o2 P@w+u10o2>pk H@w", "B@self P@self>w2 H@w2"],
+      noBall: ["O@self+u14 Q@self+u14n30>self+u14 R@u10 X@self+u13", "L@off H@cb,cb2", "O@w+d4 B@w+d4 R@w+d8 M@mid>w+n4d6 H@w"],
+      moves: ["R@w+d6 M@w>mid+u2 M@mid>self+u4 H@w,mid", "B@half+u8 R@u8 R@d6"]},
+  },
+  wb: {
+    beginner: {ball: ["B@mid R@touch", "B@self P@self>st H@st", "R@touch+u40 P@touch+u40>pk"],
+      noBall: ["B@half+u6 R@d20 L@back", "O@self+u8 R@u4", "B@self+u4o5 O@self+u4o5 R@o3"],
+      moves: ["B@cb R@touch+u25", "M@self+u26>self+d16 B@half"]},
+    intermediate: {ball: ["B@mid R@touch+u10 O@self+u18n10 H@mid,st", "B@self T@cb,mid H@cb,mid", "B@far+u45 P@far+u45>bbpost+d3 R@bbpost+d3"],
+      noBall: ["R@d18 L@back B@half+u5", "O@self+u16 Q@self+u16n30>self+u16 R@u12", "M@self+u25>self+d6 B@half"],
+      moves: ["B@st R@u24", "R@d16 L@back"]},
+    advanced: {ball: ["B@self T@w,mid O@w+u4 O@mid+u6o4 H@w,mid", "O@self+u16 B@mid P@mid>self+u28 C@u28", "M@w>w+o6 R@n14u8 O@self+u12 H@w"],
+      noBall: ["O@self+u26 R@u20 L@compact", "L@off H@cb", "O@self+u10 B@self+u10 R@u8"],
+      moves: ["R@n12u14 M@w>w+o8 H@w", "B@mid P@mid>self+u26 R@u26"]},
+  },
+  cdm: {
+    beginner: {ball: ["B@cb P@cb>self+d5 R@d5 H@cb", "B@self P@self>mid H@mid", "B@self Z@ahead R@u8"],
+      noBall: ["L@back R@d4 H@cb,cb2", "O@self+u14 O@self+d6 Q@self+u14>self+d6 X@self", "B@self P@self>st H@st"],
+      moves: ["B@x85y55 R@r12", "B@st+d4 R@u6 A@ball>self"]},
+    intermediate: {ball: ["B@cb P@cb>self Z@ahead O@self+u6o4", "B@fb P@fb>self P@self>fb2 H@fb,fb2", "B@self Z@btw M@mid>mid+u20n4 P@self>mid+u20n4 H@mid"],
+      noBall: ["O@self+d6 O@self+u14o12 Q@self+u14o12>self+d6 R@d3 X@self+d2", "B@self+u8 R@u8 O@self+u10o4", "M@fb>fb+u24 R@o16d6 H@fb"],
+      moves: ["B@gk R@bcb M@cb>cb+o10 M@cb2>cb2+o10 H@cb,cb2", "L@back R@d6 H@cb,cb2"]},
+    advanced: {ball: ["B@cb O@cb+u8 O@cb2+u8 R@d6o8 H@cb", "B@self P@self>st P@st>mid+u14 M@mid>mid+u14 H@st,mid", "B@self P@self>cb P@self>cam H@cb,cam"],
+      noBall: ["O@self+u10 B@self+u10 R@u8 M@mid>self+u10o6", "Q@self+u12>self+d4 R@u6 X@self+u7", "L@compact R@u6 M@cb>cb+u10 M@cb2>cb2+u10"],
+      moves: ["O@self+u4 R@bcb M@cb>cb+u12 M@mid>self H@cb,mid", "B@mid P@mid>self+d6o4 R@d6o4 H@mid"]},
+  },
+  cm: {
+    beginner: {ball: ["O@self+u4 B@cb P@cb>self+o8u4 R@o8u4", "B@self P@self>w R@u14 H@w", "B@self+u28n8 R@u28n8 P@self+u28n8>ogoal"],
+      noBall: ["B@self+u12 M@self+u12>self+d4", "O@self+u5n2 R@u2 A@self>self+u5n2", "O@self+u4 B@self+u4 R@u3 Z@ahead"],
+      moves: ["O@self+u4o8 O@self+u4n8 R@u10 B@cdm", "R@u26 R@d22"]},
+    intermediate: {ball: ["B@cb P@cb>self A@self>self+u14o6", "B@self T@fb,w H@fb,w", "O@self+u6 B@self P@self>mid R@u14 P@mid>self+u14 H@mid"],
+      noBall: ["O@self+u12 R@u9 Q@self+u22>self+u12", "M@fb>fb+u14 R@d16o6 H@fb,cb", "Q@self+u6>self+d20 R@d18"],
+      moves: ["R@hs Z@hs", "B@w+u10 R@box+o8 H@w"]},
+    advanced: {ball: ["B@self O@self+u6 O@self+u6o8 O@self+u4n8 Z@fwing P@self>w2 H@w2", "B@self O@self+u10o6 O@self+u10n6 P@self>st H@st", "B@cdm P@cdm>st P@st>self+u22 R@u22 H@cdm,st"],
+      noBall: ["O@self+u8o4 B@self+u8o4 R@u7o4 M@mid>self+u10n4", "O@self+u10o14 O@self+d2n14 R@n6 X@self+u4n5", "L@off R@u6"],
+      moves: ["R@w+d4n6 M@w>w+u8o2 M@mid>self+u4 H@w,mid", "R@d14 R@u20"]},
+  },
+  cam: {
+    beginner: {ball: ["O@self+d3o8 O@self+d3n8 R@u6 Z@btw", "B@self P@self>st H@st", "B@self+u18 R@u18 P@self+u18>ogoal"],
+      noBall: ["O@self+u6 B@self+u6 R@u4", "R@d12 H@mid,mid2", "O@self+u8 O@self+u20o12 Q@self+u20o12>self+u8 R@u3 X@self+u4"],
+      moves: ["R@btw Z@btw", "B@w+u12 M@st>st+u20 R@box"]},
+    intermediate: {ball: ["Z@btw B@cdm P@cdm>btw R@btw", "B@self M@st>st+u20o8 P@self>st+u20o8 Z@behind H@st", "B@self P@self>st R@u14 P@st>self+u14 H@st"],
+      noBall: ["O@self+u10 R@u8", "O@self+u4o16 O@self+d6n4 R@o4 X@self+o5", "R@d14 L@compact"],
+      moves: ["R@btw Z@btw", "B@w+u18 P@w+u18>pk R@pk H@w"]},
+    advanced: {ball: ["B@cdm P@cdm>self+d12 R@d12 M@self+d12>self+u6", "O@self+u8 R@d8 Q@self+u8>self+d2 M@w>btw H@w", "B@self+u14 R@u14 M@st>st+u12 P@self+u14>st+u12 P@self+u14>ogoal"],
+      noBall: ["O@self+u8 B@self+u8 R@u7", "O@self+u20 B@self+u20 C@u16o6 Q@self+u20>self+u18n20", "B@cdm P@cdm>self R@u20 M@w>w+u20"],
+      moves: ["R@st M@st>self H@st", "B@mid R@o14 P@mid>st H@st"]},
+  },
+  wm: {
+    beginner: {ball: ["B@cb P@cb>touch R@touch", "B@self R@u24", "B@self+u30 R@u30 P@self+u30>pk"],
+      noBall: ["Q@self+u2>self+d20 R@d18", "O@fb+u4 R@fb+u7n4 H@fb", "A@self>mid H@mid,mid2 R@d3"],
+      moves: ["B@mid R@touch", "B@far R@n16"]},
+    intermediate: {ball: ["B@mid P@mid>self A@self>self+u16", "B@self T@fb,mid H@fb,mid", "B@far+u40 P@far+u40>bbpost+d4 R@bbpost+d4"],
+      noBall: ["R@n10 L@compact", "O@self+u14 Q@self+u14n30>self+u14 R@u10", "O@fb+u4 B@fb+u4 R@fb+u6n2 H@fb"],
+      moves: ["R@touch+u14 R@n12d4", "B@mid P@mid>behind+n12 R@behind+n12"]},
+    advanced: {ball: ["O@self+u8 R@touch Q@self+u8>touch+u6 M@mid>self+u18n6 H@mid", "B@self T@fb,mid O@self+u6 O@mid+u5", "B@self O@self+u5 O@self+u4n8 P@self>w2 H@w2"],
+      noBall: ["O@self+u6o8 B@self+u6o8 R@u4n2 Z@wing", "O@self+u8o4 B@self+u8o4 R@u7 M@fb>fb+u10", "B@cdm R@u30"],
+      moves: ["R@n12 M@fb>fb+u18o4 H@fb", "B@mid C@touch+u20"]},
+  },
+  w: {
+    beginner: {ball: ["B@mid R@touch Z@wing", "O@self+u6 B@self R@u14o2", "B@self+u16 R@u16 P@self+u16>pk P@self+u16>ogoal"],
+      noBall: ["O@self+u10 R@u8", "O@fb+u4 R@fb+u8 H@fb", "O@self+u12 B@self+u12 R@u11"],
+      moves: ["Z@wing R@touch", "B@far+u14 R@bbpost+d6"]},
+    intermediate: {ball: ["R@touch Z@btw H@cam", "B@self R@n16u8 P@self+n16u8>ogoal", "B@self+u24 R@u24 P@self+u24>pk"],
+      noBall: ["O@self+u8o2 C@u6n2 X@self+u6n6", "O@self+u8 B@self+u8 R@u4n3 Q@self+u8>touch+u2", "Q@self+u4o4>self+d24o4 R@d22"],
+      moves: ["B@mid O@self+u6 P@mid>behind+n6 R@behind+n6", "B@far+u26 R@bbpost+d2"]},
+    advanced: {ball: ["B@w2 Z@fwing O@self+u5 R@touch P@w2>touch", "R@touch R@hs", "B@self M@fb>self+u10o3 P@self>self+u10o3 H@fb"],
+      noBall: ["O@self+u14n10 O@self+u14o6 C@u12n6 X@self+u14n2", "O@self+u6 B@self+u6 R@u5", "B@obox+u4 P@obox+u4>self"],
+      moves: ["R@w2 M@w2>self H@w2", "R@st M@st>cam M@cam>self H@st,cam"]},
+  },
+  cf: {
+    beginner: {ball: ["B@cdm O@self+u2 P@cdm>self+d6 R@d6", "B@self M@cam>self+u10o8 P@self>self+u10o8 H@cam", "B@self+u14 R@u14 P@self+u14>ogoal"],
+      noBall: ["O@self+u14 B@self+u14 R@u12", "O@self+u14o12 O@self+d4 R@u3o2 X@self+u4o3", "O@self+u6 B@self+u6 R@u5"],
+      moves: ["B@cdm R@d10", "B@w+u14 R@box"]},
+    intermediate: {ball: ["B@self O@self+u3 P@self>mid H@mid", "O@self+u10 B@self R@u8o3", "B@self P@self>cam R@u12 P@cam>self+u12 H@cam"],
+      noBall: ["O@self+u16 O@self+d2 A@self+u16>self+d2 R@u6", "O@self+u16o8 R@u14o6", "O@self+u14 C@u12n6 Q@self+u14>self+u14o24"],
+      moves: ["B@cdm P@cdm>self+d10 R@d10", "O@self+u4 Q@self+u4>self+d6 R@d4 C@behind"]},
+    advanced: {ball: ["R@d14 H@mid,mid2,cdm O@self+d8o8 O@self+d8n8 O@self+d14", "R@d10 Q@self+u8>self+d4 M@w>self+u14 H@w", "B@w+u16 P@w+u16>pk R@pk H@w"],
+      noBall: ["O@self+u14o6 R@u12o4 M@w>w+u10", "O@self+u16o10 O@self+u16n10 R@u10 X@self+u14", "B@cdm P@cdm>self+u14 R@u14"],
+      moves: ["R@cam M@cam>self M@w>self+u4o6 H@cam,w", "B@w O@self+u4 R@o12 Q@self+u4>self+u4o10"]},
+  },
+  st: {
+    beginner: {ball: ["B@self+u16 R@u16 P@self+u16>ogoal", "B@self+u18 P@self+u18>ogoal R@u18", "B@self+u16 M@w>w+u14 P@self+u16>w+u14 R@u16 H@w"],
+      noBall: ["O@self+u16o8 O@ogoal+d4 R@u14o6", "O@self+u4 B@self+u4 R@u3", "A@self+u14o40>self+u14n40 R@u12"],
+      moves: ["B@cam P@cam>self+u18 R@u18", "B@w+u12 P@w+u12>ogoal R@u24"]},
+    intermediate: {ball: ["B@cdm O@self+u8o6 O@self+u8n6 P@cdm>behind R@behind", "B@w+u26 R@bnpost+d4 R@bbpost+d4", "B@w+u20 P@w+u20>self+u24 R@u24 P@self+u24>ogoal"],
+      noBall: ["O@self+u16o10 O@self+u16n10 C@u14o8 X@self+u16", "O@self+u16 B@self+u16 R@u12 Q@self+u16>half+o30", "O@self+u18 B@self+u18 R@u16 L@compact"],
+      moves: ["O@self+u10o4 A@self+u10o40>self+u10n40 R@u8n3", "B@cdm M@self>self+d6o5 M@self+d6o5>behind P@cdm>behind"]},
+    advanced: {ball: ["O@self+u9o6 O@self+u9n6 R@u4 Z@btw M@mid>mid+u20n6 H@mid", "A@self+u10o40>self+u10n40 B@cdm P@cdm>behind R@behind", "M@w>w+d10n6 R@behind+o14 H@w"],
+      noBall: ["O@self+u16o8 R@u14o6 M@w>w+u10 M@w2>w2+u10 M@cam>cam+u10", "O@self+u5 B@self+u5 R@u4 M@w>self+u6o6", "L@compact B@obox+u2 P@obox+u2>self"],
+      moves: ["O@self+u10o10 O@self+u10o26 R@behind+o18", "R@w+n4 M@w>self+u2 H@w"]},
+  },
+};
+/* drawings for the game plan and concept jobs, by group */
+export const JOB_DEMOS = {
+  build: {gk: "B@self P@self>cb H@cb,cdm", cb: "B@gk P@gk>self+o12d4 R@o12d4 H@gk", fullback: "B@cb R@u14o4 H@cb", mid: "B@cb P@cb>self+d8 R@d8 T@cb,fb", wide: "R@touch Z@wing", front: "O@self+u4o6 O@self+u4n6 B@cdm P@cdm>self+d10 R@d10"},
+  direct: {gk: "B@self P@self>st H@st", cb: "B@self P@self>st H@st", fullback: "B@cb P@cb>st R@u22", mid: "B@cb P@cb>st R@st+d6", wide: "B@cb P@cb>st R@behind", front: "B@cb P@cb>self O@self+u3 R@u4"},
+  counter: {gk: "B@self P@self>w M@w>w+u24 H@w", cb: "B@self P@self>st X@self H@st", fullback: "B@mid C@touch+u30", mid: "B@self R@u20 M@w>w+u20 P@self+u20>w+u20", wide: "B@cdm R@behind", front: "B@cdm P@cdm>behind R@behind"},
+  wide: {gk: "B@self P@self>fb H@fb", cb: "B@self P@self>w H@w", fullback: "B@w C@w+u8o3 P@w>w+u8o3 P@w+u8o3>pk", mid: "B@w T@w,fb R@box+o8", wide: "B@self O@self+u6 R@u14 P@self+u14>pk", front: "B@w+u18 R@bnpost+d4 M@mid>bbpost+d4"},
+  high: {gk: "L@back R@u14", cb: "R@half L@compact", fullback: "O@self+u24 R@u20", mid: "O@self+u6 R@u4", wide: "O@self+u12o4 C@u10 X@self+u12n6", front: "O@self+u16o8 O@ogoal+d4 C@u14o6"},
+  mid: {gk: "L@back Z@sweep", cb: "L@back R@d4", fullback: "R@n8 H@cb", mid: "L@compact R@d6 Z@center", wide: "R@n10 L@compact", front: "O@self+u12 O@self+d10 R@d6 X@self+d2"},
+  low: {gk: "Q@x95y78>obox+u2 R@u4 Z@obox", cb: "Z@obox R@d10", fullback: "R@n10d8 Z@obox", mid: "R@d14 Z@front", wide: "R@d24 H@fb", front: "B@obox+u4 P@obox+u4>self R@d4"},
+  overload: {gk: "B@self R@u8 M@cb>cb+o10 H@cb", cb: "B@self R@u18 H@cdm", fullback: "B@w T@w,mid R@n10u10 O@w+u4 O@w+u6n8", mid: "B@w R@w+d4n8 O@w+u4 O@w+u5n10 H@w", wide: "B@w2 O@self+u5 R@touch Z@fwing", front: "B@w R@w+u8n10 O@self+u6"},
+  offside: {gk: "L@off R@u10 Z@sweep", cb: "L@off R@u8 M@cb>cb+u8 M@fb>fb+u8 M@fb2>fb2+u8", fullback: "L@off R@u8 H@cb", mid: "O@self+u6 B@self+u6 R@u4 L@off", wide: "O@self+u8 B@self+u8 R@u6 L@off", front: "O@self+u16 B@self+u16 R@u12 L@off"},
+  counterpress: {gk: "R@u16 L@back", cb: "R@u12 L@compact", fullback: "O@self+u14 R@u10 X@self+u10", mid: "O@self+u8 B@self+u8 R@u7 M@mid>self+u10o6", wide: "O@self+u4n10 B@self+u4n10 R@n9u3", front: "O@self+u6 B@self+u6 R@u5"},
+  rotate: {gk: "R@u10 H@cb,cb2 L@back", cb: "R@u20 M@cdm>self H@cdm", fullback: "R@w+d4 M@w>mid M@mid>self H@w,mid", mid: "M@mid>mid+u14 R@mid H@mid", wide: "R@fb+u4 M@fb>self H@fb", front: "R@d12 M@mid>self+u4 H@mid"},
+  thirdman: {gk: "B@self P@self>cb P@cb>cdm H@cb,cdm", cb: "B@self P@self>cdm M@mid>mid+u16 P@cdm>mid+u16 H@cdm,mid", fullback: "B@self P@self>w R@w+u12o2 P@w>w+u12o2 H@w", mid: "B@cb P@cb>self P@self>w H@cb,w", wide: "B@mid M@st>st+d10 P@mid>st+d10 R@behind P@st+d10>behind", front: "B@cdm R@d10 P@cdm>self+d10 P@self+d10>mid+u18 M@mid>mid+u18 H@mid"},
+};
+export function taskDemo(pos, level, kind, i){
+  const r = TASK_DEMOS[ROLE_OF[pos]]; if(!r) return null;
+  return ((r[level] || r.intermediate)[kind] || [])[i] || null;
+}
+export const jobDemo = (styleKey, pos) => (JOB_DEMOS[styleKey] || {})[groupOf(pos)] || null;
