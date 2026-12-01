@@ -5123,7 +5123,6 @@
 "6688": ", monthly",
 "6689": ", set by {0}",
 "6690": ", yearly",
-"6691": "2 months free",
 "6693": "Billing period",
 "6694": "Billing:",
 "6695": "Cancelled. Your plan ends on",
@@ -5205,7 +5204,6 @@
 "6779": "10 teams: {0} / month.",
 "6780": "Best value for your club",
 "6781": "Billed monthly",
-"6782": "Billed {0} per player yearly · 2 months free",
 "6784": "Get Full Access for {0} / month",
 "6785": "Get Full Access: {0} / month, billed yearly",
 "6786": "Open Pricing",
@@ -5218,8 +5216,10 @@
 "6793": "10 teams: $149.90 a month.",
 "6794": "Billed {0}{1} yearly · save 10%",
 "6795": "Cheaper than per team from 14 teams.",
-"6796": "Cheaper than per team from 34 teams.",
 "6797": "Save 10%",
 "6798": "per month, no limit on teams",
-"6799": "Club 20 is usually cheapest from 14 teams; Club 50 from 34."
+"6800": "Billed {0} per player yearly · save 25%",
+"6801": "Cheaper than per team from 31 teams.",
+"6802": "Club 20 is usually cheapest from 14 teams; Club 50 from 31.",
+"6803": "Save 25%"
 }

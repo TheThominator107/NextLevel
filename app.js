@@ -2056,10 +2056,10 @@ function buyHomeCard(){
   const free = BUILTIN_DRILLS.filter(d => d.free).length;
   return `<section class="card stack buy-home" id="buy-home" tabindex="-1" aria-labelledby="buy-home-h">
     <div class="row between"><h2 id="buy-home-h">Get Full Access: Home Drills and Recruiting</h2><span class="pill good">${free} free sample drills</span></div>
-    ${intervalToggle("2 months free")}
+    ${intervalToggle("Save 25%")}
     ${fullPrice()}
     <ul class="ticks">${FULL_ACCESS_LI}</ul>
-    <div><button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${S.billInt === "year" ? `Get Full Access: ${money(perMonth(4.99, true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button></div>
+    <div><button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${S.billInt === "year" ? `Get Full Access: ${money(fullPerMonth(true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button></div>
     <p class="small muted">Per player without a club. Free when your player is on a club's team on ${APP_NAME}. Secure payment with Stripe; cancel any time.</p>
   </section>`;
 }
@@ -3097,7 +3097,7 @@ const PLANS = [
   /* price = monthly; year = the yearly price, 10% off 12 months (the billing function charges the same amounts) */
   {k:"team", name:"Club (per team)", short:"Club", price:14.99, year:161.88, cap:null, per:"per team, per month", note:"10 teams: $149.90 a month."},
   {k:"t20", name:"Club 20", short:"Club 20", price:199.99, year:2159.88, cap:20, per:"per month, up to 20 teams", note:"Cheaper than per team from 14 teams."},
-  {k:"t50", name:"Club 50", short:"Club 50", price:499.99, year:5399.88, cap:50, per:"per month, up to 50 teams", note:"Cheaper than per team from 34 teams."},
+  {k:"t50", name:"Club 50", short:"Club 50", price:449.99, year:4859.88, cap:50, per:"per month, up to 50 teams", note:"Cheaper than per team from 31 teams."},
   {k:"unlimited", name:"Club Unlimited", short:"Club Unlimited", price:749.99, year:8099.88, cap:null, per:"per month, no limit on teams", note:"For clubs with more than 50 teams."}];
 const planOf = k => PLANS.find(p => p.k === k) || PLANS[0];
 const planFits = (k, n) => !planOf(k).cap || n <= planOf(k).cap;
@@ -3334,7 +3334,7 @@ function homeView(){
 const PROGRAMS = [
   {id:"select", title:"Select, travel & academy clubs", pill:"Most popular", lead:"One development standard across every age group.",
    points:["The same skills and five levels for every coach", "Progress timelines for families and your board", `Recruitment Profiles and references for players ${RECRUIT_AGE}+`],
-   plan:`Club 20 is usually cheapest from 14 teams; Club 50 from 34.`},
+   plan:`Club 20 is usually cheapest from 14 teams; Club 50 from 31.`},
   {id:"rec", title:"Recreational leagues", pill:"Volunteer friendly", lead:"Simple enough for a volunteer coach.",
    points:["A review takes about five minutes on a phone", "Home drills for every child", "Team chat instead of long email chains"],
    plan:`Small leagues pay per team; large programs choose Club Unlimited.`},
@@ -5205,18 +5205,18 @@ ACTS.homeDrills = () => { S.sessTab = "plan"; ACTS.go({view:"sessions"}); };
 /* ---------- payments with Stripe ----------
    Checkout, the billing page and plan changes run in the "billing" Supabase function; only
    Stripe's webhook turns paid access on and off (database update 031). Clubs get a 30-day
-   trial; an unpaid club is read-only. Prices: monthly, or yearly (clubs save 10%, Full Access 2 months free). */
+   trial; an unpaid club is read-only. Prices: monthly, or yearly (clubs save 10%, Full Access $44.99 a year). */
 const LIVE_BILL = ["active", "trialing", "past_due"];
-const FULL_YEAR = 49.9;
+const FULL_YEAR = 44.99;
 /* every price is shown per month */
 const cents = n => "$" + n.toFixed(2);
 /* club plans: yearly is 10% off, shown per month */
 const clubYear = (k, n) => k === "team" ? Math.round(Math.max(1, n) * PLANS[0].year * 100) / 100 : planOf(k).year;
 const clubPerMonth = (k, n, yearly) => yearly ? Math.round(clubYear(k, n) / 12 * 100) / 100 : planCost(k, Math.max(1, n));
-/* Full Access: yearly is 10 months' price */
-const perMonth = (monthly, yearly) => Math.round((yearly ? monthly * 10 / 12 : monthly) * 100) / 100;
-const fullPrice = () => `<div class="price-row"><span class="price">${money(perMonth(4.99, S.billInt === "year"))}</span> <span class="muted">per player / month</span></div>
-  <p class="small muted bill-how">${S.billInt === "year" ? `Billed ${money(FULL_YEAR)} per player yearly · 2 months free` : "Billed monthly"}</p>`;
+/* Full Access: $4.99 a month or $44.99 a year, per player */
+const fullPerMonth = yearly => yearly ? Math.round(FULL_YEAR / 12 * 100) / 100 : 4.99;
+const fullPrice = () => `<div class="price-row"><span class="price">${money(fullPerMonth(S.billInt === "year"))}</span> <span class="muted">per player / month</span></div>
+  <p class="small muted bill-how">${S.billInt === "year" ? `Billed ${money(FULL_YEAR)} per player yearly · save 25%` : "Billed monthly"}</p>`;
 function clubBill(){
   const c = S.club || {}, end = c.trialEndsAt ? new Date(c.trialEndsAt).getTime() : 0;
   const comped = c.billingStatus === "comped", subLive = LIVE_BILL.includes(c.billingStatus);

@@ -51,10 +51,10 @@ and families with Full Access ($4.99/month) can read them. Two free sample drill
 
 ## Payments (Stripe) — update 031
 - **Clubs** get a 30-day free trial that starts when NextPass staff approve the club. After that the club admin picks a plan
-  (Club $14.99 per team, Club 20 $199.99 for up to 20 teams, Club 50 $499.99 for up to 50 teams, or Club Unlimited $749.99,
+  (Club $14.99 per team, Club 20 $199.99 for up to 20 teams, Club 50 $449.99 for up to 50 teams, or Club Unlimited $749.99,
   all per month), billed monthly or yearly (yearly saves 10%). A club that hasn't paid is
   **read-only**: everyone can still see everything, but nothing new can be added. While Stripe retries a failed payment the club keeps working.
-- **Families without a club** pay for Full Access: $4.99 per player a month, or $49.90 a year.
+- **Families without a club** pay for Full Access: $4.99 per player a month, or $44.99 a year.
 - Only Stripe's webhook can turn paid access on or off. NextPass staff can make a club free in Approvals → Club plans and payments.
 - Code: `supabase/functions/billing` (checkout, billing page, plan changes, team count) and `supabase/functions/stripe-webhook`.
   Stripe products and prices are created automatically the first time they're needed; nothing has to be set up in Stripe by hand.

@@ -12,12 +12,12 @@ const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABA
 
 // prices in cents; per-unit plans are charged per team (clubs) or per player (Full Access)
 const CATALOG: Record<string, { name: string; month: number; year: number; perUnit?: boolean; cap?: number }> = {
-  // club plans: yearly is 10% off twelve months; Full Access: yearly is ten months
+  // club plans: yearly is 10% off twelve months; Full Access: $44.99 a year
   team:      { name: "NextPass Club (per team)",          month: 1499,  year: 16188,  perUnit: true },
   t20:       { name: "NextPass Club 20",                  month: 19999, year: 215988, cap: 20 },
-  t50:       { name: "NextPass Club 50",                  month: 49999, year: 539988, cap: 50 },
+  t50:       { name: "NextPass Club 50",                  month: 44999, year: 485988, cap: 50 },
   unlimited: { name: "NextPass Club Unlimited",           month: 74999, year: 809988 },
-  full:      { name: "NextPass Full Access (per player)", month: 499,   year: 4990,   perUnit: true },
+  full:      { name: "NextPass Full Access (per player)", month: 499,   year: 4499,   perUnit: true },
 };
 const LIVE = ["active", "trialing", "past_due"];
 // Stripe Managed Payments needs an eligible tax code on every product:
