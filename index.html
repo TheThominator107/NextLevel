@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="41">
+<html lang="en" data-i18nv="42">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1560,6 +1560,38 @@ div.tac-saved-row > .row{flex-wrap:wrap;gap:6px}
 .tac-svg.erasing .tac-hit:focus-visible{outline:none}
 .tac-svg.erasing .tac-p{opacity:.55}
 .tac-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+/* formation picks for the squad */
+.tac-rec-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.tac-rec{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+.tac-rec.cur{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.tac-rec-name{font-family:var(--headline);font-size:1.25rem;letter-spacing:.01em}
+.tac-rec p,.tac-rec ul{margin:0}
+.tac-gaps{padding-left:18px}
+.tac-lineup{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 0}
+.tac-lineup b{color:var(--muted);font-weight:700;margin-right:2px}
+/* slideshow */
+.tac-tools .tac-add-slide{margin-left:auto}
+.tac-slide-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.tac-slide{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:8px}
+.tac-slide.on{border-color:var(--accent)}
+.tac-thumb .tac-svg{width:72px;border-radius:6px;pointer-events:none}
+.tac-slide-btns{gap:4px;flex-wrap:wrap}
+.tac-slide-btns .btn{padding-inline:8px}
+.tac-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tac-slide-titles{margin:0;padding-left:20px;display:grid;gap:4px}
+.modal:has(.tac-show){max-width:min(1000px,96vw);max-height:96vh;overflow:auto}
+.tac-show{display:grid;gap:12px}
+.tac-show > .row:first-child{padding-right:52px;align-items:baseline}
+.tac-show h2{margin:0}
+.tac-show-b .tac-svg{max-height:66vh;width:auto;max-width:100%;margin:0 auto;pointer-events:none}
+.modal .tac-show-note{margin:0;font-size:1.05rem;max-width:70ch;color:var(--ink);font-weight:400}
+.tac-show-nav{justify-content:space-between;align-items:center;flex-wrap:nowrap}
+.tac-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+.tac-dots button{width:28px;height:28px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center;border-radius:50%}
+.tac-dots button::before{content:"";width:10px;height:10px;border-radius:50%;border:1.5px solid var(--muted)}
+.tac-dots button[aria-current="true"]::before{background:var(--ink);border-color:var(--ink)}
+.sess-from-tac{border-left:4px solid var(--accent);margin-bottom:16px}
+.sess-from-tac ul{margin:0}
 @media (max-width:900px){.tac-grid{grid-template-columns:1fr}}
 .tac-wrap{max-width:560px;width:100%;margin:0 auto}
 .tac-svg{display:block;width:100%;height:auto;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:10px}

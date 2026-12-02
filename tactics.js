@@ -22,12 +22,19 @@ export const FORMATIONS = {
     "3-2-1": [GK, ...row(77, ["LB", "CB", "RB"], 18, 82), ...row(57, ["CM", "CM"], 34, 66), at("ST", 50, 36)],
     "3-1-2": [GK, ...row(77, ["LB", "CB", "RB"], 18, 82), at("CM", 50, 58), ...row(38, ["ST", "ST"], 34, 66)],
     "2-1-2-1": [GK, ...row(78, ["CB", "CB"], 32, 68), at("CDM", 50, 64), ...row(50, ["LM", "RM"], 18, 82), at("ST", 50, 34)],
+    "2-2-2": [GK, ...row(77, ["CB", "CB"], 32, 68), ...row(57, ["CM", "CM"], 34, 66), ...row(37, ["ST", "ST"], 36, 64)],
+    "1-3-2": [GK, at("CB", 50, 78), ...row(57, ["LM", "CM", "RM"], 16, 84), ...row(37, ["ST", "ST"], 36, 64)],
+    "3-3": [GK, ...row(76, ["LB", "CB", "RB"], 20, 80), ...row(44, ["LW", "ST", "RW"], 18, 82)],
   },
   "9v9": {
     "3-2-3": [GK, ...row(77, ["LB", "CB", "RB"], 20, 80), ...row(58, ["CM", "CM"], 36, 64), ...row(38, ["LW", "ST", "RW"])],
     "3-3-2": [GK, ...row(77, ["LB", "CB", "RB"], 20, 80), ...row(56, ["LM", "CM", "RM"]), ...row(37, ["ST", "ST"], 36, 64)],
     "3-1-3-1": [GK, ...row(78, ["LB", "CB", "RB"], 20, 80), at("CDM", 50, 65), ...row(51, ["LM", "CAM", "RM"]), at("ST", 50, 34)],
     "4-3-1": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), ...row(56, ["LM", "CM", "RM"]), at("ST", 50, 36)],
+    "2-4-2": [GK, ...row(78, ["CB", "CB"], 34, 66), ...row(56, ["LM", "CM", "CM", "RM"]), ...row(37, ["ST", "ST"], 38, 62)],
+    "3-4-1": [GK, ...row(77, ["LB", "CB", "RB"], 20, 80), ...row(56, ["LM", "CM", "CM", "RM"]), at("ST", 50, 35)],
+    "4-2-2": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), ...row(58, ["CM", "CM"], 36, 64), ...row(37, ["ST", "ST"], 38, 62)],
+    "2-3-2-1": [GK, ...row(78, ["CB", "CB"], 34, 66), at("LM", 14, 59), at("CDM", 50, 63), at("RM", 86, 59), ...row(46, ["CAM", "CAM"], 36, 64), at("ST", 50, 33)],
   },
   "11v11": {
     "4-3-3": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), at("CDM", 50, 64), ...row(54, ["CM", "CM"], 32, 68), ...row(36, ["LW", "ST", "RW"], 16, 84)],
@@ -36,6 +43,15 @@ export const FORMATIONS = {
     "4-1-4-1": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), at("CDM", 50, 65), ...row(51, ["LM", "CM", "CM", "RM"]), at("ST", 50, 34)],
     "3-5-2": [GK, ...row(78, ["CB", "CB", "CB"], 28, 72), at("LWB", 10, 58), at("CM", 33, 56), at("CDM", 50, 64), at("CM", 67, 56), at("RWB", 90, 58), ...row(37, ["ST", "ST"], 38, 62)],
     "3-4-3": [GK, ...row(78, ["CB", "CB", "CB"], 28, 72), ...row(58, ["LWB", "CM", "CM", "RWB"], 10, 90), ...row(37, ["LW", "ST", "RW"], 16, 84)],
+    "4-1-2-1-2": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), at("CDM", 50, 65), ...row(55, ["CM", "CM"], 28, 72), at("CAM", 50, 46), ...row(33, ["ST", "ST"], 38, 62)],
+    "4-2-2-2": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), ...row(63, ["CDM", "CDM"], 38, 62), ...row(47, ["CAM", "CAM"], 24, 76), ...row(33, ["ST", "ST"], 38, 62)],
+    "4-3-2-1": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), at("CM", 28, 58), at("CDM", 50, 63), at("CM", 72, 58), ...row(45, ["CAM", "CAM"], 36, 64), at("ST", 50, 32)],
+    "4-4-1-1": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), ...row(57, ["LM", "CM", "CM", "RM"]), at("CF", 50, 45), at("ST", 50, 32)],
+    "4-5-1": [GK, ...row(77, ["LB", "CB", "CB", "RB"]), at("LM", 12, 51), at("CM", 32, 55), at("CDM", 50, 62), at("CM", 68, 55), at("RM", 88, 51), at("ST", 50, 34)],
+    "3-4-2-1": [GK, ...row(78, ["CB", "CB", "CB"], 28, 72), ...row(59, ["LWB", "CM", "CM", "RWB"], 10, 90), ...row(45, ["CAM", "CAM"], 34, 66), at("ST", 50, 32)],
+    "3-4-1-2": [GK, ...row(78, ["CB", "CB", "CB"], 28, 72), ...row(59, ["LWB", "CM", "CM", "RWB"], 10, 90), at("CAM", 50, 46), ...row(33, ["ST", "ST"], 38, 62)],
+    "5-3-2": [GK, ...row(79, ["CB", "CB", "CB"], 30, 70), at("LWB", 10, 71), at("RWB", 90, 71), at("CM", 30, 56), at("CDM", 50, 62), at("CM", 70, 56), ...row(37, ["ST", "ST"], 38, 62)],
+    "5-4-1": [GK, ...row(79, ["CB", "CB", "CB"], 30, 70), at("LWB", 10, 72), at("RWB", 90, 72), ...row(55, ["LM", "CM", "CM", "RM"]), at("ST", 50, 35)],
   },
 };
 export const DEFAULT_FORMATION = {"7v7": "2-3-1", "9v9": "3-2-3", "11v11": "4-3-3"};
@@ -298,7 +314,8 @@ export function boardSvg(b, sel, opts = {}){
     const on = sel && sel.side === side && sel.i === i, fill = side === "home" ? ORANGE : BLUE;
     const who = side === "home" ? "Orange" : "Blue";
     const label = `${who} ${p.pos}${p.name ? `, ${p.name}` : ""}`;
-    return `<g class="tac-p${on ? " on" : ""}${dimmed ? " dim" : ""}" data-side="${side}" data-i="${i}" transform="translate(${px(p.x)} ${py(p.y)})" tabindex="0" role="button" aria-pressed="${on}" aria-label="${escX(label)}">
+    /* opts.still: a picture (slide thumbnails and the slideshow), so the jerseys aren't buttons */
+    return `<g class="tac-p${on ? " on" : ""}${dimmed ? " dim" : ""}" data-side="${side}" data-i="${i}" transform="translate(${px(p.x)} ${py(p.y)})"${opts.still ? "" : ` tabindex="0" role="button" aria-pressed="${on}" aria-label="${escX(label)}"`}>
       <circle r="5.2" fill="transparent"/>
       <path d="${SHIRT}" fill="${fill}" stroke="${on ? "#000" : "#fff"}" stroke-width="${on ? ".85" : ".35"}" stroke-linejoin="round"/>
       <text y=".75" text-anchor="middle" font-size="${p.pos.length > 2 ? 1.65 : 2}" font-weight="800" fill="#fff">${escX(p.pos)}</text>
@@ -313,7 +330,7 @@ export function boardSvg(b, sel, opts = {}){
   s += (b.home || []).map((p, i) => shirt("home", p, i, dim("home", i))).join("");
   if(demo) s += demoSvg(demo.d, "over");
   if(b.ball && !demo) s += `<g class="tac-p tac-ball" data-side="ball" data-i="0" transform="translate(${px(b.ball.x)} ${py(b.ball.y)})" tabindex="0" role="button" aria-label="Ball"><circle r="3.2" fill="transparent"/><circle r="1.4" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
-  return `<svg class="tac-svg${opts.tool === "erase" ? " erasing" : opts.tool && opts.tool !== "move" ? " drawing" : ""}" id="${u}" viewBox="-4 -4 ${PW + 8} 108" role="group" aria-label="${escX(opts.label || "Tactical board")}">${s}</svg>`;
+  return `<svg class="tac-svg${opts.tool === "erase" ? " erasing" : opts.tool && opts.tool !== "move" ? " drawing" : ""}" id="${u}" viewBox="-4 -4 ${PW + 8} 108" ${opts.still && !opts.label ? `aria-hidden="true"` : `role="${opts.still ? "img" : "group"}" aria-label="${escX(opts.label || "Tactical board")}"`}>${s}</svg>`;
 }
 const demoMarker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${col}"/></marker>`;
 const demoDefs = `<defs>${demoMarker("tac-demo-run", "#ff9a5c")}${demoMarker("tac-demo-move", "#ffc9a8")}${demoMarker("tac-demo-pass", "#fff")}${demoMarker("tac-demo-opp", "#9cc0ff")}</defs>`;

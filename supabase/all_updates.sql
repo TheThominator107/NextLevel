@@ -1,4 +1,4 @@
--- NextPass: ALL database updates (002 to 036) in one file.
+-- NextPass: ALL database updates (002 to 037) in one file.
 -- Paste into Supabase -> SQL Editor -> New query -> Run.
 -- Safe to run no matter which updates you have already run, and safe to run more than once.
 -- If Supabase asks you to confirm a 'destructive operation', click 'Run this query' (it only removes old, unused parts).
@@ -3224,5 +3224,16 @@ drop trigger if exists teams_limit on public.teams;
 drop trigger if exists clubs_plan_limit on public.clubs;
 drop function if exists public.team_limit_check();
 drop function if exists public.club_plan_check();
+
+-- Done. You should see "Success. No rows returned".
+
+-- NextPass update 037: room for slideshows in a saved tactic
+-- Paste into Supabase -> SQL Editor -> New query -> Run. Safe to run more than once.
+-- A tactic can now hold up to 20 slides (each a picture of the board with a title and a note),
+-- stored in the board column. The old size limit (24,000 bytes) only fit one board.
+
+alter table public.team_tactics drop constraint if exists team_tactics_board_check;
+alter table public.team_tactics add constraint team_tactics_board_check
+  check (jsonb_typeof(board) = 'object' and pg_column_size(board) <= 400000);
 
 -- Done. You should see "Success. No rows returned".
