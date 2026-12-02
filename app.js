@@ -27,6 +27,15 @@ const FIELD_SKILLS = [
   {k:"attitude",label:"Attitude",group:"Mindset"},
   {k:"coachability",label:"Coachability",group:"Mindset"}
 ];
+/* the traits each position needs; a player's recommended positions come from these traits in their coach's latest review */
+const POS_TRAITS = [
+  {k:"fb", label:"Full back / Wingback", codes:["RB", "LB", "RWB", "LWB"], skills:["sprint_speed", "stamina", "defending", "passing"]},
+  {k:"cdm", label:"Center Defensive Mid", codes:["CDM"], skills:["positional_awareness", "vision", "first_touch", "defending"]},
+  {k:"cm", label:"Center Mid", codes:["CM"], skills:["first_touch", "passing", "vision", "stamina", "handling_speed", "separation_speed"]},
+  {k:"cam", label:"Center Attacking Mid", codes:["CAM"], skills:["passing", "shooting", "dribbling", "vision", "weak_foot"]},
+  {k:"w", label:"Winger", codes:["RW", "LW"], skills:["sprint_speed", "dribbling", "passing", "separation_speed"]},
+  {k:"st", label:"Striker", codes:["ST"], skills:["physicality", "shooting", "decision_making"]},
+  {k:"cb", label:"Center Back", codes:["CB"], skills:["physicality", "positional_awareness", "tactical_understanding", "communication", "defending"]}];
 /* mindset skills that no drill trains, so they never drive drill picks */
 const MINDSET_ONLY = ["coachability", "attitude"];
 /* What a review's ratings are measured against. The coach picks one for every review. */
@@ -1088,6 +1097,40 @@ function drillCard(d, opts={}){
 }
 
 /* shared player detail used by coach view, family view and preview */
+/* best positions for a player: the average of each position's traits in the latest review
+   (a position needs at least half its traits rated); a keeper review means goalkeeper */
+function recommendedPositions(pid){
+  const rs = reviewsFor(pid), last = rs[rs.length - 1];
+  if(!last || !last.ratings) return null;
+  if(reviewForm(last) === "gk") return {gk:true, last, list:[]};
+  const left = /^left/i.test(String((profileFor(pid) || {}).foot || ""));
+  const list = POS_TRAITS.map(g => {
+    const vals = g.skills.map(k => [k, validRating(last.ratings[k])]).filter(([, v]) => v != null);
+    if(!vals.length || vals.length < Math.ceil(g.skills.length / 2)) return null;
+    const avg = vals.reduce((a, [, v]) => a + v, 0) / vals.length;
+    const codes = left ? g.codes.slice().sort((a, b) => (b[0] === "L") - (a[0] === "L")) : g.codes;
+    return {...g, codes, avg, min:Math.min(...vals.map(x => x[1])), strong:vals.filter(([, v]) => v >= 4).map(([k]) => k), work:vals.filter(([, v]) => v <= 2).map(([k]) => k)};
+  }).filter(Boolean).sort((a, b) => b.avg - a.avg || b.min - a.min);
+  return {gk:false, last, list};
+}
+function positionsCard(p, fam){
+  const R = recommendedPositions(p.id), main = ((profileFor(p.id) || {}).positions || [])[0];
+  const head = `<h2>Recommended positions</h2>`;
+  if(!R) return `<div class="card stack">${head}<p class="muted small">${fam ? "These appear after your coach's first review: they come from the traits the coach rates." : "These appear after the first review: they come from the traits you rate."}</p></div>`;
+  const from = `<p class="small muted">From the traits in ${R.last.coachName ? esc(R.last.coachName) + "'s" : "the coach's"} latest review (${fmtDate(R.last.date)}).${main ? ` Listed position: ${esc(positionLabel(main))} (${esc(main)}).` : ""}</p>`;
+  if(R.gk) return `<div class="card stack">${head}${from}<ol class="rp-list"><li><div class="row between"><b>Goalkeeper</b><span class="pill good">Best fit</span></div><span class="small muted">GK · reviewed as a keeper</span></li></ol></div>`;
+  if(!R.list.length) return `<div class="card stack">${head}${from}<p class="muted small">Not enough traits rated yet to recommend a position.</p></div>`;
+  const names = ks => ks.map(k => SKILL_LABEL[k] || k).join(", ");
+  return `<div class="card stack">${head}${from}
+    <ol class="rp-list">${R.list.slice(0, 3).map((g, i) => `<li>
+      <div class="row between"><b>${esc(g.label)}</b><span class="row" style="gap:6px">${i === 0 ? `<span class="pill good">Best fit</span>` : ""}${lvlHtml(g.avg)}</span></div>
+      <span class="small muted">${g.codes.map(esc).join(" · ")}</span>
+      <div class="bar" aria-hidden="true"><i style="width:${Math.round(g.avg / 5 * 100)}%"></i></div>
+      ${g.strong.length ? `<span class="small"><b>Strong:</b> ${esc(names(g.strong))}</span>` : ""}${g.work.length ? `<span class="small"><b>To work on:</b> ${esc(names(g.work))}</span>` : ""}
+    </li>`).join("")}</ol>
+    <details class="small"><summary>What each position needs</summary><ul class="rp-needs">${POS_TRAITS.map(g => `<li><b>${esc(g.label)}</b> (${g.codes.join(", ")}): ${esc(names(g.skills))}</li>`).join("")}<li><b>Goalkeeper</b>: from a keeper review</li></ul></details>
+  </div>`;
+}
 function playerDetail(p, mode){
   const fam = mode !== "staff";
   const preview = mode === "preview";
@@ -1129,7 +1172,7 @@ function playerDetail(p, mode){
 
   return `<div class="grid2">
     <div class="stack" style="gap:20px">${reviewCard}${drillsCard}${recommendCard(p, {staff:!fam, family:fam, preview, locked: fam && !home, title: fam ? "Recommended for you" : "Suggested home drills"})}</div>
-    <div class="stack" style="gap:20px">${ratingsCard}${progressCard}${historyCard}</div>
+    <div class="stack" style="gap:20px">${ratingsCard}${preview ? "" : positionsCard(p, fam)}${progressCard}${historyCard}</div>
   </div>`;
 }
 
@@ -5621,16 +5664,19 @@ function tacArrowTools(t, tool){
 const TAC_COARSE = {Goalkeeper:["gk"], Defender:["cb", "fb", "wb"], Midfielder:["cdm", "cm", "cam", "wm"], Forward:["st", "cf", "w"]};
 const TAC_NEAR = {gk:[], cb:["fb", "cdm"], fb:["wb", "cb", "wm"], wb:["fb", "wm", "w"], cdm:["cm", "cb"], cm:["cdm", "cam", "wm"], cam:["cm", "cf", "w"],
   wm:["w", "wb", "fb", "cm"], w:["wm", "cf", "st", "wb"], cf:["st", "cam", "w"], st:["cf", "w"]};
-const TAC_ROLE_SKILLS = {cb:["defending", "physicality", "positional_awareness"], fb:["sprint_speed", "defending", "stamina"], wb:["stamina", "sprint_speed", "passing"],
-  cdm:["defending", "passing", "positional_awareness"], cm:["passing", "vision", "first_touch"], cam:["vision", "dribbling", "first_touch"],
-  wm:["stamina", "passing", "dribbling"], w:["dribbling", "sprint_speed", "separation_speed"], cf:["first_touch", "vision", "shooting"], st:["shooting", "separation_speed", "physicality"]};
+/* the traits each spot needs: the recommended-position traits (POS_TRAITS), plus wide mids and the second striker */
+const TAC_ROLE_SKILLS = {...Object.fromEntries(POS_TRAITS.map(g => [g.k, g.skills])), wb:POS_TRAITS[0].skills,
+  wm:["stamina", "passing", "dribbling", "sprint_speed"], cf:["first_touch", "vision", "shooting", "decision_making"]};
 function tacSquad(teamId){
   return S.players.filter(p => p.teamId === teamId).slice(0, 40).map(p => {
-    const pr = profileFor(p.id) || {}, codes = (pr.positions || []).filter(k => ROLE_OF[k]);
+    const pr = profileFor(p.id) || {}, own = (pr.positions || []).filter(k => ROLE_OF[k]);
     const rs = reviewsFor(p.id), last = rs[rs.length - 1], gkRev = !!last && reviewForm(last) === "gk";
     const coarse = TAC_COARSE[p.position] ? p.position : "";
+    /* no position anywhere: use the recommended positions from the latest review's traits */
+    const rec = !own.length && !coarse && !gkRev ? recommendedPositions(p.id) : null;
+    const codes = own.length ? own : rec && rec.list.length ? rec.list.slice(0, 2).flatMap(g => g.codes) : [];
     return {p, codes, coarse, gk:codes[0] === "GK" || coarse === "Goalkeeper" || gkRev, ratings:(last && last.ratings) || null,
-      known:codes.length ? "profile" : coarse ? "coach" : gkRev ? "review" : ""};
+      known:own.length ? "profile" : coarse ? "coach" : gkRev || codes.length ? "review" : ""};
   });
 }
 /* does this player play this spot (their own position, or the same role on the other side)? */
@@ -5684,7 +5730,7 @@ function tacRecs(t){
     const spots = slots.map((sl, j) => ({pos:sl.pos, q:L.who[j], natural:!!L.who[j] && tacNatural(L.who[j], sl.pos)}));
     return {name, score:L.score, spots, natural:spots.filter(x => x.natural).length};
   }).sort((a, b) => b.score - a.score);
-  const val = {qs, known:known.length, fromProfile:qs.filter(q => q.known === "profile").length, fromCoach:qs.filter(q => q.known === "coach" || q.known === "review").length, list};
+  const val = {qs, known:known.length, fromProfile:qs.filter(q => q.known === "profile").length, fromCoach:qs.filter(q => q.known === "coach").length, fromReview:qs.filter(q => q.known === "review").length, list};
   S.tacRecCache = {key, val};
   return val;
 }
@@ -5694,7 +5740,7 @@ function tacRecsCard(t){
   const R = tacRecs(t), team = teamName(t.teamId), n = (FORMATIONS[t.format][DEFAULT_FORMATION[t.format]] || []).length;
   const head = `<div class="stack" style="gap:2px"><h2 id="tac-rec-h" class="h3">Formations for your squad</h2>`;
   if(!R.qs.length) return `<section class="card stack" aria-labelledby="tac-rec-h">${head}</div><p class="small muted">Add players to ${esc(team)} to get formation picks for your squad.</p></section>`;
-  if(!R.known) return `<section class="card stack" aria-labelledby="tac-rec-h">${head}</div><p class="small muted">None of ${esc(team)}'s players have a position yet. Add positions (on each player's profile, or the coach's position on the player page) to get formation picks.</p></section>`;
+  if(!R.known) return `<section class="card stack" aria-labelledby="tac-rec-h">${head}</div><p class="small muted">None of ${esc(team)}'s players have a position yet. Add positions (on each player's profile, or the coach's position on the player page), or review players so their recommended positions count, to get formation picks.</p></section>`;
   const fit = x => Math.round(Math.min(1, x.score) * 100);
   const item = x => {
     const cur = x.name === t.base && FORMATIONS[t.format][t.formation];
@@ -5709,7 +5755,7 @@ function tacRecsCard(t){
   };
   const top = R.list.slice(0, 3), curRank = R.list.findIndex(x => x.name === t.base);
   return `<section class="card stack" aria-labelledby="tac-rec-h">${head}
-      <p class="small muted">From ${R.qs.length} player${R.qs.length === 1 ? "" : "s"} on ${esc(team)}: ${R.fromProfile} with positions on their profile${R.fromCoach ? `, ${R.fromCoach} with the coach's position` : ""}${R.qs.length - R.known ? `, ${R.qs.length - R.known} without a position` : ""}. Latest reviews count too.${R.qs.length < n ? ` With ${R.qs.length} players, some positions stay empty.` : ""}</p></div>
+      <p class="small muted">From ${R.qs.length} player${R.qs.length === 1 ? "" : "s"} on ${esc(team)}: ${R.fromProfile} with positions on their profile${R.fromCoach ? `, ${R.fromCoach} with the coach's position` : ""}${R.fromReview ? `, ${R.fromReview} from their recommended positions` : ""}${R.qs.length - R.known ? `, ${R.qs.length - R.known} without a position` : ""}. Latest reviews count too.${R.qs.length < n ? ` With ${R.qs.length} players, some positions stay empty.` : ""}</p></div>
     <ol class="tac-rec-list">${top.map(item).join("")}</ol>
     ${curRank > 2 && FORMATIONS[t.format][t.base] ? `<p class="small muted">Your ${esc(t.base)} is a ${fit(R.list[curRank])}% fit (${curRank + 1} of ${R.list.length} for ${esc(t.format)}).</p>` : ""}
   </section>`;
