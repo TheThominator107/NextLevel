@@ -20,3 +20,21 @@
 7643|Tu equipo
 7644|Haz clic en una camiseta para ver sus tareas. Arrastra una camiseta para moverla. Con el teclado: Tab hasta una camiseta, Enter para abrirla y las flechas para moverla.
 7645|Haz clic en una camiseta naranja para ver sus tareas. Arrastra cualquier camiseta, naranja o azul, para moverla. Con el teclado: Tab hasta una camiseta, Enter para abrirla y las flechas para moverla.
+7646|"{0}" ya no está compartida. Los jugadores y los padres no pueden verla.
+7647|"{0}" está compartida con {1}. Los jugadores y los padres la ven en su página de Táctica.
+7648|(se muestra en la página de Táctica de los jugadores y padres de {0})
+7650|No compartida
+7651|Solo los entrenadores de este equipo y el administrador del club ven una táctica guardada. Haz clic en
+7652|Solo los entrenadores de {0} y el administrador del club la ven hasta que la compartas con el equipo.
+7653|Compartir con el equipo
+7654|Compartir {0} con el equipo
+7655|Compartida
+7656|Compartida por tu entrenador
+7657|Compartida con el equipo
+7658|Dejar de compartir
+7659|Dejar de compartir {0}
+7660|Cuando tu entrenador comparta sistemas y tácticas con tu equipo, aparecerán aquí.
+7661|ejecuta las actualizaciones de la base de datos 032 a 035 (o
+7662|para ponerla en la página de Táctica de los jugadores y padres de este equipo.
+7663|Táctica guardada para {0} y compartida con el equipo
+7664|Táctica actualizada y compartida con el equipo

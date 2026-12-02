@@ -611,6 +611,7 @@ function subscribeClub(cid){
   S.subClubId = cid; S.clubLoaded = false;
   S.club = null; S.teams = []; S.players = []; S.reviews = []; S.assignments = []; S.drills = []; S.members = []; S.links = [];
   S.homeSessions = []; S.teamCal = [];
+  S.tac = null; S.tacSel = null; S.tacEdit = false; S.tacView = null;
   S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
   if(!cid) return;
   ALL_KEYS.forEach(k => loadKey(k));
@@ -660,7 +661,7 @@ function navItems(){
     return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit, {v:"plans", l:"Pricing"}];
   }
   /* families: Recruiting is one page, with a "what are you looking for" filter on it */
-  return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {v:"drills", l:"Home Drills"}].concat((S.tactics || []).length ? [{v:"tactics", l:"Tactics"}] : []).concat([{v:"recruit", l:"Recruiting", n:newInterest().length}, {v:"account", l:"Account", n:pendingScouts().length}]);
+  return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {v:"drills", l:"Home Drills"}].concat(tacFamilyList().length ? [{v:"tactics", l:"Tactics"}] : []).concat([{v:"recruit", l:"Recruiting", n:newInterest().length}, {v:"account", l:"Account", n:pendingScouts().length}]);
 }
 function navCurrent(it){
   if(S.publicPage) return false;
@@ -5383,14 +5384,14 @@ function tacLevel(k){ return TAC_LEVELS.find(x => x.k === k) || TAC_LEVELS[1]; }
 function tacRow2Tac(x){ const b = x.board || {};
   return tacFix({id:x.id, title:x.title, teamId:x.teamId || "", format:FORMATS.includes(x.format) ? x.format : "11v11", formation:x.formation, base:b.base || x.formation,
     level:TAC_LEVELS.some(l => l.k === b.level) ? b.level : "intermediate", home:b.home || [], arrows:b.arrows || [], notes:x.notes || "",
-    away:b.away || [], opp:x.oppFormation || "", oppBase:b.oppBase || x.oppFormation || ""}); }
+    away:b.away || [], opp:x.oppFormation || "", oppBase:b.oppBase || x.oppFormation || "", shared:x.shared === true}); }
 /* the board being looked at: the coach's working board, or the saved one a family opened */
 function tacNow(){
   if(isStaff()) return tac();
   const list = tacFamilyList(), x = list.find(y => y.id === S.tacView) || list[0];
   return x ? tacRow2Tac(x) : null;
 }
-function tacFamilyList(){ return (S.tactics || []).filter(x => x.teamId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); }
+function tacFamilyList(){ return (S.tactics || []).filter(x => x.teamId && x.shared === true).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); }
 function tacRefocus(i, side = "home"){ const el = document.querySelector(`#tac-board .tac-p[data-side="${side}"][data-i="${i}"]`); if(el) el.focus({preventScroll:true}); }
 function tacOppEdited(t){ if(t.opp && FORMATIONS[t.format][t.opp]) t.opp = t.oppBase + " (edited)"; }
 
@@ -5410,8 +5411,8 @@ function tacticsView(){
   const staff = isStaff(), t = tacNow();
   const head = `<div class="stack" style="gap:4px"><h1>Tactics</h1>
     <p class="muted small">${staff ? "Pick a formation and your squad's level. Click a jersey to see that position's tasks, objectives and movements. Move jerseys to make your own formation, add and remove runs and passes, and save it as a tactic for your team." : "Your coach's formations and tactics. Click a jersey to see what that position does."}</p></div>
-    ${S.tacticsMissing ? `<div class="banner" role="status"><b>One step left:</b> run database updates 032 and 033 (or <code>supabase/all_updates.sql</code>) in Supabase so tactics can be saved.</div>` : ""}`;
-  if(!t) return head + `<div class="empty"><p><b>No tactics yet.</b> When your coach saves formations and tactics for your team, they'll show here.</p></div>`;
+    ${S.tacticsMissing ? `<div class="banner" role="status"><b>One step left:</b> run database updates 032 to 035 (or <code>supabase/all_updates.sql</code>) in Supabase so tactics can be saved.</div>` : ""}`;
+  if(!t) return head + `<div class="empty"><p><b>No tactics yet.</b> When your coach shares formations and tactics with your team, they'll show here.</p></div>`;
   return head + (staff ? tacTopBar(t) : tacFamilyBar(t)) + `<div class="tac-grid">${tacBoardCard(t, staff)}<div class="stack">${S.tacSel != null && t.home[S.tacSel] ? tacPanelHtml(t, staff) : tacSidebar(t, staff)}</div></div>`;
 }
 function tacTopBar(t){
@@ -5438,6 +5439,7 @@ function tacFamilyBar(t){
     <label class="f small" for="tac-pick">Saved tactics<select id="tac-pick" data-tac="view">${list.map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? "selected" : ""}>${esc(x.title)} (${esc(teamName(x.teamId))})</option>`).join("")}</select></label>
     <div class="f small"><span>Formation</span><b>${esc(t.format)} · ${esc(t.formation)}</b></div>
     ${t.opp ? `<div class="f small"><span>Opposition</span><b>${esc(t.opp)}</b></div>` : ""}
+    ${(() => { const x = tacFamilyList().find(y => y.id === t.id), at = x && (x.sharedAt || x.updatedAt); return at ? `<div class="f small"><span>Shared by your coach</span><b>${esc(new Date(at).toLocaleDateString(LOC, {month:"short", day:"numeric"}))}</b></div>` : ""; })()}
     <div class="f small"><span>Squad level</span><b>${esc(tacLevel(t.level).label)}</b></div>
   </section>`;
 }
@@ -5446,7 +5448,7 @@ function tacBoardCard(t, staff){
   const sel = S.tacSel != null ? {side:"home", i:S.tacSel} : null;
   const help = !staff ? "Click a jersey to see that position's tasks." : tool === "pass" ? "Drag on the field to add a pass (dotted arrow)." : tool === "run" ? "Drag on the field to add a run (arrow)." : tool === "erase" ? (t.arrows.length ? "Click an arrow to remove it. With the keyboard: Tab to an arrow, then Enter." : "There are no arrows to remove.") : (t.opp ? "Click an orange jersey to see its tasks. Drag any jersey, orange or blue, to move it. With the keyboard: Tab to a jersey, Enter to open it, arrow keys to move it." : "Click a jersey to see its tasks. Drag a jersey to move it. With the keyboard: Tab to a jersey, Enter to open it, arrow keys to move it.");
   return `<section class="card stack tac-board-card" aria-labelledby="tac-board-h">
-    <div class="row between"><h2 id="tac-board-h" class="h3">${esc(t.title || "Tactics board")}</h2><span class="small muted">${esc(t.format)} · ${esc(tacFormLabel(t))} · ${esc(tacLevel(t.level).label)}</span></div>
+    <div class="row between"><h2 id="tac-board-h" class="h3">${esc(t.title || "Tactics board")}${staff && t.id ? ` <span class="pill ${tacRowShared(t.id) ? "good" : "plain"} tac-share-pill">${tacRowShared(t.id) ? "Shared with team" : "Not shared"}</span>` : ""}</h2><span class="small muted">${esc(t.format)} · ${esc(tacFormLabel(t))} · ${esc(tacLevel(t.level).label)}</span></div>
     ${staff ? tacArrowTools(t, tool) : ""}
     <p class="small muted">${help}</p>
     <div class="tac-wrap${staff ? "" : " view"}">${boardSvg(b, sel, {tool, full, label:t.opp ? `Tactics board, ${t.format} ${t.formation} against ${t.opp}. Your team (orange) attacks up the field; the opposition is blue.` : `Tactics board, ${t.format} ${t.formation}. Your team attacks up the field.`})}</div>
@@ -5470,9 +5472,9 @@ function tacSidebar(t, staff){
   }
   const list = (S.tactics || []).filter(x => x.teamId && x.teamId === t.teamId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   return hint + `<section class="card stack" aria-labelledby="tac-saved-h"><h2 id="tac-saved-h" class="h3">Saved tactics${t.teamId ? ` <span class="muted">· ${esc(teamName(t.teamId))}</span>` : ""}</h2>
-    <p class="small muted">Only this team's coaches, players and parents, and your club admin, can see these.</p>
-    ${list.length ? `<div class="list">${list.map(x => `<div class="tac-saved-row${x.id === t.id ? " on" : ""}"><div class="stack" style="gap:2px"><b>${esc(x.title)}</b><span class="small muted">${esc(x.format)} · ${esc(x.formation)}${x.oppFormation ? ` vs ${esc(x.oppFormation)}` : ""} · ${esc(tacLevel((x.board || {}).level).label)}</span></div>
-      <div class="row"><button type="button" class="btn sm" data-act="tacOpen" data-id="${esc(x.id)}" aria-label="Open ${esc(x.title)}">Open</button>${x.createdBy === S.uid || isAdmin() ? `<button type="button" class="btn ghost sm" data-act="tacDel" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button>` : ""}</div></div>`).join("")}</div>`
+    <p class="small muted">Only this team's coaches and your club admin see a saved tactic. Click <b>Share with team</b> to put it on the Tactics page for this team's players and parents.</p>
+    ${list.length ? `<div class="list">${list.map(x => `<div class="tac-saved-row${x.id === t.id ? " on" : ""}"><div class="stack" style="gap:2px"><b>${esc(x.title)} <span class="pill ${x.shared ? "good" : "plain"} tac-share-pill">${x.shared ? "Shared" : "Not shared"}</span></b><span class="small muted">${esc(x.format)} · ${esc(x.formation)}${x.oppFormation ? ` vs ${esc(x.oppFormation)}` : ""} · ${esc(tacLevel((x.board || {}).level).label)}</span></div>
+      <div class="row"><button type="button" class="btn sm" data-act="tacOpen" data-id="${esc(x.id)}" aria-label="Open ${esc(x.title)}">Open</button><button type="button" class="btn sm${x.shared ? "" : " primary"}" data-act="tacShare" data-id="${esc(x.id)}" data-on="${x.shared ? "" : "1"}" aria-label="${x.shared ? `Stop sharing ${esc(x.title)}` : `Share ${esc(x.title)} with the team`}">${x.shared ? "Stop sharing" : "Share with team"}</button>${x.createdBy === S.uid || isAdmin() ? `<button type="button" class="btn ghost sm" data-act="tacDel" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button>` : ""}</div></div>`).join("")}</div>`
       : `<p class="small">Nothing saved for this team yet. Set up the board and click Save tactics.</p>`}
   </section>`;
 }
@@ -5568,27 +5570,38 @@ ACTS.tacEditDone = () => {
 ACTS.tacSaveOpen = () => {
   const t = tac();
   openModal(`<h2>${t.id ? "Save tactics" : "Save tactics for " + esc(teamName(t.teamId))}</h2>
-    <p class="small muted">Only ${esc(teamName(t.teamId))}'s coaches, players and parents, and your club admin, can see these.</p>
+    <p class="small muted">Only ${esc(teamName(t.teamId))}'s coaches and your club admin see it until you share it with the team.</p>
     <label class="f" for="tac-sv-title">Name<input type="text" id="tac-sv-title" maxlength="100" value="${esc(t.title)}" placeholder="e.g. Saturday vs Kings"></label>
     <label class="f" for="tac-sv-form">Formation name<input type="text" id="tac-sv-form" maxlength="20" value="${esc(t.formation)}"></label>
     <label class="f" for="tac-sv-notes">Notes for the team <span class="muted">(optional)</span><textarea id="tac-sv-notes" rows="3" maxlength="2000">${esc(t.notes)}</textarea></label>
+    <label class="check"><input type="checkbox" id="tac-sv-share" ${t.id && tacRowShared(t.id) ? "checked" : ""}> Share with team <span class="small muted">(shows on the Tactics page for ${esc(teamName(t.teamId))}'s players and parents)</span></label>
     <div class="row"><button type="button" class="btn primary" data-act="tacSaveGo" data-mode="${t.id ? "update" : "new"}">${t.id ? "Save changes" : "Save tactics"}</button>${t.id ? `<button type="button" class="btn" data-act="tacSaveGo" data-mode="new">Save as new</button>` : ""}<button type="button" class="btn ghost" data-act="close">Cancel</button></div>`);
   const n = document.getElementById("tac-sv-title"); if(n) n.focus();
 };
 ACTS.tacSaveGo = async ds => {
   const t = tac(), v = id => String((document.getElementById(id) || {}).value || "").trim();
   if(!t.teamId) return toast("Pick a team first.", true);
+  const shareEl = document.getElementById("tac-sv-share"), shared = !!(shareEl && shareEl.checked), wasShared = !(ds.mode === "new" || !t.id) && tacRowShared(t.id);
   const formation = (v("tac-sv-form") || t.formation).slice(0, 20), title = (v("tac-sv-title") || `${teamName(t.teamId)}: ${formation}`).slice(0, 100), notes = v("tac-sv-notes").slice(0, 2000);
   const asNew = ds.mode === "new" || !t.id, id = asNew ? crypto.randomUUID() : t.id;
   const r1 = n => Math.round(n * 10) / 10;
   const home = t.home.slice(0, 11).map(p => ({pos:String(p.pos).slice(0, 4), x:r1(p.x), y:r1(p.y),
     ...(p.name ? {name:String(p.name).slice(0, 30), playerId:p.playerId || null} : {}), ...(p.level ? {level:p.level} : {}), ...(p.custom ? {custom:p.custom} : {})}));
-  const row = {clubId:S.me.clubId, teamId:t.teamId, title, format:t.format, formation, oppFormation:t.opp ? String(t.opp).slice(0, 30) : null, attackStyle:"build", defendStyle:"mid", notes, updatedAt:Date.now(),
+  const row = {clubId:S.me.clubId, teamId:t.teamId, title, format:t.format, formation, oppFormation:t.opp ? String(t.opp).slice(0, 30) : null, shared, ...(shared && !wasShared ? {sharedAt:Date.now()} : {}), attackStyle:"build", defendStyle:"mid", notes, updatedAt:Date.now(),
     board:{home, arrows:t.arrows.slice(0, 40).map(a => ({kind:a.kind === "pass" ? "pass" : "run", x1:Math.round(a.x1), y1:Math.round(a.y1), x2:Math.round(a.x2), y2:Math.round(a.y2)})), level:t.level, base:t.base,
       ...(t.opp ? {away:(t.away || []).slice(0, 11).map(p => ({pos:String(p.pos).slice(0, 4), x:r1(p.x), y:r1(p.y)})), oppBase:t.oppBase || t.opp} : {})}};
   if(asNew){ row.createdBy = S.uid; row.createdAt = Date.now(); }
-  const ok = await save(() => S.db.collection("tactics").doc(id).set(row), asNew ? "Tactics saved for " + teamName(t.teamId) : "Tactics updated");
-  if(ok){ closeModal(); t.id = id; t.title = title; t.formation = formation; t.notes = notes; keepTac(); render(); }
+  const ok = await save(() => S.db.collection("tactics").doc(id).set(row), asNew ? (shared ? `Tactics saved for ${teamName(t.teamId)} and shared with the team` : "Tactics saved for " + teamName(t.teamId)) : (shared ? "Tactics updated and shared with the team" : "Tactics updated"));
+  if(ok){ closeModal(); t.id = id; t.title = title; t.formation = formation; t.notes = notes; t.shared = shared;
+    S.tactics = (S.tactics || []).filter(x => x.id !== id).concat([{...((S.tactics || []).find(x => x.id === id) || {}), ...row, id}]); keepTac(); render(); }
+};
+function tacRowShared(id){ const x = (S.tactics || []).find(y => y.id === id); return !!(x && x.shared === true); }
+/* share a saved tactic with the team's players and parents, or stop sharing it */
+ACTS.tacShare = async ds => {
+  const x = (S.tactics || []).find(y => y.id === ds.id); if(!x) return;
+  const on = ds.on === "1", patch = on ? {shared:true, sharedAt:Date.now()} : {shared:false};
+  const ok = await save(() => S.db.doc("tactics/" + x.id).update(patch), on ? `"${x.title}" is shared with ${teamName(x.teamId)}. Players and parents see it on their Tactics page.` : `"${x.title}" is no longer shared. Players and parents can't see it.`);
+  if(ok){ Object.assign(x, patch); render(); const b = document.querySelector(`[data-act="tacShare"][data-id="${x.id}"]`); if(b) b.focus(); }
 };
 ACTS.tacOpen = ds => { const x = (S.tactics || []).find(y => y.id === ds.id); if(!x) return; S.tac = tacRow2Tac(x); tacSelect(null); keepTac(); render(); window.scrollTo(0, 0); };
 ACTS.tacDel = async ds => { const ok = await save(() => S.db.doc("tactics/" + ds.id).delete(), "Tactics deleted");
