@@ -5709,7 +5709,6 @@
 "7553": "Ask your club admin to assign you to a team to save tactics.",
 "7555": "Board settings",
 "7556": "Click a jersey on the field to see that position's objective, tasks and movements.",
-"7557": "Click a jersey to see its tasks. Drag a jersey to move it. With the keyboard: Tab to a jersey, Enter to open it, arrow keys to move it.",
 "7558": "Click a jersey to see that position's tasks.",
 "7561": "Coach's notes",
 "7565": "Edit instructions",
@@ -5777,5 +5776,13 @@
 "7631": "Write this position's instructions in your own words.",
 "7632": "erase",
 "7633": "{0}. Press Enter to remove it.",
-"7634": "Arrow tool"
+"7634": "Arrow tool",
+"7638": "Opposition",
+"7639": "Opposition ({0})",
+"7640": "Opposition off",
+"7641": "Opposition on: {0}",
+"7642": "Tactics board, {0} {1} against {2}. Your team (orange) attacks up the field; the opposition is blue.",
+"7643": "Your team",
+"7644": "Click a jersey to see its tasks. Drag a jersey to move it. With the keyboard: Tab to a jersey, Enter to open it, arrow keys to move it.",
+"7645": "Click an orange jersey to see its tasks. Drag any jersey, orange or blue, to move it. With the keyboard: Tab to a jersey, Enter to open it, arrow keys to move it."
 }
