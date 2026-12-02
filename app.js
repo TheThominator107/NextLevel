@@ -1128,7 +1128,6 @@ function positionsCard(p, fam){
       <div class="bar" aria-hidden="true"><i style="width:${Math.round(g.avg / 5 * 100)}%"></i></div>
       ${g.strong.length ? `<span class="small"><b>Strong:</b> ${esc(names(g.strong))}</span>` : ""}${g.work.length ? `<span class="small"><b>To work on:</b> ${esc(names(g.work))}</span>` : ""}
     </li>`).join("")}</ol>
-    <details class="small"><summary>What each position needs</summary><ul class="rp-needs">${POS_TRAITS.map(g => `<li><b>${esc(g.label)}</b> (${g.codes.join(", ")}): ${esc(names(g.skills))}</li>`).join("")}<li><b>Goalkeeper</b>: from a keeper review</li></ul></details>
   </div>`;
 }
 function playerDetail(p, mode){
