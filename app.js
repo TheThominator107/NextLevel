@@ -435,7 +435,7 @@ async function save(fn, ok){
 let sb = null, channel = null, loadTimer;
 const TABLE = {clubs:"clubs", teams:"teams", players:"players", reviews:"reviews", assignments:"assignments", drills:"drills",
   members:"members", profiles:"player_profiles", comments:"comments", messages:"messages",
-  pmessages:"private_messages", meetings:"meetings", requests:"join_requests", interest:"recruit_interest", shortlist:"college_shortlist", college:"college_coaches", sessions:"team_sessions", tactics:"team_tactics", reactions:"message_reactions", opps:"opportunities", homeSessions:"home_sessions"};
+  pmessages:"private_messages", meetings:"meetings", requests:"join_requests", interest:"recruit_interest", shortlist:"college_shortlist", college:"college_coaches", sessions:"team_sessions", tactics:"team_tactics", teamInstr:"team_instructions", reactions:"message_reactions", opps:"opportunities", homeSessions:"home_sessions"};
 const PK = {profiles:"player_id"};
 const TABLE_TO_KEY = Object.fromEntries(Object.entries(TABLE).map(([k,v]) => [v,k]));
 TABLE_TO_KEY.clubs = "club"; TABLE_TO_KEY.family_links = "links"; TABLE_TO_KEY.team_coaches = "teamCoaches";
@@ -580,6 +580,7 @@ async function loadKey(key){
   if(error){ console.error(key, error); if(key === "owner" || key === "scouts") return; /* not there until database update 016 is run */
     if(key === "sessions"){ S.sessionsMissing = true; render(); return; } /* not there until database update 018 is run */
     if(key === "tactics"){ S.tacticsMissing = isStaff(); render(); return; } /* not there until database update 032 is run */
+    if(key === "teamInstr"){ S.teamInstr = []; S.instrMissing = isStaff(); render(); return; } /* not there until database update 034 is run */
     if(key === "reactions"){ S.reactionsMissing = true; render(); return; } /* not there until database update 022 is run */
     if(key === "opps"){ S.oppsMissing = true; render(); return; } /* not there until database update 024 is run */
     if(key === "teamCal" || key === "homeSessions"){ S.calMissing = true; render(); return; } /* not there until database update 029 is run */
@@ -598,7 +599,7 @@ async function loadKey(key){
   else if(key === "teamCoaches") S.teamCoaches = data || [];
   else if(key === "teamCal"){ S.teamCal = (Array.isArray(data) ? data : []).map(camel); S.calMissing = false; S.calReady = true; }
   else if(key === "clubBilling") S.clubBilling = (Array.isArray(data) ? data : []).map(camel);
-  else { if(key === "sessions") S.sessionsMissing = false; if(key === "tactics") S.tacticsMissing = false; if(key === "reactions") S.reactionsMissing = false; if(key === "opps") S.oppsMissing = false; S[key] = data.map(camel); }
+  else { if(key === "sessions") S.sessionsMissing = false; if(key === "tactics") S.tacticsMissing = false; if(key === "teamInstr") S.instrMissing = false; if(key === "reactions") S.reactionsMissing = false; if(key === "opps") S.oppsMissing = false; S[key] = data.map(camel); }
   if(key === "members" || key === "links"){
     const links = S.links || [];
     S.members = S.members.map(m => ({...m, playerIds: links.filter(l => l.member_id === m.id).map(l => l.player_id)}));
@@ -610,7 +611,7 @@ function subscribeClub(cid){
   S.subClubId = cid; S.clubLoaded = false;
   S.club = null; S.teams = []; S.players = []; S.reviews = []; S.assignments = []; S.drills = []; S.members = []; S.links = [];
   S.homeSessions = []; S.teamCal = [];
-  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.sessionsMissing = false; S.draft = null;
+  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
   if(!cid) return;
   ALL_KEYS.forEach(k => loadKey(k));
   channel = sb.channel("club-" + cid)
@@ -626,7 +627,7 @@ function subscribeClub(cid){
     })
     .subscribe();
 }
-const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamCal","homeSessions"];
+const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions"];
 function refreshAll(){ ALL_KEYS.forEach(schedule); }
 function fixView(){
   const staffViews = ["dash","roster","player","sessions","tactics","chat","messages","calendar","drills","recruit","plans","club"], famViews = ["dash","home","chat","messages","calendar","drills","tactics","recruit","plans","account"];
@@ -2876,6 +2877,7 @@ const FORMS = {
 /* ---------- events ---------- */
 /* actions that delete something: ask first, in plain words */
 const CONFIRM = {
+  tacStdDel: ["Remove the team's standard instructions?", "This position goes back to the built-in instructions on every board for this team, for coaches, players and parents.", "Remove"],
   tacDel: ["Delete these tactics?", "They're removed for the team's coaches, players and parents. This can't be undone.", "Delete tactics"],
   delTeam: ["Delete this team?", "Players stay in your club but won't be on a team, and the team chat is deleted.", "Delete team"],
   delReview: ["Delete this review?", "It disappears from the player's review history for the family and every coach. This can't be undone.", "Delete review"],
@@ -5385,14 +5387,16 @@ function tacFamilyList(){ return (S.tactics || []).filter(x => x.teamId).sort((a
 function tacRefocus(i){ const el = document.querySelector(`#tac-board .tac-p[data-side="home"][data-i="${i}"]`); if(el) el.focus({preventScroll:true}); }
 
 /* a position's instructions: the coach's own wording, or the standard ones for its level */
-function tacInstr(p, level){
-  const d = roleTasks(p.pos, level) || {goal:"", ball:[], noBall:[], moves:[]}, c = p.custom || {};
-  return {goal:c.goal ?? d.goal, ball:c.ball ?? d.ball, noBall:c.noBall ?? d.noBall, moves:c.moves ?? d.moves, def:d, edited:!!p.custom};
+function tacTeamStd(teamId, pos, level){ return teamId ? (S.teamInstr || []).find(x => x.teamId === teamId && x.pos === pos && x.level === level) || null : null; }
+function tacInstr(p, level, teamId){
+  const d = roleTasks(p.pos, level) || {goal:"", ball:[], noBall:[], moves:[]}, std = tacTeamStd(teamId, p.pos, level);
+  const b = std ? {goal:std.goal, ball:std.ball || [], noBall:std.noBall || [], moves:std.moves || []} : d, c = p.custom || {};
+  return {goal:c.goal ?? b.goal, ball:c.ball ?? b.ball, noBall:c.noBall ?? b.noBall, moves:c.moves ?? b.moves, def:d, base:b, edited:!!p.custom, std};
 }
 /* a standard line keeps its drawing; a line the coach wrote has none */
 function tacSpecFor(t, i, k, n){
   const p = t.home[i]; if(!p) return null;
-  const lv = p.level || t.level, T = tacInstr(p, lv);
+  const lv = p.level || t.level, T = tacInstr(p, lv, t.teamId);
   return T[k] && T[k][n] != null && T[k][n] === T.def[k][n] ? taskDemo(p.pos, lv, k, n) : null;
 }
 function tacShown(t){
@@ -5474,15 +5478,17 @@ function tacSidebar(t, staff){
   </section>`;
 }
 function tacPanelHtml(t, staff){
-  const i = S.tacSel, p = t.home[i], lv = p.level || t.level, T = tacInstr(p, lv), d = S.tacDemo;
+  const i = S.tacSel, p = t.home[i], lv = p.level || t.level, T = tacInstr(p, lv, t.teamId), d = S.tacDemo;
   const head = `<div class="row between"><h2 id="tac-pos-h" class="h3"><span>${esc(positionLabel(p.pos))}</span> <span class="muted">(${esc(p.pos)})</span></h2><button type="button" class="btn ghost sm" data-act="tacDeselect">Close</button></div>`;
   if(staff && S.tacEdit){
     const area = (k, label, xs) => `<label class="f small" for="tac-e-${k}">${label} <span class="muted">(one per line)</span><textarea id="tac-e-${k}" rows="4" maxlength="900">${esc(xs.join("\n"))}</textarea></label>`;
     return `<section class="card stack tac-pos" aria-labelledby="tac-pos-h">${head}
       <p class="small muted">Write this position's instructions in your own words. Lines you change don't have a drawing on the field.</p>
+      <p class="small muted"><b>Use on this board</b> keeps them with these tactics. <b>Save as the team's standard</b> makes them the ${esc(p.pos)} instructions (${esc(tacLevel(lv).label)}) for every ${t.teamId ? esc(teamName(t.teamId)) : "team"} board, without saving the tactics.</p>
       <label class="f small" for="tac-e-goal">Objective<textarea id="tac-e-goal" rows="2" maxlength="200">${esc(T.goal)}</textarea></label>
       ${area("ball", "With the ball", T.ball)}${area("noBall", "Without the ball", T.noBall)}${area("moves", "Movements", T.moves)}
-      <div class="row"><button type="button" class="btn primary sm" data-act="tacEditDone">Done</button><button type="button" class="btn sm" data-act="tacEditCancel">Cancel</button>${T.edited ? `<button type="button" class="btn ghost sm" data-act="tacEditReset">Use the standard instructions</button>` : ""}</div>
+      <div class="row"><button type="button" class="btn primary sm" data-act="tacStdSave" ${t.teamId ? "" : "disabled"}>Save as the team's standard</button><button type="button" class="btn sm" data-act="tacEditDone">Use on this board</button><button type="button" class="btn ghost sm" data-act="tacEditCancel">Cancel</button></div>
+      ${T.edited || T.std ? `<div class="row">${T.edited ? `<button type="button" class="btn ghost sm" data-act="tacEditReset">${T.std ? "Use the team's standard" : "Use the standard instructions"}</button>` : ""}${T.std ? `<button type="button" class="btn ghost sm" data-act="tacStdDel">Remove the team's standard</button>` : ""}</div>` : ""}
     </section>`;
   }
   const on = (k, n) => !!(d && d.i === i && d.k === k && d.n === n);
@@ -5497,7 +5503,7 @@ function tacPanelHtml(t, staff){
       <label class="f small" for="tac-player">Player<select id="tac-player" data-tac="player"><option value="">No name</option>${team.map(x => `<option value="${esc(x.id)}" ${x.id === p.playerId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
       <label class="f small" for="tac-plevel">Level for this position<select id="tac-plevel" data-tac="plevel"><option value="">Same as the squad</option>${TAC_LEVELS.map(l => `<option value="${l.k}" ${l.k === p.level ? "selected" : ""}>${l.label}</option>`).join("")}</select></label>
     </div>` : (p.name ? `<p class="small"><b>${esc(p.name)}</b></p>` : "")}
-    <p class="small"><span class="pill plain">${esc(tacLevel(lv).label)}</span>${T.edited ? ` <span class="pill plain">Coach's instructions</span>` : ""}</p>
+    <p class="small"><span class="pill plain">${esc(tacLevel(lv).label)}</span>${T.edited ? ` <span class="pill plain">For this board</span>` : T.std ? ` <span class="pill plain">Team's instructions</span>` : ""}</p>
     <div class="tac-tasks">
       <p class="tac-goal"><b>Objective</b> <span>${esc(T.goal)}</span></p>
       <p class="small muted">Click a task or movement to see it on the field.</p>
@@ -5533,10 +5539,33 @@ ACTS.tacView = ds => { S.tacView = ds.id; tacSelect(null); render(); };
 ACTS.tacEdit = () => { S.tacEdit = true; S.tacDemo = null; render(); const a = document.getElementById("tac-e-goal"); if(a) a.focus(); };
 ACTS.tacEditCancel = () => { S.tacEdit = false; render(); };
 ACTS.tacEditReset = () => { const t = tac(), p = t.home[S.tacSel]; if(p) delete p.custom; S.tacEdit = false; keepTac(); render(); toast("Standard instructions back"); };
+/* save the edited instructions as the team's standard for this position and level */
+function tacEditValues(){
+  const lines = id => String((document.getElementById(id) || {}).value || "").split("\n").map(x => x.trim()).filter(Boolean).slice(0, 8).map(x => x.slice(0, 160));
+  return {goal:String((document.getElementById("tac-e-goal") || {}).value || "").trim().slice(0, 200), ball:lines("tac-e-ball"), noBall:lines("tac-e-noBall"), moves:lines("tac-e-moves")};
+}
+ACTS.tacStdSave = async () => {
+  const t = tac(), p = t.home[S.tacSel]; if(!p || !t.teamId) return;
+  const level = p.level || t.level, c = tacEditValues(), old = tacTeamStd(t.teamId, p.pos, level), id = old ? old.id : crypto.randomUUID();
+  const row = {clubId:S.me.clubId, teamId:t.teamId, pos:p.pos, level, goal:c.goal, ball:c.ball, noBall:c.noBall, moves:c.moves, updatedAt:Date.now()};
+  if(!old){ row.updatedBy = S.uid; row.createdAt = Date.now(); }
+  const ok = await save(() => S.db.collection("teamInstr").doc(id).set(row), `Saved as ${teamName(t.teamId)}'s standard ${p.pos} instructions (${tacLevel(level).label})`);
+  if(ok){
+    S.teamInstr = (S.teamInstr || []).filter(x => x.id !== id).concat([{...row, id}]);
+    t.home.forEach(q => { if(q.pos === p.pos && (q.level || t.level) === level) delete q.custom; });
+    S.tacEdit = false; keepTac(); render();
+  }
+};
+ACTS.tacStdDel = async () => {
+  const t = tac(), p = t.home[S.tacSel]; if(!p) return;
+  const std = tacTeamStd(t.teamId, p.pos, p.level || t.level); if(!std) return;
+  const ok = await save(() => S.db.doc("teamInstr/" + std.id).delete(), "Team's standard removed. Back to the built-in instructions.");
+  if(ok){ S.teamInstr = (S.teamInstr || []).filter(x => x.id !== std.id); S.tacEdit = false; render(); }
+};
 ACTS.tacEditDone = () => {
   const t = tac(), p = t.home[S.tacSel]; if(!p) return;
   const lines = id => String((document.getElementById(id) || {}).value || "").split("\n").map(x => x.trim()).filter(Boolean).slice(0, 8).map(x => x.slice(0, 160));
-  const d = roleTasks(p.pos, p.level || t.level) || {goal:"", ball:[], noBall:[], moves:[]};
+  const d = tacInstr({pos:p.pos}, p.level || t.level, t.teamId).base;
   const c = {goal:String((document.getElementById("tac-e-goal") || {}).value || "").trim().slice(0, 200), ball:lines("tac-e-ball"), noBall:lines("tac-e-noBall"), moves:lines("tac-e-moves")};
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const custom = {};
