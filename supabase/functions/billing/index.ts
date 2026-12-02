@@ -15,10 +15,11 @@ const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABA
 // fewer teams than the minimum is billed for the minimum. Yearly is 10% off twelve months;
 // Full Access is $44.99 a year. The plan keys stay the same as before (the database checks them).
 const CATALOG: Record<string, { name: string; month: number; year: number; min: number }> = {
-  team:      { name: "NextPass Club (per team)",                    month: 1499, year: 16188, min: 1 },
-  t20:       { name: "NextPass Club 15 (per team, minimum 15)",     month: 1299, year: 14029, min: 15 },
-  t50:       { name: "NextPass Club 30 (per team, minimum 30)",     month: 999,  year: 10789, min: 30 },
-  unlimited: { name: "NextPass Club 50 (per team, minimum 50)",     month: 799,  year: 8629,  min: 50 },
+  team:      { name: "NextPass Club (per team)",                          month: 1499, year: 16188, min: 1 },
+  t20:       { name: "NextPass Club Limited (per team, minimum 10)",      month: 1299, year: 14029, min: 10 },
+  t50:       { name: "NextPass Club Unlimited (per team, minimum 30)",    month: 999,  year: 10789, min: 30 },
+  // no longer offered: a club still on this key is billed like Club Unlimited
+  unlimited: { name: "NextPass Club Unlimited (per team, minimum 30)",    month: 999,  year: 10789, min: 30 },
   full:      { name: "NextPass Full Access (per player)",           month: 499,  year: 4499,  min: 1 },
 };
 const billedTeams = (plan: string, n: number) => Math.max(CATALOG[plan]?.min ?? 1, n, 1);
@@ -41,7 +42,7 @@ class Oops extends Error {}
 
 // one product per plan (fixed id) and one price per plan, billing period and amount (lookup key),
 // created the first time they're needed, so nothing has to be set up by hand in Stripe.
-// Changing an amount in CATALOG makes a new price; existing subscribers stay on their old price.
+// Changing an amount or a minimum in CATALOG makes a new price; existing subscribers stay on their old price.
 async function ensureProduct(plan: string): Promise<string> {
   const productId = `nextpass_${plan}`;
   let product: Stripe.Product | null = null;
@@ -52,7 +53,8 @@ async function ensureProduct(plan: string): Promise<string> {
   return productId;
 }
 async function priceFor(plan: string, interval: "month" | "year"): Promise<string> {
-  const key = `nextpass_${plan}_${interval}_${CATALOG[plan][interval]}`;
+  // the minimum is part of the key, so changing a plan's minimum makes a new price too
+  const min = CATALOG[plan].min, key = `nextpass_${plan}_${interval}_${CATALOG[plan][interval]}${min > 1 ? `_m${min}` : ""}`;
   await ensureProduct(plan);   // also adds the tax code to products made before it was needed
   const found = await stripe.prices.list({ lookup_keys: [key], active: true, limit: 1 });
   if (found.data[0]) return found.data[0].id;

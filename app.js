@@ -3101,10 +3101,10 @@ const PLANS = [
      (a club below the minimum is billed for the minimum). price = per team per month; year = per team per year, 10% off
      12 months (the billing function charges the same amounts) */
   {k:"team", name:"Club", short:"Club", price:14.99, year:161.88, min:1},
-  {k:"t20", name:"Club 15", short:"Club 15", price:12.99, year:140.29, min:15},
-  {k:"t50", name:"Club 30", short:"Club 30", price:9.99, year:107.89, min:30},
-  {k:"unlimited", name:"Club 50", short:"Club 50", price:7.99, year:86.29, min:50}];
-const planOf = k => PLANS.find(p => p.k === k) || PLANS[0];
+  {k:"t20", name:"Club Limited", short:"Club Limited", price:12.99, year:140.29, min:10},
+  {k:"t50", name:"Club Unlimited", short:"Club Unlimited", price:9.99, year:107.89, min:30}];
+/* the plan key "unlimited" is no longer offered; a club still on it is treated as Club Unlimited */
+const planOf = k => PLANS.find(p => p.k === k) || (k === "unlimited" ? PLANS[2] : PLANS[0]);
 const planFits = () => true;   /* no plan has a maximum any more */
 const planBilled = (k, n) => Math.max(planOf(k).min, n, 1);
 const planCost = (k, n) => Math.round(planBilled(k, n) * planOf(k).price * 100) / 100;
@@ -3350,10 +3350,10 @@ function homeView(){
 const PROGRAMS = [
   {id:"select", title:"Select, travel & academy clubs", pill:"Most popular", lead:"One development standard across every age group.",
    points:["The same skills and five levels for every coach", "Progress timelines for families and your board", `Recruitment Profiles and references for players ${RECRUIT_AGE}+`],
-   plan:`The price per team drops as you grow: Club 15, Club 30 and Club 50.`},
+   plan:`The price per team drops as you grow: Club Limited from 10 teams, Club Unlimited from 30.`},
   {id:"rec", title:"Recreational leagues", pill:"Volunteer friendly", lead:"Simple enough for a volunteer coach.",
    points:["A review takes about five minutes on a phone", "Home drills for every child", "Team chat instead of long email chains"],
-   plan:`Small leagues start on Club; large programs choose Club 50 at the lowest price per team.`},
+   plan:`Small leagues start on Club; large programs choose Club Unlimited at the lowest price per team.`},
   {id:"trainers", title:"Private trainers & academies", pill:"Camps & small groups", lead:"Show families what each session builds toward.",
    points:["Set up each group, camp or clinic as a team", "Review after a block of sessions", "Assign homework and see who did it"],
    plan:`Most trainers start on Club, priced per team.`},

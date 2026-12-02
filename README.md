@@ -53,9 +53,10 @@ and families with Full Access ($4.99/month) can read them. Two free sample drill
 
 ## Payments (Stripe) — update 031
 - **Clubs** get a 30-day free trial that starts when NextPass staff approve the club. After that the club admin picks a plan
-  (all priced per team, per month: Club $14.99, Club 15 $12.99 with a minimum of 15 teams, Club 30 $9.99 with a minimum of 30,
-  Club 50 $7.99 with a minimum of 50; a club below a plan's minimum is billed for the minimum; update 036 removed the old
-  maximums; the plan keys are still `team`, `t20`, `t50`, `unlimited`), billed monthly or yearly (yearly saves 10%). A club that hasn't paid is
+  (all priced per team, per month: Club $14.99, Club Limited $12.99 with a minimum of 10 teams, Club Unlimited $9.99 with a
+  minimum of 30; a club below a plan's minimum is billed for the minimum; update 036 removed the old maximums; plan keys
+  `team`, `t20` (Club Limited), `t50` (Club Unlimited); the old key `unlimited` is billed like Club Unlimited),
+  billed monthly or yearly (yearly saves 10%). A club that hasn't paid is
   **read-only**: everyone can still see everything, but nothing new can be added. While Stripe retries a failed payment the club keeps working.
 - **Families without a club** pay for Full Access: $4.99 per player a month, or $44.99 a year.
 - Only Stripe's webhook can turn paid access on or off. NextPass staff can make a club free in Approvals → Club plans and payments.
