@@ -34,6 +34,9 @@ const POS_TRAITS = [
   {k:"cm", label:"Center Mid", codes:["CM"], skills:["first_touch", "passing", "vision", "stamina", "handling_speed", "separation_speed"]},
   {k:"cam", label:"Center Attacking Mid", codes:["CAM"], skills:["passing", "shooting", "dribbling", "vision", "weak_foot"]},
   {k:"w", label:"Winger", codes:["RW", "LW"], skills:["sprint_speed", "dribbling", "passing", "separation_speed"]},
+  /* wide mid: a mix of full back and winger; center forward: a mix of attacking mid and striker */
+  {k:"wm", label:"Wide Mid", codes:["RM", "LM"], skills:["sprint_speed", "stamina", "defending", "passing", "dribbling", "separation_speed"]},
+  {k:"cf", label:"Center Forward", codes:["CF"], skills:["passing", "shooting", "dribbling", "vision", "weak_foot", "physicality", "decision_making"]},
   {k:"st", label:"Striker", codes:["ST"], skills:["physicality", "shooting", "decision_making"]},
   {k:"cb", label:"Center Back", codes:["CB"], skills:["physicality", "positional_awareness", "tactical_understanding", "communication", "defending"]}];
 /* mindset skills that no drill trains, so they never drive drill picks */
@@ -970,6 +973,7 @@ function rosterView(){
     const d = (o!=null && po!=null) ? o - po : null;
     return `<tr data-act="open" data-id="${esc(p.id)}" tabindex="0">
       <td><div class="pname">${esc(p.name)}</div><div class="small muted">${esc(posText(p))}</div></td>
+      <td>${bestFitHtml(p.id)}</td>
       <td>${esc(teamName(p.teamId))}</td>
       <td>${lvlHtml(o, "score-word")} ${d!=null?deltaHtml(d):""}</td>
       <td>${last ? relDays(last.date) : '<span class="muted">Never</span>'}</td>
@@ -988,11 +992,11 @@ function rosterView(){
     <div class="card tile"><div class="big num">${target?Math.round(done/target*100)+"%":"–"}</div><div class="lbl">Home drills done this week${target?` (${done} of ${target})`:""}</div></div>
   </div>
   ${requestsCard()}
-  <div class="pair-grid">${setupCard()}${inviteCard(team)}</div>
+  ${inviteCard(team)}
   ${team ? hlGallery(team.id, {limit:12}) : ""}
   <div class="card stack">
     ${players.length ? `<div class="tbl-wrap"><table>
-      <thead><tr><th>Player</th><th>Team</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead>
+      <thead><tr><th>Player</th><th>Best fit</th><th>Team</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`
       : team ? `<p class="muted">No players on ${esc(team.name)} yet.</p>` : `<div class="locked"><h2 class="h3">No players yet</h2><p class="muted">${S.teams.length ? `Families find ${esc(S.club.name)} by name in ${APP_NAME} and ask to join a team. Their requests show up here for you to approve.` : `Add your teams first. Families then find ${esc(S.club.name)} by name and ask to join one.`}</p>${S.teams.length ? "" : `<button class="btn primary" data-act="modal" data-m="team">Add team</button>`}</div>`}
   </div>`;
@@ -1113,10 +1117,17 @@ function recommendedPositions(pid){
   }).filter(Boolean).sort((a, b) => b.avg - a.avg || b.min - a.min);
   return {gk:false, last, list};
 }
+/* the team table's "Best fit" cell: the top recommended position */
+function bestFitHtml(pid){
+  const R = recommendedPositions(pid);
+  if(!R || (!R.gk && !R.list.length)) return `<span class="muted">–</span>`;
+  const g = R.gk ? {label:"Goalkeeper", codes:["GK"]} : R.list[0];
+  return `<div>${esc(g.label)}</div><div class="small muted">${esc(g.codes.join(" · "))}</div>`;
+}
 function positionsCard(p, fam){
   const R = recommendedPositions(p.id), main = ((profileFor(p.id) || {}).positions || [])[0];
   const head = `<h2>Recommended positions</h2>`;
-  if(!R) return `<div class="card stack">${head}<p class="muted small">${fam ? "These appear after your coach's first review: they come from the traits the coach rates." : "These appear after the first review: they come from the traits you rate."}</p></div>`;
+  if(!R) return `<div class="card stack">${head}<p class="muted small">${fam ? "Recommended positions will show after your coach's first review." : "Recommended positions will show after the first review."}</p></div>`;
   const from = `<p class="small muted">From the traits in ${R.last.coachName ? esc(R.last.coachName) + "'s" : "the coach's"} latest review (${fmtDate(R.last.date)}).${main ? ` Listed position: ${esc(positionLabel(main))} (${esc(main)}).` : ""}</p>`;
   if(R.gk) return `<div class="card stack">${head}${from}<ol class="rp-list"><li><div class="row between"><b>Goalkeeper</b><span class="pill good">Best fit</span></div><span class="small muted">GK · reviewed as a keeper</span></li></ol></div>`;
   if(!R.list.length) return `<div class="card stack">${head}${from}<p class="muted small">Not enough traits rated yet to recommend a position.</p></div>`;
@@ -3567,7 +3578,7 @@ function pageClubs(){
 ACTS.progJump = (ds, el, ev) => { if(ev) ev.preventDefault(); const t = document.getElementById("prog-" + ds.id); if(t){ t.scrollIntoView({behavior:"smooth", block:"start"}); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1200); } };
 
 /* ---------- safety and the legal pages ---------- */
-const LEGAL_UPDATED = "November 18, 2026";
+const LEGAL_UPDATED = "December 2, 2026";
 function pageSafety(){
   const row = (what, who) => `<tr><th scope="row">${what}</th><td>${who}</td></tr>`;
   return `<section class="page-hero stack"><span class="eyebrow">Safety</span>
@@ -3578,6 +3589,8 @@ function pageSafety(){
       ${row("Coach reviews and notes", "The family, their coaches and the club admin. Never public.")}
       ${row("Private messages", "The family, their coaches and the club admin. Monitored by the club and " + APP_NAME + " for safety.")}
       ${row("Team chat", "Families and coaches on that team. Monitored by the club and " + APP_NAME + " for safety.")}
+      ${row("Team highlights (photos, videos, documents)", "Players, parents and coaches on that team, and the club admin. Posted by the team's coaches. Never public.")}
+      ${row("Shared tactics and slideshows", "Players, parents and coaches on that team, and the club admin, once a coach shares them. Never public.")}
       ${row("Player profile", "The family and their club. Public only if the family chooses, from " + RECRUIT_AGE + ".")}
       ${row("Recruiting: College", `College coaches approved by ${APP_NAME} staff, if the parent turns it on. Ages ${RECRUIT_AGE}+.`)}
       ${row("Recruiting: Pro", `Approved scouts, if the parent turns it on. Ages ${RECRUIT_AGE}+.`)}
@@ -3600,7 +3613,8 @@ function pageSafety(){
   <div class="card stack"><h2>Tips for families</h2><ul class="ticks">
     <li>Use a parent's email on the Recruitment Profile.</li>
     <li>Check a coach or scout on their school or club's staff page.</li>
-    <li>Turn off recruiting sections you're not using.</li></ul></div>
+    <li>Turn off recruiting sections you're not using.</li>
+    <li>Want a team photo or video of your child taken down? Ask the team's coach, or contact us.</li></ul></div>
   <div class="card stack callout"><h2>Report a concern</h2>
     <p>If anyone makes you or your child uncomfortable, tell us straight away. If a child is in danger, call 911 first.</p>
     <div><a class="btn primary" href="#contact" data-act="contactTopic" data-id="Safety concern">Report a concern</a></div></div>`;
@@ -3632,7 +3646,7 @@ function legalPage(kind){
     P("What we collect", L(
       "<b>Account details:</b> your email address, a password (stored in scrambled, hashed form by our sign-in provider, never in plain text) and your name.",
       "<b>Player information a family adds:</b> the player's name, date of birth, positions, photo, bio, club history, highlights, stats, videos and recruiting details such as school, GPA and test scores.",
-      "<b>Information coaches add:</b> reviews, ratings, notes, comments, references and assigned drills.",
+      "<b>Information coaches add:</b> reviews, ratings, notes, comments, references and assigned drills; tactics and slideshows they share with a team; and photos, videos, documents and links they post to a team's highlights.",
       "<b>Messages:</b> team chat, private messages, meeting requests and messages from college coaches and scouts.",
       "<b>College coach and scout details:</b> name, title, school or organization, and how to confirm your role.",
       "<b>Contact form messages</b> you send us.")),
@@ -3641,7 +3655,7 @@ function legalPage(kind){
     P("Monitoring of chats", `To keep players safe, team chats, private messages and meeting rooms are monitored by the club the team belongs to and by ${APP_NAME}. Messages that break our <a href="#terms">Terms of Use</a> can be removed, and concerns about a child's safety can be reported to the authorities.`),
     P("Who can see it", `Each part of a player's information is only shown to the people listed on our <a href="#safety">Safety page</a>. Recruiting listings are off until a parent turns them on. We share information with the companies that host and run ${APP_NAME} for us (database and file storage, and website hosting) only so they can provide that service, and we'd share it if the law required us to.`),
     P("Children", `Many players are under 13. Accounts for players under 13 must be created and managed by a parent or guardian, who gives consent for the information they add. Players under ${RECRUIT_AGE} never have a public profile link, and youth club coaches only see their first name, last initial and birth year. A parent can review, change or delete their child's information at any time from their account, or by contacting us.`),
-    P("Your choices", L("Edit your player's profile and recruiting details at any time.", "Turn each recruiting section on or off at any time.", "Make a profile private.", "Leave a team or club; the club loses access to your player's information.", `Ask us to delete your account and your players' information: <a href="#contact">contact us</a> and choose <b>Privacy request</b>.`)),
+    P("Your choices", L("Edit your player's profile and recruiting details at any time.", "Turn each recruiting section on or off at any time.", "Make a profile private.", "Leave a team or club; the club loses access to your player's information.", "Ask your team's coach to take down a team photo or video of your child, or contact us and we will.", `Ask us to delete your account and your players' information: <a href="#contact">contact us</a> and choose <b>Privacy request</b>.`)),
     P("Cookies and storage", "We use your browser's storage to keep you signed in and to remember small preferences. We don't use advertising or tracking cookies."),
     P("Security", "Information is sent over encrypted connections, and the database only lets each person read what this policy says they can see. No system is perfectly secure, so please use a strong password and don't share it."),
     P("Changes", "If we change this policy in a way that matters, we'll tell you on the site before the change takes effect.")
@@ -3855,6 +3869,23 @@ function meetingNotices(){
   out.forEach(n => n.key = n.m.id + ":" + n.kind + ":" + n.at);
   return out.sort((a, b) => b.at - a.at);
 }
+/* for players and parents: new team highlights and tactics the coach shared, from the last 30 days.
+   Several highlights posted within ten minutes of each other count as one notice. */
+function teamNotices(){
+  if(!S.me || isStaff() || isScout() || isCollege()) return [];
+  const now = Date.now(), out = [], teams = new Set(calKids().filter(p => p.clubId && p.teamId).map(p => p.teamId));
+  if(!teams.size) return out;
+  const hl = (S.highlights || []).filter(h => teams.has(h.teamId) && h.createdBy !== S.uid && (h.createdAt || 0) > now - 30 * DAY).sort((a, b) => a.createdAt - b.createdAt);
+  const groups = [];
+  for(const h of hl){ const g = groups[groups.length - 1]; if(g && g.teamId === h.teamId && h.createdAt - g.first < 10 * 60000){ g.items.push(h); g.at = h.createdAt; } else groups.push({teamId:h.teamId, first:h.createdAt, at:h.createdAt, items:[h]}); }
+  for(const g of groups){ const n = g.items.length, h0 = g.items[n - 1], title = h0.title || HL_KIND[h0.kind];
+    out.push({id:h0.id, kind:"hl", at:g.at, teamId:g.teamId, icon:"📸", text:n === 1 ? `New team highlight: ${title}` : `${n} new team highlights`, sub:n === 1 ? "" : title, pname:teamName(g.teamId)}); }
+  for(const x of tacFamilyList()){ const at = x.sharedAt || x.createdAt || 0, sl = ((x.board || {}).slides || []).length;
+    if(teams.has(x.teamId) && at > now - 30 * DAY) out.push({id:x.id, kind:"tac", at, teamId:x.teamId, icon:"📋", text:`Your coach shared a tactic: ${x.title}`, sub:sl ? `With a slideshow (${sl} slide${sl === 1 ? "" : "s"})` : "", pname:teamName(x.teamId)}); }
+  out.forEach(n => n.key = n.id + ":" + n.kind + ":" + n.at);
+  return out;
+}
+const allNotices = () => meetingNotices().concat(teamNotices()).sort((a, b) => b.at - a.at);
 const noticesUnread = list => { const seen = lsGet("notif-seen", 0); return list.filter(n => n.at > seen).length; };
 /* the envelope: every chat in one place, with what's unread */
 const inboxUnread = () => totalUnread() + totalPmUnread() + totalMeetingRequests();
@@ -3867,7 +3898,7 @@ function mailHtml(){
 }
 function bellHtml(){
   if(!S.me || isScout() || isCollege()) return "";
-  const list = meetingNotices(), n = noticesUnread(list), open = !!S.notifOpen;
+  const list = allNotices(), n = noticesUnread(list), open = !!S.notifOpen;
   return `<div class="notif-wrap">
     <button type="button" class="bell-btn" data-act="notifToggle" aria-expanded="${open}" aria-controls="notif-panel" aria-label="Notifications${n ? ", " + n + " new" : ""}">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
@@ -3879,14 +3910,14 @@ function notifPanel(list){
   const seen = S.notifSeenBefore || 0;
   const perm = typeof Notification === "undefined" ? "none" : Notification.permission;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !window.navigator.standalone;
-  const onOff = perm === "default" ? `<div class="notif-perm"><p class="small">Get a notification on this device when a meeting is scheduled, changed or about to start.</p><button type="button" class="btn sm primary" data-act="notifAllow">Turn on notifications</button></div>`
+  const onOff = perm === "default" ? `<div class="notif-perm"><p class="small">Get a notification on this device when a meeting is scheduled, changed or about to start${isStaff() ? "" : ", or your coach posts team highlights or shares a tactic"}.</p><button type="button" class="btn sm primary" data-act="notifAllow">Turn on notifications</button></div>`
     : perm === "denied" ? `<p class="small muted notif-perm">Notifications are blocked for this site. Turn them on in your browser's site settings.</p>`
     : perm === "none" && ios ? `<p class="small muted notif-perm">On iPhone, tap Share → Add to Home Screen and open NextPass from there to get notifications.</p>` : "";
   return `<div class="notif-panel" id="notif-panel" role="region" aria-label="Notifications">
     <div class="row between"><h2 class="h3" style="margin:0">Notifications</h2>${perm === "granted" ? `<span class="small muted">🔔 On for this device</span>` : ""}</div>
-    ${list.length ? `<ul class="notif-list">${list.map(n => `<li><button type="button" class="notif-item${n.at > seen ? " new" : ""}" data-act="notifOpen" data-id="${esc(n.m.id)}">
+    ${list.length ? `<ul class="notif-list">${list.map(n => `<li><button type="button" class="notif-item${n.at > seen ? " new" : ""}" data-act="notifOpen" data-key="${esc(n.key)}">
         <span class="ni-ic" aria-hidden="true">${n.icon}</span><span class="ni-body"><b>${esc(n.text)}</b>${n.sub ? `<span class="small">${esc(n.sub)}</span>` : ""}<span class="small muted">${esc(n.pname)}${n.at > seen ? ` · <span class="ni-new">New</span>` : ""}</span></span></button></li>`).join("")}</ul>`
-      : `<p class="small muted">Nothing new. Meeting requests, scheduled times and reminders show up here.</p>`}
+      : `<p class="small muted">Nothing new. ${isStaff() ? "Meeting requests, scheduled times and reminders show up here." : "Meeting updates and reminders, new team highlights and tactics your coach shares show up here."}</p>`}
     ${onOff}
   </div>`;
 }
@@ -3896,18 +3927,26 @@ ACTS.notifToggle = () => {
   render(); const b = document.querySelector(".bell-btn"); if(b) b.focus();
 };
 ACTS.notifOpen = ds => {
-  const m = S.meetings.find(x => x.id === ds.id); S.notifOpen = false; if(!m) return render();
+  const n = ds.key ? allNotices().find(x => x.key === ds.key) : null; S.notifOpen = false; S.menuOpen = false;
+  if(n && n.kind === "hl"){
+    const kid = calKids().find(p => p.teamId === n.teamId); if(kid) S.childId = kid.id;
+    S.view = "dash"; render();
+    const c = document.querySelector(".hl-card"); if(c){ c.scrollIntoView({block:"start"}); const b = c.querySelector(`[data-act="hlOpen"][data-id="${n.id}"]`) || c.querySelector("[data-act=hlOpen]"); if(b) b.focus({preventScroll:true}); }
+    return;
+  }
+  if(n && n.kind === "tac"){ S.view = "tactics"; S.tacView = n.id; render(); window.scrollTo(0, 0); return; }
+  const m = S.meetings.find(x => x.id === (n && n.m ? n.m.id : ds.id)); if(!m) return render();
   S.view = "messages"; S.msgKind = "pm"; S.pmPlayer = m.playerId; S.pmTab = "meetings"; S.meetingId = m.id; S.menuOpen = false; render(); window.scrollTo(0, 0);
 };
 ACTS.notifAllow = async () => {
   try { await Notification.requestPermission(); } catch(_){}
-  if(typeof Notification !== "undefined" && Notification.permission === "granted"){ lsSet("notified", meetingNotices().map(n => n.key)); toast("Notifications are on for this device"); }
+  if(typeof Notification !== "undefined" && Notification.permission === "granted"){ lsSet("notified", allNotices().map(n => n.key)); toast("Notifications are on for this device"); }
   render();
 };
 /* show a phone/computer notification (or a toast) for anything new since the last check */
 function checkNotices(){
   if(!S.me || S.loading) return;
-  const list = meetingNotices(), done = lsGet("notified", null), keys = list.map(n => n.key);
+  const list = allNotices(), done = lsGet("notified", null), keys = list.map(n => n.key);
   if(done === null){ lsSet("notified", keys); return; }   /* first visit on this device: no flood of old news */
   const fresh = list.filter(n => !done.includes(n.key) && n.at > Date.now() - DAY);
   if(!fresh.length) return;
@@ -3916,7 +3955,7 @@ function checkNotices(){
   for(const n of fresh.slice(0, 3)){
     const title = window.npT ? window.npT(n.text) : n.text, body = [n.sub, n.pname].filter(Boolean).join(" · ");
     if(sys){
-      try { const note = new Notification(title, {body, tag:n.key, icon:"brand/mark.svg"}); note.onclick = () => { window.focus(); ACTS.notifOpen({id:n.m.id}); note.close(); }; } catch(_){ toast(title); }
+      try { const note = new Notification(title, {body, tag:n.key, icon:"brand/mark.svg"}); note.onclick = () => { window.focus(); ACTS.notifOpen({key:n.key}); note.close(); }; } catch(_){ toast(title); }
     } else toast(title + (body ? " · " + body : ""));
   }
   const badge = document.querySelector(".bell-btn"); if(badge && !S.notifOpen) render();
@@ -5663,9 +5702,8 @@ function tacArrowTools(t, tool){
 const TAC_COARSE = {Goalkeeper:["gk"], Defender:["cb", "fb", "wb"], Midfielder:["cdm", "cm", "cam", "wm"], Forward:["st", "cf", "w"]};
 const TAC_NEAR = {gk:[], cb:["fb", "cdm"], fb:["wb", "cb", "wm"], wb:["fb", "wm", "w"], cdm:["cm", "cb"], cm:["cdm", "cam", "wm"], cam:["cm", "cf", "w"],
   wm:["w", "wb", "fb", "cm"], w:["wm", "cf", "st", "wb"], cf:["st", "cam", "w"], st:["cf", "w"]};
-/* the traits each spot needs: the recommended-position traits (POS_TRAITS), plus wide mids and the second striker */
-const TAC_ROLE_SKILLS = {...Object.fromEntries(POS_TRAITS.map(g => [g.k, g.skills])), wb:POS_TRAITS[0].skills,
-  wm:["stamina", "passing", "dribbling", "sprint_speed"], cf:["first_touch", "vision", "shooting", "decision_making"]};
+/* the traits each spot needs: the recommended-position traits (POS_TRAITS); wingbacks share the full backs' */
+const TAC_ROLE_SKILLS = {...Object.fromEntries(POS_TRAITS.map(g => [g.k, g.skills])), wb:POS_TRAITS[0].skills};
 function tacSquad(teamId){
   return S.players.filter(p => p.teamId === teamId).slice(0, 40).map(p => {
     const pr = profileFor(p.id) || {}, own = (pr.positions || []).filter(k => ROLE_OF[k]);
@@ -5852,6 +5890,7 @@ function tacSlidesCard(t, staff){
           <button type="button" class="btn ghost sm" data-act="tacSlideDel" data-i="${i}" aria-label="Delete slide ${i + 1}">Delete</button>
         </div></div></li>`;
   return `<section class="card stack" aria-labelledby="tac-sl-h">${head}
+    ${sl.length ? `<div class="row"><button type="button" class="btn sm" data-act="tacPdf" aria-describedby="tac-pdf-h">Download PDF</button><span class="small muted" id="tac-pdf-h">Opens your print window: choose <b>Save as PDF</b>. One slide per page.</span></div>` : ""}
     <p class="small muted">Set up the board, then add it as a slide: your shape, building out, pressing, set pieces. Slides are saved with the tactic, and players and parents can play them when you share it.</p>
     ${sl.length ? `<ol class="tac-slide-list">${sl.map(li).join("")}</ol>` : ""}
     <div class="row"><button type="button" class="btn sm" data-act="tacSlideNew" ${sl.length >= TAC_MAX_SLIDES ? "disabled" : ""}>Add the board as a slide</button>${sl.length >= TAC_MAX_SLIDES ? `<span class="small muted">Up to ${TAC_MAX_SLIDES} slides.</span>` : ""}</div>
@@ -5905,6 +5944,21 @@ function tacShowHtml(){
       ${i < n - 1 ? `<button type="button" class="btn primary" data-act="tacShowGo" data-dir="1">Next</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`}
     </div></div>`;
 }
+/* the slideshow as a PDF: every slide on its own page, through the browser's print window (Save as PDF) */
+ACTS.tacPdf = () => {
+  const t = tac(), sl = t.slides || []; if(!sl.length) return;
+  let box = document.getElementById("print-slides"); if(!box){ box = document.createElement("div"); box.id = "print-slides"; document.body.appendChild(box); }
+  const name = t.title || `${t.format} ${t.formation}`, team = t.teamId ? teamName(t.teamId) : "";
+  box.innerHTML = sl.map((x, i) => { const title = x.title || `Slide ${i + 1}`;
+    return `<section class="ps-page"><header><p class="ps-kicker">${esc(name)}${team ? ` · ${esc(team)}` : ""}</p><h1>${esc(title)}</h1></header>
+      <div class="ps-board">${tacSlideSvg(x, "ps-" + i, `${title}: ${x.format || t.format} ${x.formation || ""}`)}</div>
+      ${x.note ? `<p class="ps-note">${esc(x.note)}</p>` : ""}
+      <footer>Orange: your team, attacking up the page${x.opp ? ` · Blue: opposition (${esc(x.opp)})` : ""} · Slide ${i + 1} of ${sl.length} · ${APP_NAME}</footer></section>`; }).join("");
+  document.body.classList.add("print-slides");
+  const done = () => { document.body.classList.remove("print-slides"); box.innerHTML = ""; window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  setTimeout(() => window.print(), 60);
+};
 ACTS.tacPresent = ds => { S.tacShowI = +ds.i || 0; const h = tacShowHtml(); if(h) openModal(h); };
 ACTS.tacShowGo = ds => { S.tacShowI = (S.tacShowI || 0) + Number(ds.dir); openModal(tacShowHtml()); };
 ACTS.tacShowTo = ds => { S.tacShowI = +ds.i; openModal(tacShowHtml()); const b = document.querySelector(`.tac-dots [data-i="${+ds.i}"]`); if(b) b.focus(); };

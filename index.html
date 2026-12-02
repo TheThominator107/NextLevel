@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="44">
+<html lang="en" data-i18nv="45">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1571,6 +1571,22 @@ div.tac-saved-row > .row{flex-wrap:wrap;gap:6px}
 .tac-lineup b{color:var(--muted);font-weight:700;margin-right:2px}
 /* slideshow */
 .tac-tools .tac-add-slide{margin-left:auto}
+/* a tactic's slideshow printed (Save as PDF): one slide per page */
+#print-slides{display:none}
+@media print{
+  @page{size:letter portrait;margin:.5in}
+  body.print-slides > *:not(#print-slides){display:none !important}
+  body.print-slides{background:#fff}
+  body.print-slides #print-slides{display:block;color:#14213a;font-family:var(--body)}
+  .ps-page{break-after:page;page-break-after:always;display:flex;flex-direction:column;gap:12px;min-height:9.6in}
+  .ps-page:last-child{break-after:auto;page-break-after:auto}
+  .ps-page h1{font-family:var(--headline);font-size:28pt;margin:0;line-height:1.05}
+  .ps-kicker{margin:0 0 4px;font-size:10pt;color:#475467}
+  .ps-board{flex:1;display:flex;justify-content:center;align-items:flex-start}
+  .ps-board .tac-svg{width:auto;height:7.2in;max-width:100%;border-radius:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ps-note{margin:0;font-size:12pt;line-height:1.45}
+  .ps-page footer{font-size:9pt;color:#475467;border-top:1px solid #d3dbe6;padding-top:6px}
+}
 /* Team Highlights */
 /* recommended positions on the player page */
 .rp-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
