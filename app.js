@@ -258,10 +258,10 @@ function assetErr(e){
   if(c === "rate_limited") return "Too many uploads at once. Wait a moment and try again.";
   return "The upload didn't go through. Try again, or use a link for videos.";
 }
-async function shrinkImage(file){
+async function shrinkImage(file, max = 640){
   try{
     const bmp = await createImageBitmap(file);
-    const s = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
+    const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width*s); c.height = Math.round(bmp.height*s);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
     return await new Promise(r => c.toBlob(b => r(b || file), "image/jpeg", 0.86));
@@ -435,7 +435,7 @@ async function save(fn, ok){
 let sb = null, channel = null, loadTimer;
 const TABLE = {clubs:"clubs", teams:"teams", players:"players", reviews:"reviews", assignments:"assignments", drills:"drills",
   members:"members", profiles:"player_profiles", comments:"comments", messages:"messages",
-  pmessages:"private_messages", meetings:"meetings", requests:"join_requests", interest:"recruit_interest", shortlist:"college_shortlist", college:"college_coaches", sessions:"team_sessions", tactics:"team_tactics", teamInstr:"team_instructions", reactions:"message_reactions", opps:"opportunities", homeSessions:"home_sessions"};
+  pmessages:"private_messages", meetings:"meetings", requests:"join_requests", interest:"recruit_interest", shortlist:"college_shortlist", college:"college_coaches", sessions:"team_sessions", tactics:"team_tactics", teamInstr:"team_instructions", highlights:"team_highlights", reactions:"message_reactions", opps:"opportunities", homeSessions:"home_sessions"};
 const PK = {profiles:"player_id"};
 const TABLE_TO_KEY = Object.fromEntries(Object.entries(TABLE).map(([k,v]) => [v,k]));
 TABLE_TO_KEY.clubs = "club"; TABLE_TO_KEY.family_links = "links"; TABLE_TO_KEY.team_coaches = "teamCoaches";
@@ -581,6 +581,7 @@ async function loadKey(key){
     if(key === "sessions"){ S.sessionsMissing = true; render(); return; } /* not there until database update 018 is run */
     if(key === "tactics"){ S.tacticsMissing = isStaff(); render(); return; } /* not there until database update 032 is run */
     if(key === "teamInstr"){ S.teamInstr = []; S.instrMissing = isStaff(); render(); return; } /* not there until database update 034 is run */
+    if(key === "highlights"){ S.highlights = []; S.hlMissing = isStaff(); render(); return; } /* not there until database update 038 is run */
     if(key === "reactions"){ S.reactionsMissing = true; render(); return; } /* not there until database update 022 is run */
     if(key === "opps"){ S.oppsMissing = true; render(); return; } /* not there until database update 024 is run */
     if(key === "teamCal" || key === "homeSessions"){ S.calMissing = true; render(); return; } /* not there until database update 029 is run */
@@ -599,7 +600,7 @@ async function loadKey(key){
   else if(key === "teamCoaches") S.teamCoaches = data || [];
   else if(key === "teamCal"){ S.teamCal = (Array.isArray(data) ? data : []).map(camel); S.calMissing = false; S.calReady = true; }
   else if(key === "clubBilling") S.clubBilling = (Array.isArray(data) ? data : []).map(camel);
-  else { if(key === "sessions") S.sessionsMissing = false; if(key === "tactics") S.tacticsMissing = false; if(key === "teamInstr") S.instrMissing = false; if(key === "reactions") S.reactionsMissing = false; if(key === "opps") S.oppsMissing = false; S[key] = data.map(camel); }
+  else { if(key === "sessions") S.sessionsMissing = false; if(key === "tactics") S.tacticsMissing = false; if(key === "teamInstr") S.instrMissing = false; if(key === "highlights") S.hlMissing = false; if(key === "reactions") S.reactionsMissing = false; if(key === "opps") S.oppsMissing = false; S[key] = data.map(camel); }
   if(key === "members" || key === "links"){
     const links = S.links || [];
     S.members = S.members.map(m => ({...m, playerIds: links.filter(l => l.member_id === m.id).map(l => l.player_id)}));
@@ -610,7 +611,7 @@ function subscribeClub(cid){
   if(channel){ sb.removeChannel(channel); channel = null; }
   S.subClubId = cid; S.clubLoaded = false;
   S.club = null; S.teams = []; S.players = []; S.reviews = []; S.assignments = []; S.drills = []; S.members = []; S.links = [];
-  S.homeSessions = []; S.teamCal = [];
+  S.homeSessions = []; S.teamCal = []; S.highlights = []; S.hlAll = null;
   S.tac = null; S.tacSel = null; S.tacEdit = false; S.tacView = null;
   S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
   if(!cid) return;
@@ -628,7 +629,7 @@ function subscribeClub(cid){
     })
     .subscribe();
 }
-const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions"];
+const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions","highlights"];
 function refreshAll(){ ALL_KEYS.forEach(schedule); }
 function fixView(){
   const staffViews = ["dash","roster","player","sessions","tactics","chat","messages","calendar","drills","recruit","plans","club"], famViews = ["dash","home","chat","messages","calendar","drills","tactics","recruit","plans","account"];
@@ -979,6 +980,7 @@ function rosterView(){
   </div>
   ${requestsCard()}
   <div class="pair-grid">${setupCard()}${inviteCard(team)}</div>
+  ${team ? hlGallery(team.id, {limit:12}) : ""}
   <div class="card stack">
     ${players.length ? `<div class="tbl-wrap"><table>
       <thead><tr><th>Player</th><th>Team</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead>
@@ -1170,7 +1172,7 @@ function familyHome(){
   </div></div>
   ${teamStatusHtml(p)}
   ${subtabs()}
-  ${S.ptab === "profile" ? profileHtml(p, {editable:canEditProfile(p)}) : playerDetail(p, "family")}`;
+  ${S.ptab === "profile" ? profileHtml(p, {editable:canEditProfile(p)}) : playerDetail(p, "family") + (p.clubId && p.teamId ? hlGallery(p.teamId, {limit:6}) : "")}`;
 }
 
 /* family: the player setup form (name, date of birth, position, photo, bio, current club) */
@@ -2969,6 +2971,136 @@ ACTS.react = async ds => {
 };
 ACTS.hideSetup = () => { try { localStorage.setItem("np-setup-hidden-" + S.club.id, "1"); } catch(_){} render(); const b = document.querySelector('[data-act="showSetup"]'); if(b) b.focus(); };
 ACTS.showSetup = () => { try { localStorage.removeItem("np-setup-hidden-" + S.club.id); } catch(_){} render(); const b = document.querySelector('[data-act="hideSetup"]'); if(b) b.focus(); };
+/* ---------- Team Highlights: soccer photos, clips, documents and links a coach posts for a team ----------
+   Files live in the private "team-media" bucket (folder = team id); the app shows them with
+   signed links that last an hour. The team's coaches, the club admin, and the team's players
+   and parents can see them (database update 038). */
+const HL_TYPES = {"image/jpeg":["photo", "jpg"], "image/png":["photo", "png"], "image/webp":["photo", "webp"], "image/gif":["photo", "gif"],
+  "video/mp4":["video", "mp4"], "video/webm":["video", "webm"], "video/quicktime":["video", "mov"], "application/pdf":["file", "pdf"]};
+const HL_EXT = {jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", gif:"image/gif", mp4:"video/mp4", m4v:"video/mp4", webm:"video/webm", mov:"video/quicktime", pdf:"application/pdf"};
+const HL_MAX = 50 * 1024 * 1024;
+const hlMime = f => HL_TYPES[f.type] ? f.type : HL_EXT[String(f.name || "").split(".").pop().toLowerCase()] || "";
+const HL_URLS = {}, hlQueue = new Set(); let hlTimer = null;
+function hlUrl(path){
+  const c = HL_URLS[path]; if(c && c.exp > Date.now()) return c.url;
+  if(sb && path){ hlQueue.add(path); if(!hlTimer) hlTimer = setTimeout(hlFetch, 0); }
+  return "";
+}
+async function hlFetch(){
+  hlTimer = null; const paths = [...hlQueue]; hlQueue.clear(); if(!paths.length || !sb) return;
+  const {data, error} = await sb.storage.from("team-media").createSignedUrls(paths, 3600);
+  if(error){ console.error("highlights", error); return; }
+  for(const d of data || []) if(d && d.signedUrl) HL_URLS[d.path] = {url:d.signedUrl, exp:Date.now() + 55 * 60000};
+  render();
+}
+/* YouTube and Vimeo links play inside NextPass; other links open in a new tab */
+function hlEmbed(link){
+  const u = String(link || "");
+  let m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i);
+  if(m) return {src:`https://www.youtube-nocookie.com/embed/${m[1]}`, thumb:`https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg`, site:"YouTube"};
+  m = u.match(/vimeo\.com\/(?:video\/)?(\d{6,12})/i);
+  if(m) return {src:`https://player.vimeo.com/video/${m[1]}`, thumb:"", site:"Vimeo"};
+  return null;
+}
+const hlSite = link => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch(_){ return "Link"; } };
+const HL_KIND = {photo:"Photo", video:"Video", file:"Document", link:"Link"};
+const canPostHighlights = teamId => isAdmin() || (isStaff() && myCoachTeamIds().includes(teamId));
+const teamHighlights = teamId => (S.highlights || []).filter(h => h.teamId === teamId).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+function hlThumb(h){
+  if(h.kind === "photo"){ const u = hlUrl(h.asset); return u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span class="hl-ph" aria-hidden="true"></span>`; }
+  if(h.kind === "video"){ const u = hlUrl(h.asset); return `${u ? `<video src="${esc(u)}#t=0.5" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video>` : `<span class="hl-ph" aria-hidden="true"></span>`}<span class="hl-play" aria-hidden="true"></span>`; }
+  if(h.kind === "file") return `<span class="hl-doc" aria-hidden="true">PDF</span>`;
+  const e = hlEmbed(h.link);
+  return e && e.thumb ? `<img src="${esc(e.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="hl-play" aria-hidden="true"></span>` : `<span class="hl-doc hl-link" aria-hidden="true">${esc(e ? e.site : hlSite(h.link))}</span>${e ? `<span class="hl-play" aria-hidden="true"></span>` : ""}`;
+}
+function hlGallery(teamId, opts = {}){
+  const all = teamHighlights(teamId), post = canPostHighlights(teamId);
+  if(!all.length && !post) return "";
+  const open = S.hlAll === teamId, lim = opts.limit || 12, list = open ? all : all.slice(0, lim);
+  const item = h => { const title = h.title || HL_KIND[h.kind];
+    return `<li class="hl-item">
+      <button type="button" class="hl-media" data-act="hlOpen" data-id="${esc(h.id)}" aria-label="${esc(h.kind === "file" ? `Open ${title} (PDF)` : h.kind === "link" && !hlEmbed(h.link) ? `Open ${title} on ${hlSite(h.link)}` : `View ${title}`)}">${hlThumb(h)}</button>
+      <div class="hl-meta"><b>${esc(title)}</b><span class="small muted">${esc(HL_KIND[h.kind])}${h.createdAt ? ` · ${esc(new Date(h.createdAt).toLocaleDateString(LOC, {month:"short", day:"numeric", year:"numeric"}))}` : ""}</span>
+        ${h.caption ? `<span class="small hl-cap">${esc(h.caption)}</span>` : ""}</div>
+      ${post ? `<button type="button" class="btn ghost sm hl-del" data-act="hlDel" data-id="${esc(h.id)}" aria-label="Delete ${esc(title)}">Delete</button>` : ""}
+    </li>`; };
+  return `<section class="card stack hl-card" aria-labelledby="hl-h-${esc(teamId)}">
+    <div class="row between"><div class="stack" style="gap:2px"><h2 id="hl-h-${esc(teamId)}" class="h3">Team highlights</h2>
+      <p class="small muted">${post ? `Match photos, goals and highlight clips, game film and team documents. ${esc(teamName(teamId))}'s players and parents see everything here.` : `From your coaches: photos, clips and documents for ${esc(teamName(teamId))}.`}</p></div>
+      ${post ? `<button type="button" class="btn primary sm" data-act="modal" data-m="hlAdd" data-team="${esc(teamId)}">Add highlights</button>` : ""}</div>
+    ${S.hlMissing && post ? `<div class="banner" role="status"><b>One step left:</b> run database update 038 (or <code>supabase/all_updates.sql</code>) in Supabase so highlights can be posted.</div>` : ""}
+    ${all.length ? `<ul class="hl-grid">${list.map(item).join("")}</ul>
+      ${all.length > lim ? `<button type="button" class="btn ghost sm" data-act="hlMore" data-id="${esc(teamId)}">${open ? "Show fewer" : `Show all ${all.length}`}</button>` : ""}`
+      : `<p class="small muted">Nothing here yet. Add photos, videos or a link to share them with the team.</p>`}
+  </section>`;
+}
+MODALS.hlAdd = ds => `<h2>Add team highlights</h2><form data-form="hlAdd" data-team="${esc(ds.team)}">
+    <p class="small muted">For ${esc(teamName(ds.team))}. Soccer content only: match and training photos, goals and highlight clips, game film, team documents. The team's players and parents will see it.</p>
+    <label class="f" for="hl-file">Photos, videos or PDFs <span class="muted">(up to 10 files, 50 MB each)</span><input type="file" id="hl-file" name="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov,application/pdf"></label>
+    <p class="small muted" style="text-align:center;margin:0">or</p>
+    <label class="f" for="hl-link">Link (YouTube, Vimeo, Hudl, Veo, an article…)<input type="text" id="hl-link" name="link" inputmode="url" maxlength="500" placeholder="https://"></label>
+    <label class="f" for="hl-title">Title <span class="muted">(optional)</span><input type="text" id="hl-title" name="title" maxlength="100" placeholder="e.g. Saturday vs Kings: all four goals"></label>
+    <label class="f" for="hl-cap">Caption <span class="muted">(optional)</span><textarea id="hl-cap" name="caption" rows="3" maxlength="1000"></textarea></label>
+    <p class="small muted" id="hl-status" aria-live="polite"></p>
+    <div class="row"><button class="btn primary" type="submit">Post to the team</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
+FORMS.hlAdd = async (fd, form) => {
+  const teamId = form.dataset.team, team = S.teams.find(t => t.id === teamId), status = form.querySelector("#hl-status");
+  if(!team || !canPostHighlights(teamId)){ status.textContent = "Only this team's coaches and the club admin can post highlights."; return; }
+  const files = fd.getAll("file").filter(f => f && f.size), link = String(fd.get("link") || "").trim();
+  const title = String(fd.get("title") || "").trim().slice(0, 100), caption = String(fd.get("caption") || "").trim().slice(0, 1000);
+  const base = {clubId:S.me.clubId, teamId, caption, createdBy:S.uid};
+  if(!files.length && !link){ status.textContent = "Choose a file or paste a link."; return; }
+  if(files.length > 10){ status.textContent = "Add up to 10 files at a time."; return; }
+  if(link && !/^https:\/\/[^\s]+\.[^\s]+/i.test(link)){ status.textContent = "Paste a full link that starts with https://"; return; }
+  for(const f of files){
+    const mime = hlMime(f);
+    if(!mime){ status.textContent = `${f.name} isn't a supported file. Use JPG, PNG, WebP or GIF photos, MP4, WebM or MOV videos, or PDFs. (iPhone HEIC photos: export them as JPG first.)`; return; }
+    if(f.size > HL_MAX){ status.textContent = `${f.name} is over 50 MB. Trim the clip, or upload it to YouTube or Hudl and paste the link instead.`; return; }
+  }
+  const rows = [], failed = [];
+  for(let i = 0; i < files.length; i++){
+    const f = files[i]; let mime = hlMime(f), body = f;
+    status.innerHTML = `<span class="uploading">Uploading ${files.length > 1 ? `${i + 1} of ${files.length}` : f.name}… keep this open.</span>`;
+    if(HL_TYPES[mime][0] === "photo" && mime !== "image/gif"){ const small = await shrinkImage(f, 2000); if(small && small !== f){ body = small; mime = "image/jpeg"; } }
+    const path = `${teamId}/${crypto.randomUUID()}.${HL_TYPES[mime][1]}`;
+    const {error} = sb ? await sb.storage.from("team-media").upload(path, body, {contentType:mime, upsert:false, cacheControl:"3600"}) : {error:{message:"offline"}};
+    if(error){ console.error(error); failed.push(f.name); continue; }
+    rows.push({...base, kind:HL_TYPES[mime][0], title:title ? (files.length > 1 ? `${title} (${i + 1})` : title) : String(f.name).replace(/\.[^.]+$/, "").slice(0, 100), asset:path, link:null, mime, size:body.size});
+  }
+  if(link) rows.push({...base, kind:"link", title:title || hlSite(link), asset:null, link:link.slice(0, 500), mime:"", size:null});
+  let saved = 0;
+  for(const r of rows){
+    const id = crypto.randomUUID();
+    try { await S.db.collection("highlights").doc(id).set(r); saved++; S.highlights = (S.highlights || []).filter(x => x.id !== id).concat([{...r, id, createdAt:Date.now()}]); }
+    catch(e){ console.error(e); failed.push(r.title); if(r.asset && sb) sb.storage.from("team-media").remove([r.asset]).catch(() => {}); }
+  }
+  if(!saved){ status.textContent = failed.length ? `That didn't post: ${failed.slice(0, 3).join(", ")}. Check your connection and try again.` : "Nothing was posted."; return; }
+  closeModal(); render();
+  toast(failed.length ? `Posted ${saved}. These didn't upload: ${failed.slice(0, 3).join(", ")}.` : saved === 1 ? "Posted to the team's highlights" : `Posted ${saved} highlights to the team`, !!failed.length);
+};
+ACTS.hlMore = ds => { S.hlAll = S.hlAll === ds.id ? null : ds.id; render(); };
+ACTS.hlOpen = ds => {
+  const h = (S.highlights || []).find(x => x.id === ds.id); if(!h) return;
+  const title = h.title || HL_KIND[h.kind], cap = h.caption ? `<p class="hl-view-cap">${esc(h.caption)}</p>` : "";
+  if(h.kind === "file" || (h.kind === "link" && !hlEmbed(h.link))){
+    const u = h.kind === "file" ? hlUrl(h.asset) : h.link;
+    if(!u){ toast("Getting the file ready. Try again in a moment."); return; }
+    window.open(u, "_blank", "noopener"); return;
+  }
+  let media = "";
+  if(h.kind === "photo"){ const u = hlUrl(h.asset); media = u ? `<img src="${esc(u)}" alt="${esc(title)}">` : ""; }
+  else if(h.kind === "video"){ const u = hlUrl(h.asset); media = u ? `<video src="${esc(u)}" controls autoplay playsinline preload="metadata"></video>` : ""; }
+  else { const e = hlEmbed(h.link); media = `<div class="hl-frame"><iframe src="${esc(e.src)}" title="${esc(title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`; }
+  if(!media){ toast("Getting the file ready. Try again in a moment."); return; }
+  openModal(`<div class="hl-view"><h2>${esc(title)}</h2>${media}${cap}
+    <p class="small muted">${esc(teamName(h.teamId))}${h.createdAt ? ` · ${esc(new Date(h.createdAt).toLocaleDateString(LOC, {month:"long", day:"numeric", year:"numeric"}))}` : ""}${h.kind === "link" ? ` · <a href="${esc(h.link)}" target="_blank" rel="noopener">Open on ${esc(hlSite(h.link))}</a>` : ""}</p></div>`);
+};
+ACTS.hlDel = async ds => {
+  const h = (S.highlights || []).find(x => x.id === ds.id); if(!h) return;
+  const ok = await save(() => S.db.doc("highlights/" + h.id).delete(), "Removed from the team's highlights");
+  if(ok){ if(h.asset && sb) sb.storage.from("team-media").remove([h.asset]).catch(() => {}); S.highlights = (S.highlights || []).filter(x => x.id !== h.id); render(); }
+};
+CONFIRM.hlDel = ["Delete this highlight?", "It's removed for the coaches, players and parents on the team. This can't be undone.", "Delete"];
 ACTS.confirmGo = () => { const c = confirmed; confirmed = null; closeModal(); if(c) ACTS[c.act](c.ds, c.el, null); };
 document.addEventListener("click", ev => {
   const el = ev.target.closest("[data-act]"); if(!el) return;
@@ -5161,7 +5293,8 @@ function familyDash(){
     ${homeCard("review", "chart", "Latest review", review, last ? `<button class="btn" data-act="homeReview">See full review and progress</button>` : "")}
     ${homeCard("msg", "chat", "Messages", homeMessages(), `<button class="btn" data-act="openInbox">Open messages</button>`)}
     ${homeCard("rec", "flag", "Recruiting", `<p class="home-big">${ni ? `<b>${ni}</b> new from coaches and scouts` : "No new interest yet"}</p>`, `<button class="btn" data-act="go" data-view="recruit">Open Recruiting</button>`, "rust")}
-  </div>`;
+  </div>
+  ${p.clubId && p.teamId ? hlGallery(p.teamId, {limit:6}) : ""}`;
 }
 
 /* coaches and club admins */

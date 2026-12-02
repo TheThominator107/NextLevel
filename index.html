@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="42">
+<html lang="en" data-i18nv="43">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1571,6 +1571,30 @@ div.tac-saved-row > .row{flex-wrap:wrap;gap:6px}
 .tac-lineup b{color:var(--muted);font-weight:700;margin-right:2px}
 /* slideshow */
 .tac-tools .tac-add-slide{margin-left:auto}
+/* Team Highlights */
+.hl-card{margin-top:16px}
+.hl-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.hl-item{display:grid;gap:8px;align-content:start;position:relative}
+.hl-media{position:relative;display:block;width:100%;aspect-ratio:4/3;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--turf);cursor:pointer}
+.hl-media img,.hl-media video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.hl-media:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hl-ph{position:absolute;inset:0;background:linear-gradient(135deg,var(--turf),var(--turf-2))}
+.hl-play{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(10,20,35,.72)}
+.hl-play::after{content:"";position:absolute;left:18px;top:14px;border-style:solid;border-width:9px 0 9px 15px;border-color:transparent transparent transparent #fff}
+.hl-doc{position:absolute;inset:0;display:grid;place-items:center;color:var(--turf-ink);font-family:var(--headline);font-size:1.6rem;letter-spacing:.04em}
+.hl-doc.hl-link{font-family:var(--body);font-size:1rem;font-weight:700;padding:12px;text-align:center;word-break:break-word}
+.hl-meta{display:grid;gap:2px;min-width:0}
+.hl-meta b{overflow-wrap:anywhere}
+.hl-cap{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hl-del{justify-self:start}
+.modal:has(.hl-view){max-width:min(1000px,96vw);max-height:96vh;overflow:auto}
+.hl-view{display:grid;gap:12px}
+.hl-view h2{margin:0;padding-right:48px}
+.hl-view img,.hl-view video{display:block;max-width:100%;max-height:72vh;margin:0 auto;border-radius:10px;background:#000}
+.hl-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
+.hl-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.hl-view-cap{margin:0;max-width:70ch}
+.hl-view p{margin:0}
 .tac-slide-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .tac-slide{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:8px}
 .tac-slide.on{border-color:var(--accent)}

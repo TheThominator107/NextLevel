@@ -142,3 +142,41 @@
 7771|{0}% de encaje
 7772|{0}: ningún jugador todavía
 7773|{0}: {1} cubre el puesto{2}
+7775|(hasta 10 archivos, 50 MB cada uno)
+7776|) en Supabase para poder publicar momentos destacados.
+7777|Añadir momentos destacados
+7778|Añadir momentos destacados del equipo
+7779|Añade hasta 10 archivos a la vez.
+7780|Pie de foto
+7781|Elige un archivo o pega un enlace.
+7782|¿Eliminar este momento destacado?
+7783|Documento
+7784|Para {0}. Solo contenido de fútbol: fotos de partidos y entrenamientos, goles y resúmenes, vídeos de partidos, documentos del equipo. Los jugadores y padres del equipo lo verán.
+7785|De tus entrenadores: fotos, vídeos y documentos de {0}.
+7786|Preparando el archivo. Inténtalo de nuevo en un momento.
+7787|Se elimina para los entrenadores, jugadores y padres del equipo. No se puede deshacer.
+7788|Enlace (YouTube, Vimeo, Hudl, Veo, un artículo…)
+7789|Fotos de partidos, goles y resúmenes, vídeos de partidos y documentos del equipo. Los jugadores y padres de {0} ven todo lo que hay aquí.
+7790|Todavía no hay nada. Añade fotos, vídeos o un enlace para compartirlos con el equipo.
+7791|No se publicó nada.
+7792|Solo los entrenadores de este equipo y el administrador del club pueden publicar momentos destacados.
+7793|Abrir en {0}
+7794|Abrir {0} (PDF)
+7795|Abrir {0} en {1}
+7797|Foto
+7798|Fotos, vídeos o PDF
+7799|Publicar para el equipo
+7800|Publicado en los momentos destacados del equipo
+7801|{0} momentos destacados publicados para el equipo
+7802|Publicados {0}. Estos no se subieron: {1}.
+7803|Eliminado de los momentos destacados del equipo
+7804|Mostrar menos
+7805|Momentos destacados del equipo
+7806|No se publicó: {0}. Revisa tu conexión e inténtalo de nuevo.
+7807|Subiendo {0}… no cierres esta ventana.
+7808|Vídeo
+7809|Ver {0}
+7814|p. ej., Sábado contra Kings: los cuatro goles
+7819|ejecuta la actualización de la base de datos 038 (o
+7820|{0} pesa más de 50 MB. Recorta el vídeo o súbelo a YouTube o Hudl y pega el enlace.
+7821|{0} no es un archivo compatible. Usa fotos JPG, PNG, WebP o GIF, vídeos MP4, WebM o MOV, o PDF. (Fotos HEIC de iPhone: expórtalas primero como JPG.)
