@@ -288,25 +288,25 @@ export function boardSvg(b, sel, opts = {}){
   s += `<g class="tac-arrows">${(b.arrows || []).map((a0, i) => {
     const a = {...a0}; [a.x1, a.y1] = trimAtJersey(everyone, a0.x1, a0.y1, a0.x2, a0.y2); [a.x2, a.y2] = trimAtJersey(everyone, a0.x2, a0.y2, a0.x1, a0.y1, JGAP + 1.1);
     const col = a.kind === "pass" ? "#fff" : a.kind === "opp" ? "#9cc0ff" : "#ffb38a";
-    return `<line data-arrow="${i}" x1="${px(a.x1)}" y1="${py(a.y1)}" x2="${px(a.x2)}" y2="${py(a.y2)}" stroke="${col}" stroke-width=".7" stroke-linecap="round"${a.kind === "pass" ? ` stroke-dasharray="1.6 1.1"` : ""} marker-end="url(#${u}-${a.kind === "pass" ? "pass" : a.kind === "opp" ? "opp" : "run"})"/>`;
+    return `<line data-arrow="${i}" x1="${px(a.x1)}" y1="${py(a.y1)}" x2="${px(a.x2)}" y2="${py(a.y2)}" stroke="${col}" stroke-width=".8" stroke-linecap="round"${a.kind === "pass" ? ` stroke-dasharray=".05 1.4"` : ""} marker-end="url(#${u}-${a.kind === "pass" ? "pass" : a.kind === "opp" ? "opp" : "run"})"/>`;
   }).join("")}</g><line class="tac-draft" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width=".7" stroke-linecap="round" visibility="hidden"/>`;
   const shirt = (side, p, i, dimmed) => {
     const on = sel && sel.side === side && sel.i === i, fill = side === "home" ? ORANGE : BLUE;
     const who = side === "home" ? "Orange" : "Blue";
     const label = `${who} ${p.pos}${p.name ? `, ${p.name}` : ""}`;
     return `<g class="tac-p${on ? " on" : ""}${dimmed ? " dim" : ""}" data-side="${side}" data-i="${i}" transform="translate(${px(p.x)} ${py(p.y)})" tabindex="0" role="button" aria-pressed="${on}" aria-label="${escX(label)}">
-      <circle r="5.2" fill="transparent"/>${on ? `<circle r="4.9" fill="none" stroke="#f2c81e" stroke-width=".7"/>` : ""}
-      <path d="${SHIRT}" fill="${fill}" stroke="#fff" stroke-width=".35" stroke-linejoin="round"/>
+      <circle r="5.2" fill="transparent"/>
+      <path d="${SHIRT}" fill="${fill}" stroke="${on ? "#000" : "#fff"}" stroke-width="${on ? ".85" : ".35"}" stroke-linejoin="round"/>
       <text y=".75" text-anchor="middle" font-size="${p.pos.length > 2 ? 1.65 : 2}" font-weight="800" fill="#fff">${escX(p.pos)}</text>
       ${p.name ? `<text y="5.6" text-anchor="middle" font-size="1.75" font-weight="700" fill="#fff" stroke="#123" stroke-width=".55" paint-order="stroke" translate="no">${escX(p.name)}</text>` : ""}
     </g>`;
   };
   const demo = opts.demo || null;
   if(demo){ s = s.replace(/<g class="tac-arrows">[\s\S]*?<\/g>/, "") + demoDefs + demoSvg(demo.d, "under"); }
-  /* while a task is shown, only the players it involves are on the board */
-  const shown = (side, i) => !demo || (demo.side === side ? demo.d.focus.has(i) : demo.d.oppFocus.has(i));
-  s += (b.away || []).map((p, i) => shown("away", i) ? shirt("away", p, i) : "").join("");
-  s += (b.home || []).map((p, i) => shown("home", i) ? shirt("home", p, i) : "").join("");
+  /* a selected jersey (and, with a task shown, the players it involves) stays bright; the rest fade */
+  const full = opts.full || null, dim = (side, i) => !!full && !full.has(side + ":" + i);
+  s += (b.away || []).map((p, i) => shirt("away", p, i, dim("away", i))).join("");
+  s += (b.home || []).map((p, i) => shirt("home", p, i, dim("home", i))).join("");
   if(demo) s += demoSvg(demo.d, "over");
   if(b.ball && !demo) s += `<g class="tac-p tac-ball" data-side="ball" data-i="0" transform="translate(${px(b.ball.x)} ${py(b.ball.y)})" tabindex="0" role="button" aria-label="Ball"><circle r="3.2" fill="transparent"/><circle r="1.4" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
   return `<svg class="tac-svg${opts.tool && opts.tool !== "move" ? " drawing" : ""}" id="${u}" viewBox="-4 -4 ${PW + 8} 108" role="group" aria-label="${escX(opts.label || "Tactical board")}">${s}</svg>`;
@@ -590,14 +590,14 @@ export function demoSvg(d, layer = "all"){
       case "oppdot": return `<g class="tac-fade" transform="translate(${X(sh.x)} ${Y(sh.y)})"><circle r="2.3" fill="#1f5fc9" fill-opacity=".85" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5"/></g>`;
       case "stand": return `<circle cx="${X(sh.x)}" cy="${Y(sh.y)}" r="2.3" fill="#d9572a" fill-opacity=".55" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5" class="tac-fade"/>`;
       case "opp": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#9cc0ff" stroke-width=".55" stroke-dasharray="1.2 .8" marker-end="url(#tac-demo-opp)" class="tac-fade"/>`;
-      case "pass": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#fff" stroke-width=".6" stroke-dasharray="1.5 1" marker-end="url(#tac-demo-pass)" class="tac-fade tac-late"/>`;
-      case "move": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ffc9a8" stroke-width=".55" stroke-linecap="round" marker-end="url(#tac-demo-move)" pathLength="1" class="tac-draw"/>`;
-      case "run": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`;
+      case "pass": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#fff" stroke-width=".7" stroke-linecap="round" stroke-dasharray=".05 1.3" marker-end="url(#tac-demo-pass)"/>`;
+      case "move": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ffc9a8" stroke-width=".6" stroke-linecap="round" marker-end="url(#tac-demo-move)"/>`;
+      case "run": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)"/>`;
       case "curve": { const cx = sh.cx, cy = sh.cy;
-        return `<path${st} d="M${X(sh.x1)} ${Y(sh.y1)} Q${X(cx)} ${Y(cy)} ${X(sh.x2)} ${Y(sh.y2)}" fill="none" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)" pathLength="1" class="tac-draw"/>`; }
+        return `<path${st} d="M${X(sh.x1)} ${Y(sh.y1)} Q${X(cx)} ${Y(cy)} ${X(sh.x2)} ${Y(sh.y2)}" fill="none" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)"/>`; }
       case "ghost": return `<path d="${SHIRT}" transform="translate(${X(sh.x)} ${Y(sh.y)})" fill="#d9572a" fill-opacity=".25" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5" class="tac-fade tac-late"/>`;
       case "x": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-fade tac-late"><path d="M-1.4 -1.4 L1.4 1.4 M1.4 -1.4 L-1.4 1.4" stroke="#f2c81e" stroke-width=".7" stroke-linecap="round"/></g>`;
-      case "ball": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-fade tac-dball"><circle r="1.5" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
+      case "ball": return `<g transform="translate(${X(sh.x)} ${Y(sh.y)})" class="tac-dball"><circle r="1.5" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
     }
     return "";
   });

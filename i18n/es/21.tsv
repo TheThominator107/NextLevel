@@ -1,0 +1,45 @@
+7550|(editada)
+7551|(una por línea)
+7552|) en Supabase para poder guardar las tácticas.
+7553|Pide al administrador de tu club que te asigne a un equipo para guardar tácticas.
+7554|De vuelta al sistema, líneas borradas
+7555|Ajustes de la pizarra
+7556|Haz clic en una camiseta del campo para ver el objetivo, las tareas y los movimientos de esa posición.
+7557|Haz clic en una camiseta para ver sus tareas. Arrastra una camiseta para moverla. Con el teclado: Tab hasta una camiseta, Enter para abrirla y las flechas para moverla.
+7558|Haz clic en una camiseta para ver las tareas de esa posición.
+7559|Haz clic en una tarea o un movimiento para verlo en el campo.
+7560|Instrucciones del entrenador
+7561|Notas del entrenador
+7562|Arrastra sobre el campo para dibujar un pase (flecha punteada).
+7563|Arrastra sobre el campo para dibujar una carrera (flecha).
+7564|Dibujar
+7565|Editar instrucciones
+7566|Sistema
+7567|Nombre del sistema
+7568|Instrucciones actualizadas. Guarda las tácticas para conservarlas.
+7569|Movimiento
+7570|Todavía no hay tácticas.
+7571|Notas para el equipo
+7572|Todavía no hay nada guardado para este equipo. Prepara la pizarra y haz clic en Guardar tácticas.
+7573|En el campo
+7574|Solo los entrenadores, jugadores y padres de este equipo, y el administrador de tu club, pueden verlas.
+7575|Solo los entrenadores, jugadores y padres de {0}, y el administrador de tu club, pueden verlas.
+7576|Elige un sistema y el nivel de tu plantilla. Haz clic en una camiseta para ver las tareas, los objetivos y los movimientos de esa posición. Mueve camisetas para crear tu propio sistema, dibuja carreras y pases, y guárdalo para tu equipo.
+7577|Elige primero un equipo.
+7578|Restablecer
+7579|Igual que la plantilla
+7580|Guardar como nueva
+7581|Guardar tácticas para
+7582|Nivel de la plantilla
+7583|Instrucciones estándar recuperadas
+7584|Pizarra táctica
+7585|Pizarra táctica, {0} {1}. Tu equipo ataca hacia arriba.
+7586|Tácticas guardadas para
+7588|Se eliminan para los entrenadores, jugadores y padres del equipo. No se puede deshacer.
+7589|Deshacer línea
+7590|Usar las instrucciones estándar
+7591|Cuando tu entrenador guarde sistemas y tácticas para tu equipo, aparecerán aquí.
+7592|Escribe las instrucciones de esta posición con tus propias palabras. Las líneas que cambies no tienen dibujo en el campo.
+7593|Los sistemas y tácticas de tu entrenador. Haz clic en una camiseta para ver qué hace esa posición.
+7594|p. ej., Sábado contra Kings
+7595|ejecuta las actualizaciones 032 y 033 de la base de datos (o
