@@ -10,14 +10,22 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", { apiVersion: "2025-03-31.basil", httpClient: Stripe.createFetchHttpClient() });
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
 
-// prices in cents; per-unit plans are charged per team (clubs) or per player (Full Access)
-const CATALOG: Record<string, { name: string; month: number; year: number; perUnit?: boolean; cap?: number }> = {
-  // club plans: yearly is 10% off twelve months; Full Access: $44.99 a year
-  team:      { name: "NextPass Club (per team)",          month: 1499,  year: 16188,  perUnit: true },
-  t20:       { name: "NextPass Club 20",                  month: 19999, year: 215988, cap: 20 },
-  t50:       { name: "NextPass Club 50",                  month: 44999, year: 485988, cap: 50 },
-  unlimited: { name: "NextPass Club Unlimited",           month: 74999, year: 809988 },
-  full:      { name: "NextPass Full Access (per player)", month: 499,   year: 4499,   perUnit: true },
+// prices in cents, per team (club plans) or per player (Full Access).
+// Bigger club plans have a lower price per team and a minimum number of teams: a club with
+// fewer teams than the minimum is billed for the minimum. Yearly is 10% off twelve months;
+// Full Access is $44.99 a year. The plan keys stay the same as before (the database checks them).
+const CATALOG: Record<string, { name: string; month: number; year: number; min: number }> = {
+  team:      { name: "NextPass Club (per team)",                    month: 1499, year: 16188, min: 1 },
+  t20:       { name: "NextPass Club 15 (per team, minimum 15)",     month: 1299, year: 14029, min: 15 },
+  t50:       { name: "NextPass Club 30 (per team, minimum 30)",     month: 999,  year: 10789, min: 30 },
+  unlimited: { name: "NextPass Club 50 (per team, minimum 50)",     month: 799,  year: 8629,  min: 50 },
+  full:      { name: "NextPass Full Access (per player)",           month: 499,  year: 4499,  min: 1 },
+};
+const billedTeams = (plan: string, n: number) => Math.max(CATALOG[plan]?.min ?? 1, n, 1);
+// a subscription price is charged per unit unless it's one of the old flat Club 20 / 50 / Unlimited prices
+const perUnitPrice = (price: Stripe.Price) => {
+  const plan = price.metadata?.nextpass_plan || "";
+  return plan === "team" || plan === "full" || price.metadata?.per_unit === "1";
 };
 const LIVE = ["active", "trialing", "past_due"];
 // Stripe Managed Payments needs an eligible tax code on every product:
@@ -39,7 +47,8 @@ async function ensureProduct(plan: string): Promise<string> {
   let product: Stripe.Product | null = null;
   try { product = await stripe.products.retrieve(productId); } catch { product = null; }
   if (!product) await stripe.products.create({ id: productId, name: CATALOG[plan].name, tax_code: TAX_CODE[plan], metadata: { nextpass_plan: plan } });
-  else if ((typeof product.tax_code === "string" ? product.tax_code : product.tax_code?.id) !== TAX_CODE[plan]) await stripe.products.update(productId, { tax_code: TAX_CODE[plan] });
+  else if ((typeof product.tax_code === "string" ? product.tax_code : product.tax_code?.id) !== TAX_CODE[plan] || product.name !== CATALOG[plan].name)
+    await stripe.products.update(productId, { tax_code: TAX_CODE[plan], name: CATALOG[plan].name });
   return productId;
 }
 async function priceFor(plan: string, interval: "month" | "year"): Promise<string> {
@@ -50,7 +59,7 @@ async function priceFor(plan: string, interval: "month" | "year"): Promise<strin
   const productId = `nextpass_${plan}`;
   const price = await stripe.prices.create({
     product: productId, currency: "usd", unit_amount: CATALOG[plan][interval], recurring: { interval },
-    lookup_key: key, metadata: { nextpass_plan: plan, interval },
+    lookup_key: key, metadata: { nextpass_plan: plan, interval, per_unit: "1", min_units: String(CATALOG[plan].min) },
   });
   return price.id;
 }
@@ -169,11 +178,8 @@ Deno.serve(async (req) => {
       const subId = w.kind === "club" ? w.club.stripe_subscription_id : w.member.stripe_subscription_id;
       if (await currentSub(subId)) throw new Oops(w.kind === "club" ? "Your club already has a plan. Use Switch plan to change it." : "Full Access is already on. Use Manage billing to change it.");
       let quantity = 1;
-      if (w.kind === "club") {
-        const n = await teamCount(w.club.id), cap = CATALOG[plan].cap;
-        if (cap && n > cap) throw new Oops(`Your club has ${n} teams. That plan includes up to ${cap}.`);
-        if (CATALOG[plan].perUnit) quantity = Math.max(1, n);
-      } else quantity = Math.max(1, await familyPlayers(w.member.id));
+      if (w.kind === "club") quantity = billedTeams(plan, await teamCount(w.club.id));
+      else quantity = Math.max(1, await familyPlayers(w.member.id));
       const meta = w.kind === "club" ? { kind: "club", club_id: w.club.id, plan } : { kind: "family", member_id: w.member.id, plan };
       const subscription_data: Stripe.Checkout.SessionCreateParams.SubscriptionData = { metadata: meta };
       // a club still in its free trial isn't charged until the trial ends
@@ -209,10 +215,9 @@ Deno.serve(async (req) => {
       if (!CATALOG[plan] || plan === "full") throw new Oops("Pick a plan.");
       const sub = await currentSub(w.club.stripe_subscription_id);
       if (!sub) throw new Oops("Your club doesn't have a plan yet. Choose one to start.");
-      const n = await teamCount(w.club.id), cap = CATALOG[plan].cap;
-      if (cap && n > cap) throw new Oops(`Your club has ${n} teams. That plan includes up to ${cap}.`);
+      const n = await teamCount(w.club.id);
       const updated = await stripe.subscriptions.update(sub.id, {
-        items: [{ id: sub.items.data[0].id, price: await priceFor(plan, interval), quantity: CATALOG[plan].perUnit ? Math.max(1, n) : 1 }],
+        items: [{ id: sub.items.data[0].id, price: await priceFor(plan, interval), quantity: billedTeams(plan, n) }],
         proration_behavior: "create_prorations",
         metadata: { ...sub.metadata, plan },
       });
@@ -226,8 +231,8 @@ Deno.serve(async (req) => {
       const sub = await currentSub(w.kind === "club" ? w.club.stripe_subscription_id : w.member.stripe_subscription_id);
       if (!sub) return reply({ ok: true, skipped: true });
       const item = sub.items.data[0], plan = item.price.metadata?.nextpass_plan || "";
-      if (!CATALOG[plan]?.perUnit) return reply({ ok: true, skipped: true });
-      const q = Math.max(1, w.kind === "club" ? await teamCount(w.club.id) : await familyPlayers(w.member.id));
+      if (!CATALOG[plan] || !perUnitPrice(item.price)) return reply({ ok: true, skipped: true });
+      const q = w.kind === "club" ? billedTeams(plan, await teamCount(w.club.id)) : Math.max(1, await familyPlayers(w.member.id));
       if (q !== item.quantity) await stripe.subscriptions.update(sub.id, { items: [{ id: item.id, quantity: q }], proration_behavior: "create_prorations" });
       return reply({ ok: true, quantity: q });
     }

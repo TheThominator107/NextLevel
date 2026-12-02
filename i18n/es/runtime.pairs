@@ -3,6 +3,8 @@
 {0} players	{0} jugadores
 Adds {0} a month: {1} team{2} = {3} a month.	Suma {0} al mes: {1} {1|equipo|equipos} = {3} al mes.
 Adds {0} a month: {1} team{2} = {3} a month. Club Unlimited ({4}) would be cheaper.	Suma {0} al mes: {1} {1|equipo|equipos} = {3} al mes. Club Ilimitado ({4}) sería más barato.
+Adds {0} a month: {1} team{2} on {3} = {4} a month.	Suma {0} al mes: {1} {1|equipo|equipos} en {3} = {4} al mes.
+Adds {0} a month: {1} team{2} on {3} = {4} a month. {5} would be {6} a month cheaper.	Suma {0} al mes: {1} {1|equipo|equipos} en {3} = {4} al mes. {5} costaría {6} menos al mes.
 For your club: {0} team{1} × {2} =	Para tu club: {0} {0|equipo|equipos} × {2} =
 {0} a month for {1} team{2}	{0} al mes por {1} {1|equipo|equipos}
 {0} a month, unlimited teams	{0} al mes, equipos ilimitados

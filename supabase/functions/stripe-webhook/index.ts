@@ -11,7 +11,12 @@ const crypto = Stripe.createSubtleCryptoProvider();
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
 const LIVE = ["active", "trialing", "past_due"];
 const PLANS = ["team", "t20", "t50", "unlimited"];
-const PER_UNIT = ["team", "full"];
+// club plans are charged per team, with a minimum number of teams on the bigger plans (the
+// minimum is on the price as min_units); the old flat Club 20 / 50 / Unlimited prices aren't per unit
+const perUnitPrice = (price: Stripe.Price) => {
+  const plan = price?.metadata?.nextpass_plan || "";
+  return plan === "team" || plan === "full" || price?.metadata?.per_unit === "1";
+};
 
 async function teamCount(clubId: string): Promise<number> {
   const { count } = await db.from("teams").select("id", { count: "exact", head: true }).eq("club_id", clubId);
@@ -68,9 +73,9 @@ async function syncQuantity(subId: string) {
   const sub = await stripe.subscriptions.retrieve(subId);
   if (!LIVE.includes(sub.status)) return;
   const item = sub.items.data[0], plan = item?.price?.metadata?.nextpass_plan || "";
-  if (!PER_UNIT.includes(plan)) return;
+  if (!plan || !perUnitPrice(item.price)) return;
   let q = 1;
-  if (sub.metadata?.kind === "club" && sub.metadata.club_id) q = Math.max(1, await teamCount(sub.metadata.club_id));
+  if (sub.metadata?.kind === "club" && sub.metadata.club_id) q = Math.max(Number(item.price.metadata?.min_units || 1), await teamCount(sub.metadata.club_id), 1);
   else if (sub.metadata?.kind === "family" && sub.metadata.member_id) q = Math.max(1, await familyPlayers(sub.metadata.member_id));
   if (q !== item.quantity) await stripe.subscriptions.update(sub.id, { items: [{ id: item.id, quantity: q }], proration_behavior: "none" });
 }

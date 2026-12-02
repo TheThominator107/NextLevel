@@ -2109,16 +2109,17 @@ function clubPlanCard(k, staff){
   const P = planOf(k), pi = staff ? planInfo() : null, admin = staff && isAdmin(), fits = !pi || planFits(k, pi.n), yr = S.billInt === "year";
   const cb = staff ? clubBill() : {}, cur = !!(pi && pi.plan === k && (cb.subLive || cb.comped));
   return `<div class="card plan${cur || (pi && !cb.subLive && fits && pi.best === k && pi.n) ? " featured" : ""}">
-    <div class="row between"><span class="pill plain">${P.cap ? `Up to ${P.cap} teams` : k === "team" ? "Pay per team" : "Unlimited teams"}</span>${cur ? `<span class="pill good">✓ Your plan${cb.subLive ? cb.interval === "year" ? ", yearly" : ", monthly" : ""}</span>` : pi && fits && pi.best === k && pi.n ? `<span class="pill good">Best value for your club</span>` : ""}</div>
+    <div class="row between"><span class="pill plain">${P.min > 1 ? `Minimum ${P.min} teams` : "Any number of teams"}</span>${cur ? `<span class="pill good">✓ Your plan${cb.subLive ? cb.interval === "year" ? ", yearly" : ", monthly" : ""}</span>` : pi && fits && pi.best === k && pi.n ? `<span class="pill good">Best value for your club</span>` : ""}</div>
     <h2>${P.name}</h2>
-    <div class="price-row"><span class="price">${money(clubPerMonth(k, 1, yr))}</span> <span class="muted">${k === "team" ? "per team / month" : "/ month"}</span></div>
-    <p class="small muted bill-how">${yr ? `Billed ${money(P.year)}${k === "team" ? " per team" : ""} yearly · save 10%` : "Billed monthly"}</p>
-    ${k === "team" ? "" : `<p class="per-team"><b>${cents(clubPerMonth(k, 1, yr) / (P.cap || 100))}</b> per team / month <span class="muted">${P.cap ? `with ${P.cap} teams` : "with 100 teams"}</span></p>`}
-    ${pi ? `<p class="small">${fits ? `For your ${pi.n} team${pi.n === 1 ? "" : "s"}: <b>${money(clubPerMonth(k, pi.n, yr))}</b> / month${pi.n ? ` · ${cents(clubPerMonth(k, pi.n, yr) / pi.n)} per team` : ""}` : `Your club has ${pi.n} teams, more than this plan includes.`}</p>` : `<p class="small muted">${k === "team" ? `10 teams: ${money(clubPerMonth("team", 10, yr))} / month.` : P.note}</p>`}
+    <div class="price-row"><span class="price">${money(teamRate(k, yr))}</span> <span class="muted">per team / month</span></div>
+    <p class="small muted bill-how">${yr ? `Billed ${money(P.year)} per team yearly · save 10%` : "Billed monthly"}</p>
+    ${k === "team" ? "" : `<p class="per-team">Save <b>${Math.round((1 - P.price / PLANS[0].price) * 100)}%</b> per team <span class="muted">vs. Club</span></p>`}
+    ${pi ? `<p class="small">For your ${pi.n} team${pi.n === 1 ? "" : "s"}: <b>${money(clubPerMonth(k, pi.n, yr))}</b> / month${pi.n < P.min ? ` <span class="muted">(billed as ${P.min} teams, the plan's minimum)</span>` : ""}</p>`
+      : `<p class="small muted">${k === "team" ? `10 teams: ${money(clubPerMonth("team", 10, yr))} / month.` : `From ${money(clubPerMonth(k, P.min, yr))} / month for ${P.min} teams.`}</p>`}
     <div style="margin-top:auto">${staff ? (admin && fits && !cb.comped && !(cur && cb.interval === S.billInt) ? (cb.subLive
           ? `<button class="btn" data-act="planChange" data-id="${k}">${cur ? `Switch to ${yr ? "yearly" : "monthly"}` : `Switch to ${P.short}`}</button>`
           : `<button class="btn${pi.best === k ? " primary" : ""}" data-act="checkout" data-kind="club" data-plan="${k}">Choose ${P.short}</button>`) : "")
-      : `<button type="button" class="btn${k === "t20" ? " primary" : ""}" data-act="pickPortal" data-id="coach">Start your club</button>`}</div>
+      : `<button type="button" class="btn${k === "team" ? " primary" : ""}" data-act="pickPortal" data-id="coach">Start your club</button>`}</div>
   </div>`;
 }
 const clubIncludes = () => `<section class="card stack plan-includes" aria-labelledby="h-incl"><h2 id="h-incl">Every club plan includes everything for players and coaches</h2><ul class="ticks two-col">${CLUB_FEATURES}</ul></section>`;
@@ -2227,18 +2228,14 @@ document.addEventListener("keydown", ev => {
 const teamOptions = sel => S.teams.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(t=>`<option value="${esc(t.id)}" ${t.id===sel?"selected":""}>${esc(t.name)}</option>`).join("");
 
 const MODALS = {
-  team: () => { const pc = planInfo(); if(pc.cap && pc.n >= pc.cap) return `<h2>Your plan is full</h2>
-    <p>${planName(pc.plan)} includes up to ${pc.cap} teams, and your club has ${pc.n}. Switch to a bigger plan to add more teams.</p>
-    <div class="row">${isAdmin() ? `<button class="btn primary" data-act="go" data-view="plans">Compare plans</button>` : `<p class="small muted">Ask your club admin to change the plan.</p>`}<button class="btn" type="button" data-act="close">Close</button></div>`;
-    return `<h2>Add team</h2><form data-form="team">
+  team: () => `<h2>Add team</h2><form data-form="team">
     <label class="f" for="t-name">Team name<input type="text" id="t-name" name="name" required maxlength="60" placeholder="e.g. U12 Boys Premier"></label>
     <label class="f" for="t-age">Age group<input type="text" id="t-age" name="age" maxlength="20" placeholder="e.g. U12"></label>
-    ${(() => { const pi = planInfo();
-      if(pi.plan === "unlimited") return `<p class="small muted">Included in Club Unlimited: add as many teams as you like.</p>`;
-      if(pi.cap) return `<p class="small muted">Included in ${planName(pi.plan)}: team ${pi.n + 1} of ${pi.cap}.</p>`;
-      const next = planCost("team", pi.n + 1), cheaper = PLANS.filter(P => P.k !== "team" && planFits(P.k, pi.n + 1) && P.price < next)[0];
-      return `<p class="small muted">Adds ${money(PLANS[0].price)} a month: ${pi.n + 1} team${pi.n ? "s" : ""} = ${money(next)} a month.${cheaper ? ` ${cheaper.name} (${money(cheaper.price)}) would be cheaper.` : ""}</p>`; })()}
-    <div class="row"><button class="btn primary" type="submit">Add team</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`; },
+    ${(() => { const pi = planInfo(), P = planOf(pi.plan), next = planCost(pi.plan, pi.n + 1);
+      if(pi.n + 1 <= P.min) return `<p class="small muted">Included: ${P.name} is billed for at least ${P.min} teams, and this is team ${pi.n + 1}.</p>`;
+      const best = PLANS.slice().sort((a, b) => planCost(a.k, pi.n + 1) - planCost(b.k, pi.n + 1))[0], save = Math.round((next - planCost(best.k, pi.n + 1)) * 100) / 100;
+      return `<p class="small muted">Adds ${money(P.price)} a month: ${pi.n + 1} team${pi.n ? "s" : ""} on ${P.name} = ${money(next)} a month.${best.k !== pi.plan && save > 0 ? ` ${best.name} would be ${money(save)} a month cheaper.` : ""}</p>`; })()}
+    <div class="row"><button class="btn primary" type="submit">Add team</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`,
   editPlayer: (ds) => { const p = S.players.find(x=>x.id===ds.player); if(!p) return "<p>Player not found.</p>"; return `<h2>Edit ${esc(p.name)}</h2><form data-form="editPlayer" data-id="${esc(p.id)}">
     <p class="small muted">${p.birthDate ? "Born " + esc(fmtDob(p.birthDate)) + ". " : p.birthYear ? "Born " + esc(p.birthYear) + ". " : ""}The family manages the name, date of birth and profile.</p>
     <div class="grid2" style="gap:14px">
@@ -2729,8 +2726,6 @@ const FORMS = {
     S.recovery = false; toast("Password updated"); render();
   },
   team: async fd => {
-    const pi = planInfo();
-    if(pi.cap && pi.n >= pi.cap){ toast(`Your plan includes up to ${pi.cap} teams. Switch to a bigger plan to add more.`, true); return; }
     closeModal(); const id = crypto.randomUUID();
     const ok = await save(() => S.db.collection("teams").doc(id).set({clubId:S.me.clubId, name:fd.get("name").trim(), ageGroup:fd.get("age").trim(), createdAt:Date.now()}), "Team added. You're its coach.");
     if(ok){ await loadKey("teams"); await setTeamCoach(id, S.uid, true); billSync(); }
@@ -3102,20 +3097,33 @@ const PRICES = {family:"$4.99", familyPer:"per month, per player"};
 const money = n => "$" + n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2}).replace(/\.00$/, "");
 /* club plans: every one includes everything for players and coaches; they differ only in teams */
 const PLANS = [
-  /* price = monthly; year = the yearly price, 10% off 12 months (the billing function charges the same amounts) */
-  {k:"team", name:"Club (per team)", short:"Club", price:14.99, year:161.88, cap:null, per:"per team, per month", note:"10 teams: $149.90 a month."},
-  {k:"t20", name:"Club 20", short:"Club 20", price:199.99, year:2159.88, cap:20, per:"per month, up to 20 teams", note:"Cheaper than per team from 14 teams."},
-  {k:"t50", name:"Club 50", short:"Club 50", price:449.99, year:4859.88, cap:50, per:"per month, up to 50 teams", note:"Cheaper than per team from 31 teams."},
-  {k:"unlimited", name:"Club Unlimited", short:"Club Unlimited", price:749.99, year:8099.88, cap:null, per:"per month, no limit on teams", note:"For clubs with more than 50 teams."}];
+  /* every club plan is priced per team; the bigger plans have a lower price per team and a minimum number of teams
+     (a club below the minimum is billed for the minimum). price = per team per month; year = per team per year, 10% off
+     12 months (the billing function charges the same amounts) */
+  {k:"team", name:"Club", short:"Club", price:14.99, year:161.88, min:1},
+  {k:"t20", name:"Club 15", short:"Club 15", price:12.99, year:140.29, min:15},
+  {k:"t50", name:"Club 30", short:"Club 30", price:9.99, year:107.89, min:30},
+  {k:"unlimited", name:"Club 50", short:"Club 50", price:7.99, year:86.29, min:50}];
 const planOf = k => PLANS.find(p => p.k === k) || PLANS[0];
-const planFits = (k, n) => !planOf(k).cap || n <= planOf(k).cap;
-const planCost = (k, n) => k === "team" ? Math.round(n * PLANS[0].price * 100) / 100 : planOf(k).price;
+const planFits = () => true;   /* no plan has a maximum any more */
+const planBilled = (k, n) => Math.max(planOf(k).min, n, 1);
+const planCost = (k, n) => Math.round(planBilled(k, n) * planOf(k).price * 100) / 100;
 const planName = k => planOf(k).name;
+/* which plan is cheapest for 1 to 200 teams, as ranges: [{k, from, to}] */
+function planRanges(){
+  const out = [];
+  for(let n = 1; n <= 200; n++){
+    const k = PLANS.slice().sort((a, b) => planCost(a.k, n) - planCost(b.k, n))[0].k, last = out[out.length - 1];
+    if(last && last.k === k) last.to = n; else out.push({k, from:n, to:n});
+  }
+  return out;
+}
+const planRangesText = () => planRanges().map((r, i, a) => i === a.length - 1 ? `${planName(r.k)} from ${r.from} teams` : `${planName(r.k)} for ${r.from} to ${r.to} teams`).join(", ").replace(/, ([^,]*)$/, ", and $1");
 /* the club's plan, what it costs this month, and the cheapest plan for its teams */
 function planInfo(){
   const plan = planOf(S.club && S.club.plan).k, n = (S.teams || []).length, cost = planCost(plan, n);
   const best = PLANS.filter(p => planFits(p.k, n)).sort((a, b) => planCost(a.k, n) - planCost(b.k, n))[0];
-  return {plan, n, cost, cap: planOf(plan).cap, best: best.k, save: Math.round((cost - planCost(best.k, n)) * 100) / 100};
+  return {plan, n, cost, billed: planBilled(plan, n), cap: null, best: best.k, save: Math.round((cost - planCost(best.k, n)) * 100) / 100};
 }
 const CLUB_FEATURES = `<li>Unlimited players and coaches on every team</li><li>Player and keeper reviews</li><li>Progress timelines</li><li>Team Drills and session planner</li><li>Team chat and messages</li><li>Home Drills for every player</li><li>Recruiting for every player</li><li>Tryouts, camps and showcases</li>`;
 const FULL_ACCESS_LI = `<li>Full Home Drills library with step-by-step instructions and coaching points</li><li>Recruiting: a profile for college coaches, pro scouts and youth clubs</li><li>Tryouts, camps and showcases from coaches</li><li>Progress charts for every skill</li>`;
@@ -3342,16 +3350,16 @@ function homeView(){
 const PROGRAMS = [
   {id:"select", title:"Select, travel & academy clubs", pill:"Most popular", lead:"One development standard across every age group.",
    points:["The same skills and five levels for every coach", "Progress timelines for families and your board", `Recruitment Profiles and references for players ${RECRUIT_AGE}+`],
-   plan:`Club 20 is usually cheapest from 14 teams; Club 50 from 31.`},
+   plan:`The price per team drops as you grow: Club 15, Club 30 and Club 50.`},
   {id:"rec", title:"Recreational leagues", pill:"Volunteer friendly", lead:"Simple enough for a volunteer coach.",
    points:["A review takes about five minutes on a phone", "Home drills for every child", "Team chat instead of long email chains"],
-   plan:`Small leagues pay per team; large programs choose Club Unlimited.`},
+   plan:`Small leagues start on Club; large programs choose Club 50 at the lowest price per team.`},
   {id:"trainers", title:"Private trainers & academies", pill:"Camps & small groups", lead:"Show families what each session builds toward.",
    points:["Set up each group, camp or clinic as a team", "Review after a block of sessions", "Assign homework and see who did it"],
-   plan:`Most trainers start on the per-team plan.`},
+   plan:`Most trainers start on Club, priced per team.`},
   {id:"school", title:"High school & middle school teams", pill:"Season-long", lead:"Keep players developing between seasons.",
    points:["Review at the start, middle and end of the season", "References go straight onto the Recruitment Profile", "Off-season drills for every player"],
-   plan:`One team on the per-team plan, or Club Unlimited for a program.`}];
+   plan:`One team on Club, or a bigger plan for a whole program.`}];
 function pageClubs(){
   return `<section class="page-hero stack"><span class="eyebrow">Clubs & Teams</span>
     <h1>Every player's development, in one place</h1>
@@ -3543,7 +3551,7 @@ function pageRecruiting(){
 function pagePricing(){
   return `<section class="page-hero stack"><span class="eyebrow">Pricing</span>
     <h1>Simple plans for clubs and families</h1>
-    <p class="lead">Every club plan includes everything for players and coaches. Pay per team, or pick a plan for 20, 50 or unlimited teams. College coaches and pro scouts are free.</p></section>
+    <p class="lead">Every club plan includes everything for players and coaches, priced per team. The more teams you have, the less you pay per team. College coaches and pro scouts are free.</p></section>
   ${intervalToggle()}
   <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, false)).join("")}</div>
   ${clubIncludes()}
@@ -3568,8 +3576,8 @@ function pagePricing(){
   </div>
   <section class="card stack" aria-labelledby="h-pfaq"><h2 id="h-pfaq">Questions</h2>
     ${[["Do college coaches or scouts pay?", `No. Both are free. ${APP_NAME} staff approve every college coach and pro scout before they can search for players.`],
-       ["How is the per-team plan charged?", `${money(PLANS[0].price)} a month for each team, with unlimited players and coaches.`],
-       ["Which club plan is cheapest for us?", "Per team up to 15 teams, then Club 20 up to 20 teams. From 21 to 35 teams, per team is cheaper again; Club 50 from 36 to 50 teams; Club Unlimited above 50."],
+       ["How are club plans charged?", `Per team, each month, with unlimited players and coaches: ${PLANS.map(P => `${P.name} ${money(P.price)}${P.min > 1 ? ` (minimum ${P.min} teams)` : ""}`).join(", ")}. A club with fewer teams than a plan's minimum pays for the minimum.`],
+       ["Which club plan is cheapest for us?", `${planRangesText()}. We show the cheapest plan for your number of teams when you choose.`],
        ["Is Full Access free if my club uses NextPass?", "Yes. Every club plan includes Home Drills and Recruiting for every player on the club's teams."],
        ["We have two children. Do we pay twice?", `Not if they play for a club on ${APP_NAME}. Without a club, Full Access is ${PRICES.family} a month for each player.`],
        ["What happens if we change clubs?", "You keep the profile and every review. The old club loses access."],
@@ -5219,8 +5227,9 @@ const FULL_YEAR = 44.99;
 /* every price is shown per month */
 const cents = n => "$" + n.toFixed(2);
 /* club plans: yearly is 10% off, shown per month */
-const clubYear = (k, n) => k === "team" ? Math.round(Math.max(1, n) * PLANS[0].year * 100) / 100 : planOf(k).year;
-const clubPerMonth = (k, n, yearly) => yearly ? Math.round(clubYear(k, n) / 12 * 100) / 100 : planCost(k, Math.max(1, n));
+const clubYear = (k, n) => Math.round(planBilled(k, n) * planOf(k).year * 100) / 100;
+const clubPerMonth = (k, n, yearly) => yearly ? Math.round(clubYear(k, n) / 12 * 100) / 100 : planCost(k, n);
+const teamRate = (k, yearly) => yearly ? Math.round(planOf(k).year / 12 * 100) / 100 : planOf(k).price;
 /* Full Access: $4.99 a month or $44.99 a year, per player */
 const fullPerMonth = yearly => yearly ? Math.round(FULL_YEAR / 12 * 100) / 100 : 4.99;
 const fullPrice = () => `<div class="price-row"><span class="price">${money(fullPerMonth(S.billInt === "year"))}</span> <span class="muted">per player / month</span></div>
@@ -5258,7 +5267,7 @@ function billingCard(){
   else if(b.subLive){
     head = `${planName(pi.plan)}, billed ${b.interval === "year" ? "yearly" : "monthly"}`;
     const m = clubPerMonth(pi.plan, pi.n, b.interval === "year");
-    body0 = `${money(m)} / month${pi.n ? ` (${cents(m / pi.n)} per team)` : ""}${b.interval === "year" ? `, billed ${money(clubYear(pi.plan, pi.n))} yearly` : ""}.`;
+    body0 = `${money(m)} / month (${money(teamRate(pi.plan, b.interval === "year"))} per team)${b.interval === "year" ? `, billed ${money(clubYear(pi.plan, pi.n))} yearly` : ""}.`;
     body = b.pastDue ? `Your last payment didn't go through. Stripe will try again; update your card so the club keeps running.`
       : b.c.billingStatus === "trialing" && b.trialEnd > Date.now() ? `Free trial until ${billDate(b.trialEnd)}. Your card is charged after that.`
       : b.periodEnd ? `${b.ending ? "Cancelled. Your plan ends on" : "Renews on"} ${billDate(b.periodEnd)}.` : "";
@@ -5272,7 +5281,7 @@ function billingCard(){
   }
   return `<section class="card stack bill-card${b.paid && !b.pastDue ? "" : " bill-warn"}" aria-labelledby="bill-h">
     <h2 id="bill-h">${head}</h2>${body0 ? `<p><b>${body0}</b></p>` : ""}${body ? `<p>${body}</p>` : ""}
-    <p class="small muted">${pi.n} team${pi.n === 1 ? "" : "s"}${pi.cap ? ` of ${pi.cap}` : ""}.${admin ? "" : " Only the club admin can change the plan."}</p>
+    <p class="small muted">${pi.n} team${pi.n === 1 ? "" : "s"}${pi.billed > pi.n ? `, billed as ${pi.billed} (${planName(pi.plan)}'s minimum)` : ""}.${admin ? "" : " Only the club admin can change the plan."}</p>
     ${acts ? `<div class="row">${acts}</div>` : ""}</section>`;
 }
 /* top-of-page notices: trial ending, payment failed, read-only */
@@ -5317,7 +5326,7 @@ ACTS.planChange = ds => {
   const P = planOf(ds.id), yr = S.billInt === "year", n = (S.teams || []).length;
   const cost = money(clubPerMonth(P.k, n, yr)) + " / month" + (yr ? `, billed ${money(clubYear(P.k, n))} yearly` : "");
   openModal(`<h2>Switch to ${esc(P.name)}, billed ${yr ? "yearly" : "monthly"}?</h2>
-    <p>For your ${n} team${n === 1 ? "" : "s"}: <b>${cost}</b>.</p>
+    <p>For your ${n} team${n === 1 ? "" : "s"}: <b>${cost}</b>.${n < P.min ? ` ${esc(P.name)} is billed for at least ${P.min} teams.` : ""}</p>
     <p class="small muted">Stripe adjusts your next invoice for the part of this billing period that's left.</p>
     <div class="row"><button class="btn primary" data-act="planChangeGo" data-id="${P.k}">Switch plan</button><button class="btn" data-act="close">Cancel</button></div>`);
 };
@@ -5327,7 +5336,7 @@ ACTS.planChangeGo = async (ds, el) => {
   closeModal(); if(ok){ await loadKey("club"); render(); }
 };
 /* per-team plans: keep the number of teams on the subscription in step (quietly) */
-function billSync(){ const b = clubBill(); if(isAdmin() && b.subLive && planOf(S.club.plan).k === "team") billing({action:"sync"}).catch(() => {}); }
+function billSync(){ const b = clubBill(); if(isAdmin() && b.subLive) billing({action:"sync"}).catch(() => {}); }
 /* back from Stripe: the webhook can take a few seconds */
 function billingReturn(kind){
   if(kind === "cancel"){ toast("Checkout cancelled. Nothing was charged."); return; }
