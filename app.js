@@ -5407,20 +5407,16 @@ function tacticsView(){
   return head + (staff ? tacTopBar(t) : tacFamilyBar(t)) + `<div class="tac-grid">${tacBoardCard(t, staff)}<div class="stack">${S.tacSel != null && t.home[S.tacSel] ? tacPanelHtml(t, staff) : tacSidebar(t, staff)}</div></div>`;
 }
 function tacTopBar(t){
-  const teams = tacTeams(), tool = S.tacTool || "move";
+  const teams = tacTeams();
   const built = Object.keys(FORMATIONS[t.format]);
   const own = [...new Map((S.tactics || []).filter(x => x.teamId === t.teamId && x.format === t.format && !built.includes(x.formation)).map(x => [x.formation, x])).values()];
   const cur = built.includes(t.formation) || own.some(x => x.formation === t.formation) ? "" : `<option value="" selected>${esc(t.formation)}</option>`;
-  const toolBtn = (k, l) => `<button type="button" data-act="tacTool" data-id="${k}" class="${tool === k ? "on" : ""}" aria-pressed="${tool === k}">${l}</button>`;
   return `<section class="card tac-top" aria-label="Board settings">
     <label class="f small" for="tac-team">Team${teams.length ? `<select id="tac-team" data-tac="teamId">${teams.map(x => `<option value="${esc(x.id)}" ${x.id === t.teamId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : `<span class="muted">Ask your club admin to assign you to a team to save tactics.</span>`}</label>
     <div class="f small"><span id="tac-fmt-l">Format</span><div class="seg" role="group" aria-labelledby="tac-fmt-l">${FORMATS.map(f => `<button type="button" data-act="tacFormat" data-id="${f}" class="${t.format === f ? "on" : ""}" aria-pressed="${t.format === f}">${f}</button>`).join("")}</div></div>
     <label class="f small" for="tac-form">Formation<select id="tac-form" data-tac="formation">${cur}${built.map(k => `<option value="${k}" ${k === t.formation ? "selected" : ""}>${k}</option>`).join("")}${own.length ? `<optgroup label="${LANG === "es" ? "Tus sistemas" : "Your formations"}">${own.map(x => `<option value="saved:${esc(x.id)}" ${x.formation === t.formation ? "selected" : ""}>${esc(x.formation)}</option>`).join("")}</optgroup>` : ""}</select></label>
     <label class="f small" for="tac-level">Squad level<select id="tac-level" data-tac="level">${TAC_LEVELS.map(l => `<option value="${l.k}" ${l.k === t.level ? "selected" : ""}>${l.label}</option>`).join("")}</select></label>
-    <div class="f small"><span id="tac-tool-l">Arrows</span><div class="seg" role="group" aria-labelledby="tac-tool-l">${toolBtn("move", "Move")}${toolBtn("run", "Run")}${toolBtn("pass", "Pass")}${toolBtn("erase", "Erase")}</div></div>
     <div class="tac-top-btns">
-      <button type="button" class="btn sm" data-act="tacUndo" ${t.arrows.length ? "" : "disabled"}>Undo line</button>
-      <button type="button" class="btn sm" data-act="tacClearLines" ${t.arrows.length ? "" : "disabled"}>Clear lines</button>
       <button type="button" class="btn sm" data-act="tacReset">Reset</button>
       <button type="button" class="btn sm" data-act="tacNew">New</button>
       <button type="button" class="btn sm primary" data-act="tacSaveOpen" ${teams.length ? "" : "disabled"}>${t.id ? "Save" : "Save tactics"}</button>
@@ -5441,10 +5437,20 @@ function tacBoardCard(t, staff){
   const help = !staff ? "Click a jersey to see that position's tasks." : tool === "pass" ? "Drag on the field to add a pass (dotted arrow)." : tool === "run" ? "Drag on the field to add a run (arrow)." : tool === "erase" ? (t.arrows.length ? "Click an arrow to remove it. With the keyboard: Tab to an arrow, then Enter." : "There are no arrows to remove.") : "Click a jersey to see its tasks. Drag a jersey to move it. With the keyboard: Tab to a jersey, Enter to open it, arrow keys to move it.";
   return `<section class="card stack tac-board-card" aria-labelledby="tac-board-h">
     <div class="row between"><h2 id="tac-board-h" class="h3">${esc(t.title || "Tactics board")}</h2><span class="small muted">${esc(t.format)} · ${esc(t.formation)} · ${esc(tacLevel(t.level).label)}</span></div>
+    ${staff ? tacArrowTools(t, tool) : ""}
     <p class="small muted">${help}</p>
     <div class="tac-wrap${staff ? "" : " view"}">${boardSvg(b, sel, {tool, full, label:`Tactics board, ${t.format} ${t.formation}. Your team attacks up the field.`})}</div>
     ${t.arrows.length ? `<p class="tac-key small muted"><span><span class="tac-line run" aria-hidden="true"></span>Run</span><span><span class="tac-line pass" aria-hidden="true"></span>Pass</span></p>` : ""}
   </section>`;
+}
+/* the arrow editor, on the board card above the field */
+function tacArrowTools(t, tool){
+  const toolBtn = (k, l) => `<button type="button" data-act="tacTool" data-id="${k}" class="${tool === k ? "on" : ""}" aria-pressed="${tool === k}">${l}</button>`;
+  return `<div class="row tac-tools" role="group" aria-label="Arrows">
+    <div class="seg" role="group" aria-label="Arrow tool">${toolBtn("move", "Move")}${toolBtn("run", "Run")}${toolBtn("pass", "Pass")}${toolBtn("erase", "Erase")}</div>
+    <button type="button" class="btn sm" data-act="tacUndo" ${t.arrows.length ? "" : "disabled"}>Undo line</button>
+    <button type="button" class="btn sm" data-act="tacClearLines" ${t.arrows.length ? "" : "disabled"}>Clear lines</button>
+  </div>`;
 }
 function tacSidebar(t, staff){
   const hint = `<section class="card stack"><h2 class="h3">Positions</h2><p class="small muted">Click a jersey on the field to see that position's objective, tasks and movements.</p></section>`;
