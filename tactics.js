@@ -286,9 +286,11 @@ export function boardSvg(b, sel, opts = {}){
   let s = `<defs>${marker(u + "-run", "#ffb38a")}${marker(u + "-pass", "#fff")}${marker(u + "-opp", "#9cc0ff")}</defs>` + pitchLines();
   const everyone = [...(b.home || []), ...(b.away || [])];
   s += `<g class="tac-arrows">${(b.arrows || []).map((a0, i) => {
-    const a = {...a0}; [a.x1, a.y1] = trimAtJersey(everyone, a0.x1, a0.y1, a0.x2, a0.y2); [a.x2, a.y2] = trimAtJersey(everyone, a0.x2, a0.y2, a0.x1, a0.y1, JGAP + 1.1);
+    const a = {...a0}, c = routeAround(everyone, a0.x1, a0.y1, a0.x2, a0.y2);
+    [a.x1, a.y1] = trimAtJersey(everyone, a0.x1, a0.y1, c ? c.x : a0.x2, c ? c.y : a0.y2); [a.x2, a.y2] = trimAtJersey(everyone, a0.x2, a0.y2, c ? c.x : a0.x1, c ? c.y : a0.y1, JGAP + 1.1);
     const col = a.kind === "pass" ? "#fff" : a.kind === "opp" ? "#9cc0ff" : "#ffb38a";
-    return `<line data-arrow="${i}" x1="${px(a.x1)}" y1="${py(a.y1)}" x2="${px(a.x2)}" y2="${py(a.y2)}" stroke="${col}" stroke-width=".8" stroke-linecap="round"${a.kind === "pass" ? ` stroke-dasharray=".05 1.4"` : ""} marker-end="url(#${u}-${a.kind === "pass" ? "pass" : a.kind === "opp" ? "opp" : "run"})"/>`;
+    const geo = c ? `d="M${px(a.x1)} ${py(a.y1)} Q${px(c.x)} ${py(c.y)} ${px(a.x2)} ${py(a.y2)}" fill="none"` : `x1="${px(a.x1)}" y1="${py(a.y1)}" x2="${px(a.x2)}" y2="${py(a.y2)}"`;
+    return `<${c ? "path" : "line"} data-arrow="${i}" ${geo} stroke="${col}" stroke-width=".8" stroke-linecap="round"${a.kind === "pass" ? ` stroke-dasharray=".05 1.4"` : ""} marker-end="url(#${u}-${a.kind === "pass" ? "pass" : a.kind === "opp" ? "opp" : "run"})"/>`;
   }).join("")}</g><line class="tac-draft" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width=".7" stroke-linecap="round" visibility="hidden"/>`;
   const shirt = (side, p, i, dimmed) => {
     const on = sel && sel.side === side && sel.i === i, fill = side === "home" ? ORANGE : BLUE;
@@ -554,6 +556,38 @@ function teamLine(k, team, focus){
 }
 const UNDER = ["zone", "box", "backline", "offline", "tri", "guide", "stand"];
 const SHOWN = ["run", "curve", "move", "pass", "ball"];   /* only lines, passes and where the ball is */
+/* arrows never cross a jersey: a line that would is bent into a curve around the players in its way.
+   Works in drawing units (x scaled by PW/100); the players a line starts or ends at aren't in its way. */
+const CLEAR_X = 5.3, CLEAR_Y = 4.7;
+function blockedBy(players, x1, y1, x2, y2){
+  return players.filter(p => !(Math.abs(p.x - x1) < .6 && Math.abs(p.y - y1) < .6) && !(Math.abs(p.x - x2) < .6 && Math.abs(p.y - y2) < .6)
+    && Math.hypot((p.x - x1) * PW / 100 / CLEAR_X, (p.y - y1) / CLEAR_Y) > .9 && Math.hypot((p.x - x2) * PW / 100 / CLEAR_X, (p.y - y2) / CLEAR_Y) > .9);
+}
+function clearance(obs, x1, y1, cx, cy, x2, y2){
+  let worst = 1e9;
+  for(let k = 1; k < 24; k++){ const t = k / 24, u = 1 - t;
+    const x = u * u * x1 + 2 * u * t * cx + t * t * x2, y = u * u * y1 + 2 * u * t * cy + t * t * y2;
+    for(const p of obs){ const v = Math.hypot((x - p.x) * PW / 100 / CLEAR_X, (y - p.y) / CLEAR_Y); if(v < worst) worst = v; } }
+  return worst;
+}
+/* the control point for the line (null = straight is fine) */
+export function routeAround(players, x1, y1, x2, y2, ctrl = null){
+  const obs = blockedBy(players, x1, y1, x2, y2);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const start = ctrl || {x: mx, y: my};
+  if(!obs.length || clearance(obs, x1, y1, start.x, start.y, x2, y2) >= 1) return ctrl;
+  const dx = (x2 - x1) * PW / 100, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+  let best = null, bestV = -1;
+  const bases = [...(ctrl ? [start] : []), ...[.5, .35, .65, .2, .8].map(f => ({x: x1 + (x2 - x1) * f, y: y1 + (y2 - y1) * f}))];
+  for(const mag of [3, 5, 7, 9, 12, 15, 19, 24, 30, 38]) for(const b of bases) for(const sg of [1, -1]){
+    const cx = b.x + sg * nx * mag * 100 / PW, cy = b.y + sg * ny * mag;
+    if(cx < -5 || cx > 105 || cy < -4 || cy > 104) continue;
+    const v = clearance(obs, x1, y1, cx, cy, x2, y2);
+    if(v >= 1) return {x: cx, y: cy};
+    if(v > bestV){ bestV = v; best = {x: cx, y: cy}; }
+  }
+  return best;
+}
 /* lines start (and end) at the jersey's outline, in the direction they travel, not at its middle */
 const JR_X = 3.7, JR_Y = 3.4, JGAP = .5;
 function trimAtJersey(players, x, y, tx, ty, gap = JGAP){
@@ -572,13 +606,17 @@ export function demoSvg(d, layer = "all"){
   const trimmed = sh => {
     if(!["run", "curve", "move", "pass"].includes(sh.t)) return sh;
     const m = {...sh};
-    const cx = sh.t === "curve" ? clampX((sh.x1 + sh.x2) / 2 + sh.s * Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1) * .35) : null, cy = sh.t === "curve" ? (sh.y1 + sh.y2) / 2 : null;
+    let c0 = sh.t === "curve" ? {x: clampX((sh.x1 + sh.x2) / 2 + sh.s * Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1) * .35), y: (sh.y1 + sh.y2) / 2} : null;
+    c0 = routeAround(pl, sh.x1, sh.y1, sh.x2, sh.y2, c0);
+    if(c0) m.t = sh.t === "pass" ? "passc" : sh.t === "move" ? "movec" : "curve";
+    const cx = c0 ? c0.x : null, cy = c0 ? c0.y : null;
     [m.x1, m.y1] = trimAtJersey(pl, sh.x1, sh.y1, cx ?? sh.x2, cy ?? sh.y2);
     [m.x2, m.y2] = trimAtJersey(pl, sh.x2, sh.y2, cx ?? sh.x1, cy ?? sh.y1, JGAP + 1.1);   /* room for the arrowhead */
-    if(sh.t === "curve"){ m.cx = cx; m.cy = cy; }
+    if(c0){ m.cx = cx; m.cy = cy; }
     return m;
   };
   const out = d.shapes.filter(sh => SHOWN.includes(sh.t) && (layer === "all" || (layer === "under") === UNDER.includes(sh.t))).map(trimmed).map(sh => {
+    const Q = () => `d="M${X(sh.x1)} ${Y(sh.y1)} Q${X(sh.cx)} ${Y(sh.cy)} ${X(sh.x2)} ${Y(sh.y2)}" fill="none"`;
     const st = sh.step != null ? ` data-step="${sh.step}"` : "";
     switch(sh.t){
       case "zone": return `<rect x="${X(sh.x)}" y="${Y(sh.y)}" width="${X(sh.w)}" height="${Y(sh.h)}" rx="1" fill="#f2c81e" fill-opacity=".16" stroke="#f2c81e" stroke-opacity=".8" stroke-width=".35" stroke-dasharray="1.2 .8" class="tac-fade"/>`;
@@ -591,6 +629,8 @@ export function demoSvg(d, layer = "all"){
       case "stand": return `<circle cx="${X(sh.x)}" cy="${Y(sh.y)}" r="2.3" fill="#d9572a" fill-opacity=".55" stroke="#fff" stroke-width=".35" stroke-dasharray=".8 .5" class="tac-fade"/>`;
       case "opp": return `<line x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#9cc0ff" stroke-width=".55" stroke-dasharray="1.2 .8" marker-end="url(#tac-demo-opp)" class="tac-fade"/>`;
       case "pass": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#fff" stroke-width=".7" stroke-linecap="round" stroke-dasharray=".05 1.3" marker-end="url(#tac-demo-pass)"/>`;
+      case "passc": return `<path${st} ${Q()} stroke="#fff" stroke-width=".7" stroke-linecap="round" stroke-dasharray=".05 1.3" marker-end="url(#tac-demo-pass)"/>`;
+      case "movec": return `<path${st} ${Q()} stroke="#ffc9a8" stroke-width=".6" stroke-linecap="round" marker-end="url(#tac-demo-move)"/>`;
       case "move": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ffc9a8" stroke-width=".6" stroke-linecap="round" marker-end="url(#tac-demo-move)"/>`;
       case "run": return `<line ${st.slice(1)} x1="${X(sh.x1)}" y1="${Y(sh.y1)}" x2="${X(sh.x2)}" y2="${Y(sh.y2)}" stroke="#ff9a5c" stroke-width=".9" stroke-linecap="round" marker-end="url(#tac-demo-run)"/>`;
       case "curve": { const cx = sh.cx, cy = sh.cy;
