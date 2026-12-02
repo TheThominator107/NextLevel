@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="35">
+<html lang="en" data-i18nv="36">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1552,6 +1552,11 @@ button.tac-saved-row{cursor:pointer;flex-direction:column;align-items:flex-start
 .tac-saved-row.on{border-color:var(--accent);background:var(--chip)}
 .tac-task-plain{padding:7px 9px;line-height:1.4}
 .tac-wrap.view .tac-p{cursor:pointer}
+.tac-svg .tac-hit{pointer-events:none}
+.tac-svg.erasing .tac-hit{pointer-events:stroke;cursor:pointer}
+.tac-svg.erasing .tac-hit:hover + .tac-line,.tac-svg.erasing .tac-hit:focus-visible + .tac-line{stroke:#ff5a5a;stroke-width:1.1}
+.tac-svg.erasing .tac-hit:focus-visible{outline:none}
+.tac-svg.erasing .tac-p{opacity:.55}
 .tac-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
 @media (max-width:900px){.tac-grid{grid-template-columns:1fr}}
 .tac-wrap{max-width:560px;width:100%;margin:0 auto}
