@@ -2795,6 +2795,7 @@ const FORMS = {
     const msg = form.querySelector("#auth-msg");
     msg.textContent = "";
     if(S.authMode === "signup"){
+      if(password !== String(fd.get("password2")||"")){ msg.textContent = "The passwords don't match. Type them again."; const c = form.querySelector("#au-pass2"); if(c){ c.value = ""; c.focus(); } return; }
       const {data, error} = await sb.auth.signUp({email, password, options:{emailRedirectTo: APP_URL}});
       if(error){ msg.textContent = error.message; return; }
       if(!data.session) msg.textContent = "Check your email for a link to confirm your account, then sign in.";
@@ -2807,7 +2808,9 @@ const FORMS = {
     }
   },
   newPassword: async (fd, form) => {
-    const {error} = await sb.auth.updateUser({password:String(fd.get("password")||"")});
+    const password = String(fd.get("password")||"");
+    if(password !== String(fd.get("password2")||"")){ form.querySelector("#auth-msg").textContent = "The passwords don't match. Type them again."; const c = form.querySelector("#np-pass2"); if(c){ c.value = ""; c.focus(); } return; }
+    const {error} = await sb.auth.updateUser({password});
     if(error){ form.querySelector("#auth-msg").textContent = error.message; return; }
     S.recovery = false; toast("Password updated"); render();
   },
@@ -5240,7 +5243,8 @@ function authView(){
       <h2>${title}</h2>
       <label class="f" for="au-email">Email<input type="email" id="au-email" name="email" required autocomplete="email"></label>
       ${mode !== "reset" ? `<label class="f" for="au-pass">Password<input type="password" id="au-pass" name="password" required minlength="8" autocomplete="${mode==="signup"?"new-password":"current-password"}"></label>` : ""}
-      ${mode === "signup" ? `<p class="small muted">At least 8 characters.</p>` : ""}
+      ${mode === "signup" ? `<label class="f" for="au-pass2">Confirm password<input type="password" id="au-pass2" name="password2" required minlength="8" autocomplete="new-password"></label>
+      <p class="small muted">At least 8 characters. Type it twice so we know it's right.</p>` : ""}
       <p class="small" id="auth-msg" role="status" style="color:var(--accent);font-weight:600"></p>
       <div><button class="btn primary" type="submit">${mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in"}</button></div>
       <div class="row small">
@@ -5377,6 +5381,7 @@ function newPasswordView(){
   return `<form class="card stack" data-form="newPassword" style="max-width:480px">
     <h2>Choose a new password</h2>
     <label class="f" for="np-pass">New password<input type="password" id="np-pass" name="password" required minlength="8" autocomplete="new-password"></label>
+    <label class="f" for="np-pass2">Confirm new password<input type="password" id="np-pass2" name="password2" required minlength="8" autocomplete="new-password"></label>
     <p class="small" id="auth-msg" role="status" style="color:var(--accent);font-weight:600"></p>
     <div><button class="btn primary" type="submit">Save password</button></div>
   </form>`;

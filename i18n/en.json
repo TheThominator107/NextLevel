@@ -170,7 +170,6 @@
 "640": "Assign to a player",
 "641": "Assigned coaches can see the private conversations and meetings of players on this team. You (club admin) see every team's.",
 "642": "Assists",
-"643": "At least 8 characters.",
 "644": "At most one message a week per coach or scout.",
 "645": "Attacking Mid",
 "646": "Attitude",
@@ -6132,5 +6131,9 @@
 "8104": "The boxes, and buttons that sit straight on the page",
 "8105": "The page background, and buttons and highlights on the boxes",
 "8106": "Approve new clubs, college coaches and pro scouts.",
-"8107": "staff:"
+"8107": "staff:",
+"8108": "At least 8 characters. Type it twice so we know it's right.",
+"8109": "Confirm new password",
+"8110": "Confirm password",
+"8111": "The passwords don't match. Type them again."
 }
