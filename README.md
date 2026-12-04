@@ -55,6 +55,10 @@ Anything marked `translate="no"` (like the NextPass logo) is never translated.
 **Not sure which database updates you've run?** Run `supabase/all_updates.sql` once in the SQL Editor. It contains every update (002 to 034), is safe whatever state your database is in, and can be run again any time. If Supabase warns about a "destructive operation", click "Run this query": it only removes old, unused parts.
 Existing database: run any migration you haven't run yet. They're all safe to run more than once.
 
+## NextPass staff (approvals)
+New clubs, college coaches and pro scouts wait for NextPass staff. Staff are the logins listed in the `platform_admins` table; they see an Approvals list (on the Club page or Account page, or, for a login with no club or family account, on its own NextPass staff page). To add one, run in the Supabase SQL editor:
+`insert into platform_admins (user_id) select id from auth.users where email = 'name@example.com';`
+
 ## Security check-up (update 040)
 Database functions are callable only by signed-in users, except `get_public_profile`, `team_invite_info` and `find_clubs`, which the signed-out site needs. Trigger functions and internal helpers can't be called from the app at all, and new functions aren't callable by signed-out visitors unless a migration grants it (so a future migration that adds a public function must `grant execute ... to anon`). Privacy rules use `(select auth.uid())`, and every foreign key has an index.
 

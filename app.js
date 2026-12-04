@@ -544,7 +544,9 @@ async function loadMe(){
   S.me = m ? {...camel(m), playerIds:(links||[]).map(l => l.player_id)} : null;
   S.loading = false; clearTimeout(loadTimer); S.notice = null;
   /* coaches load their club; parent / player accounts load whatever their own players can see */
-  const cid = S.me ? (S.me.role === "family" ? "fam:" + S.uid : S.me.role === "college" ? "college:" + S.uid : S.me.role === "pro" ? "pro:" + S.uid : S.me.clubId) : null;
+  let cid = S.me ? (S.me.role === "family" ? "fam:" + S.uid : S.me.role === "college" ? "college:" + S.uid : S.me.role === "pro" ? "pro:" + S.uid : S.me.clubId) : null;
+  /* NextPass staff without a club or family account: load the approvals list */
+  if(!S.me){ const {data:pa} = await sb.from("platform_admins").select("user_id").eq("user_id", S.uid); if((pa || []).length){ S.owner = true; cid = "staff:" + S.uid; } }
   if(cid !== S.subClubId) subscribeClub(cid);
   fixView(); render();
   if(S.billingBack){ const b = S.billingBack; S.billingBack = null; billingReturn(b); }
@@ -559,7 +561,9 @@ function schedule(key){
 }
 async function loadKey(key){
   const cid = S.subClubId; if(!cid) return;
-  const fam = cid.startsWith("fam:"), col = cid.startsWith("college:"), pro = cid.startsWith("pro:");
+  const fam = cid.startsWith("fam:"), col = cid.startsWith("college:"), pro = cid.startsWith("pro:"), staffOnly = cid.startsWith("staff:");
+  /* a NextPass staff login with no club or family account only loads the approvals */
+  if(staffOnly && !["owner","scouts","clubBilling"].includes(key)) return;
   /* college coaches and pro scouts only load their own details, shortlist and messages */
   if(col && !["college","shortlist","interest","opps"].includes(key)) return;
   if(pro && !["pro","shortlist","interest"].includes(key)) return;
@@ -726,6 +730,7 @@ function render(){
   else if(S.publicPage && !(S.uid && S.loading)) body = publicPage();
   else if(S.recovery && S.uid) body = newPasswordView();
   else if(!S.uid) body = authView();
+  else if(S.me === null && S.owner) body = staffHome();
   else if(S.me === null) body = onboarding();
   else if(S.me && isScout()) body = scoutBody();
   else if(S.me && isStaff() && !S.club) body = S.clubLoaded ? clubMissing() : `<div class="card"><p>Loading your club…</p></div>`;
@@ -819,6 +824,11 @@ function clubMissing(){
   </div>`;
 }
 
+/* a NextPass staff login that has no club or family account of its own */
+function staffHome(){
+  return `<div class="row between"><div class="stack" style="gap:4px"><h1>${APP_NAME} staff</h1><p class="muted small">Approve new clubs, college coaches and pro scouts.</p></div></div>
+  <div class="grid2">${scoutApprovals()}</div>`;
+}
 function onboarding(){
   const portal = S.portal;
   if(!portal) return `<div class="stack" style="gap:6px"><h1>Welcome to ${APP_NAME}</h1><p class="muted">You're signed in. Which best describes you?</p></div>${portalCards("setPortal")}`;
