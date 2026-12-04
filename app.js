@@ -2380,8 +2380,8 @@ const MODALS = {
     <p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>
     <section class="stack club-colors" aria-labelledby="cc-h"><h3 id="cc-h">Team colors</h3>
       ${"colorPrimary" in S.club ? `<p class="small muted">Everyone signed in to ${esc(S.club.name)} sees ${APP_NAME} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar and the page title, and the other one makes the line under the menu.</p>
-      ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "The page background, buttons and highlights")}
-      ${colorPicker("cs", S.club.colorSecondary || "", ["#1f5fc9", "NextPass blue"], "Second color", "Links, chips and selected items")}
+      ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "The page background, and buttons and highlights on the boxes")}
+      ${colorPicker("cs", S.club.colorSecondary || "", ["#1f5fc9", "NextPass blue"], "Second color", "The boxes, and buttons that sit straight on the page")}
       <div class="cc-preview" aria-hidden="true"><span class="btn primary sm">Save</span><span class="btn sm">Cancel</span><span class="chip">Passing</span><span class="fchip" aria-pressed="true">Selected</span><span class="pill plain">Example</span></div>`
       : `<p class="small muted">Team colors need database update 039. Run it in Supabase, then reopen this.</p>`}
     </section>
@@ -3546,6 +3546,21 @@ function clubVars(p, s, dark){
   v["--on-paper"] = onPaper;
   v["--on-paper-muted"] = reachC(mixC(onPaper, paper, .25), paper, 4.5);
   v["--ink-base"] = dark ? "#e7ecf3" : "#14213a";
+  /* cards and panels on the page: the second color, with text and accents worked out to read on it.
+     Buttons and links inside them use the main color so they stand out on the card. */
+  const C = s || (dark ? "#172033" : "#ffffff"), cInk = inkOnC(C);
+  v["--c-surface"] = C; v["--c-ink"] = cInk;
+  v["--c-muted"] = reachC(mixC(cInk, C, .32), C, 4.5);
+  v["--c-line"] = mixC(cInk, C, .82); v["--c-paper"] = mixC(cInk, C, .93); v["--c-chip"] = mixC(cInk, C, .9);
+  v["--c-input-bg"] = mixC(cInk, C, .95); v["--c-input-line"] = mixC(cInk, C, .6);
+  v["--c-accent"] = reachC(P, C, 4.5); v["--c-blue"] = reachC(P, C, 4.5); v["--c-blue-deep"] = reachC(P, C, 7);
+  v["--c-blue-soft"] = mixC(P, C, .82);
+  const cFill = ratioC(P, C) < 1.6 ? reachC(P, C, 3) : P;
+  v["--c-fill"] = cFill; v["--c-fill-ink"] = inkOnC(cFill);
+  v["--c-fill-hover"] = lumC(cFill) > .5 ? mixC(cFill, "#000000", .12) : mixC(cFill, "#ffffff", .14);
+  /* buttons straight on the page use the second color */
+  const pageBtn = ratioC(C, paper) < 1.6 ? reachC(C, paper, 3) : C;
+  v["--page-btn"] = pageBtn; v["--page-btn-ink"] = inkOnC(pageBtn);
   v["--kit-on-navy"] = reachC(mixC(head, "#ffffff", .72), head, 4.5);
   const rule = ratioC(other, head) < 1.8 ? reachC(other, head, 2.6) : other;
   v["--brand-rule"] = rule;

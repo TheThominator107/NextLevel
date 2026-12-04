@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="51">
+<html lang="en" data-i18nv="52">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1834,7 +1834,15 @@ main h3,main h2.h3,main .h3{font-family:var(--body);font-size:1.0625rem;font-wei
    switches to white or navy, and everything on a card or panel keeps the normal text colors */
 html.club-bg main{--ink:var(--on-paper);--muted:var(--on-paper-muted);--card-muted:var(--on-paper-muted);color:var(--on-paper)}
 html.club-bg main :is(.card,.skill-dd,.drill,.chat,.lib-tools,.fchip,.chipbox,.blk,.empty,.locked,.meeting-card,.tac-saved-row,.tac-showing,.tac-opt,.notif-panel,.cal-d,.bill-int,.panel-note,.announce,.tkey,.react-chip,.react-pick,.club-hit,.ex-more,.prog-tabs,.seg,.filters,.page-hero,.home-hero,.home-facts,.sec-head,.hstep,.demo,.vid,.ref,.banner,.portal,.example,.tl-item,input,select,textarea),
-html.club-bg main > :is(p.small,p.muted){--ink:var(--ink-base);--muted:var(--card-muted-base);--card-muted:var(--card-muted-base);--paper:var(--paper-base);color:var(--ink-base)}
+html.club-bg main > :is(p.small,p.muted){--surface:var(--c-surface);--ink:var(--c-ink);--muted:var(--c-muted);--card-muted:var(--c-muted);--paper:var(--c-paper);--line:var(--c-line);--chip:var(--c-chip);
+  --blue:var(--c-blue);--blue-deep:var(--c-blue-deep);--blue-soft:var(--c-blue-soft);--pitch:var(--c-blue);--pitch-soft:var(--c-blue-soft);--blue-fill:var(--c-fill);--blue-fill-ink:var(--c-fill-ink);
+  --input-bg:var(--c-input-bg);--input-line:var(--c-input-line);--accent:var(--c-accent);--accent-fill:var(--c-fill);--accent-edge:var(--c-fill);--accent-ink:var(--c-fill-ink);--accent-hover:var(--c-fill-hover);color:var(--c-ink)}
+/* buttons on a card: filled with the main color */
+html.club-bg main :is(.card,.skill-dd,.lib-tools,.chat,.locked,.empty,.panel-note,.announce) .btn:not(.ghost):not(.danger){background:var(--c-fill);border-color:var(--c-fill);color:var(--c-fill-ink)}
+html.club-bg main :is(.card,.skill-dd,.lib-tools,.chat,.locked,.empty,.panel-note,.announce) .btn:not(.ghost):not(.danger):hover{background:var(--c-fill-hover);border-color:var(--c-fill-hover)}
+html.club-bg main :is(.card,.skill-dd,.lib-tools,.chat) .btn.ghost{color:var(--c-accent)}
+/* buttons straight on the page: the second color */
+html.club-bg main > .btn:not(.ghost),html.club-bg main > .row > .btn:not(.ghost){background:var(--page-btn);border-color:var(--page-btn);color:var(--page-btn-ink)}
 html.club-bg{--card-muted-base:#4f5b70;--paper-base:#eef2f7}
 @media (prefers-color-scheme: dark){ html.club-bg:not([data-theme="light"]){--card-muted-base:#9aa7bb;--paper-base:#0f1522} }
 html.club-bg[data-theme="dark"]{--card-muted-base:#9aa7bb;--paper-base:#0f1522}
@@ -1842,10 +1850,13 @@ html.club-bg[data-theme="dark"]{--card-muted-base:#9aa7bb;--paper-base:#0f1522}
 html.club-bg main .subtabs{border-bottom-color:color-mix(in srgb,var(--on-paper) 30%,transparent)}
 html.club-bg main .subtabs button{color:var(--on-paper-muted)}
 html.club-bg main .subtabs button[aria-selected="true"]{color:var(--on-paper);border-bottom-color:var(--on-paper)}
-html.club-bg main .card .subtabs button,html.club-bg main .modal .subtabs button{color:var(--card-muted-base)}
-html.club-bg main .card .subtabs button[aria-selected="true"]{color:var(--blue-deep);border-bottom-color:var(--accent-edge)}
+html.club-bg main .card .subtabs button{color:var(--c-muted)}
+html.club-bg main .card .subtabs button[aria-selected="true"]{color:var(--c-ink);border-bottom-color:var(--c-fill)}
 html.club-bg main > :is(a,.btn.ghost,.back),html.club-bg main > .stack > .back,html.club-bg .sg-title,html.club-bg .sg-title .muted,html.club-bg .lvl-note,html.club-bg .lib-note{color:var(--on-paper)}
 html.club-bg .toast{background:#14213a;color:#ffffff}
+html.club-bg main .invite-code .btn:not(.ghost):not(.danger){background:transparent;border-color:color-mix(in srgb,#ffffff 55%,transparent);color:#ffffff}
+html.club-bg main .invite-code{border:1px solid var(--c-line)}
+html.club-bg main :is(.avatar,.photo.ph,.msg.mine .bubble,.seg button.on){color:var(--c-fill-ink)}
 </style>
 <script>/* Spanish: hide the page for a moment while the translations load (i18n.js) */
 try { if(localStorage.getItem("np-lang") === "es"){ document.documentElement.classList.add("i18n-wait"); document.documentElement.lang = "es"; } } catch(_){}</script>
