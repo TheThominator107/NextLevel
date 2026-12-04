@@ -3338,7 +3338,7 @@ language sql stable security definer set search_path = public as $$
                                              'color_primary', c.color_primary, 'color_secondary', c.color_secondary)), '[]'::json)
   from clubs c where c.id in (select family_club_ids())
 $$;
-revoke execute on function public.family_clubs() from anon;
+revoke execute on function public.family_clubs() from public, anon;
 grant execute on function public.family_clubs() to authenticated;
 
 
