@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="47">
+<html lang="en" data-i18nv="48">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1785,6 +1785,11 @@ td .pill.bad{background:var(--warn-soft);color:var(--warn)}
   .demo-plan li{grid-template-columns:minmax(0,1fr)}
   .demo-hl{grid-template-columns:minmax(0,1fr)}
 }
+/* recommended positions: one primary, two secondary */
+.rp-role{font-size:.74rem;font-weight:700;color:var(--muted)}
+.rp-list > li.rp-primary{border-left:3px solid var(--good);padding-left:10px}
+.rp-list > li.rp-primary .rp-role{color:var(--good)}
+.rp-list > li.rp-secondary{border-left:3px solid var(--line);padding-left:10px}
 </style>
 <script>/* Spanish: hide the page for a moment while the translations load (i18n.js) */
 try { if(localStorage.getItem("np-lang") === "es"){ document.documentElement.classList.add("i18n-wait"); document.documentElement.lang = "es"; } } catch(_){}</script>

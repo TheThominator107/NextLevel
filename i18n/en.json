@@ -5874,7 +5874,6 @@
 "7820": "{0} is over 50 MB. Trim the clip, or upload it to YouTube or Hudl and paste the link instead.",
 "7821": "{0} isn't a supported file. Use JPG, PNG, WebP or GIF photos, MP4, WebM or MOV videos, or PDFs. (iPhone HEIC photos: export them as JPG first.)",
 "7822": ", {0} from their recommended positions",
-"7824": "Best fit",
 "7825": "Center Attacking Mid",
 "7826": "From the traits in {0} latest review ({1}).{2}",
 "7827": "Full back / Wingback",
@@ -5917,7 +5916,6 @@
 "7867": "· Blue: opposition ({0})",
 "7868": "4-3-3 · 94% fit",
 "7869": "All four goals",
-"7870": "Best fit: Center Mid",
 "7871": "Build out",
 "7872": "Coaches get formations picked for their squad, draw runs and passes on the tactics board, and turn it into a slideshow to share with the team.",
 "7873": "Coaches plan team practices from a library of team drills, build a session around what the team's reviews say it needs, or get one recommended for their tactic.",
@@ -6034,7 +6032,6 @@
 "7987": "Two pages from the app, with an example team. Pick a formation to see the board change.",
 "7988": "Two sample drills",
 "7989": "What a college coach sees, and the switches a family uses. Example player, not a real person.",
-"7990": "Who needs a review, each player's best position and who did their home drills this week.",
 "7991": "Winter schedule",
 "7992": "Your coach can assign drills too, and you'll see how many you've done this week.",
 "7993": "Your coach flagged finishing in your last review.",
@@ -6050,5 +6047,12 @@
 "8008": "Approved college coaches",
 "8009": "Rated Getting started or Developing for {0}.",
 "8010": "Who can find Jordan",
-"8011": "Youth club coaches"
+"8011": "Youth club coaches",
+"8012": "CDM · RB",
+"8013": "Primary",
+"8014": "RM · CF",
+"8015": "Secondary",
+"8016": "Secondary: {0}",
+"8017": "Who needs a review, each player's recommended positions and who did their home drills this week.",
+"8018": "Recommended: Center Mid"
 }

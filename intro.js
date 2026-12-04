@@ -47,7 +47,7 @@ function sceneHtml(s){
     <div class="iv-card iv-review" data-in=".35" data-fx="left">
       <div class="iv-who"><span class="iv-av" style="background:#1f5fc9">MR</span><div><b>Maya R.</b><small>U12 Girls · Midfielder</small></div><span class="iv-date">Nov 14</span></div>
       ${rows.map(([l, n], i) => `<div class="iv-row"><span>${l}</span><span class="iv-rv">${pips(n, .9 + i * .38)}<b class="iv-lvl" data-in="${(1.45 + i * .38).toFixed(2)}" data-fx="pop">${LEVELS[n]}</b></span></div>`).join("")}
-      <div class="iv-tags"><span class="good" data-in="3.2" data-fx="pop">Strength: Dribbling</span><span class="work" data-in="3.45" data-fx="pop">Work on: First touch</span><span class="fit" data-in="3.7" data-fx="pop">Best fit: Center Mid</span></div>
+      <div class="iv-tags"><span class="good" data-in="3.2" data-fx="pop">Strength: Dribbling</span><span class="work" data-in="3.45" data-fx="pop">Work on: First touch</span><span class="fit" data-in="3.7" data-fx="pop">Recommended: Center Mid</span></div>
       <p class="iv-note"><span data-type="3.9" data-text="Great energy this week. Keep that first touch out of your feet."></span><i class="iv-caret" data-blink="3.9"></i></p>
     </div>`; }
   case "home": return `${kick("For players", "Train at home", "Drills are picked from the latest review, with simple steps done with both feet.")}

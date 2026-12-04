@@ -996,7 +996,7 @@ function rosterView(){
   ${team ? hlGallery(team.id, {limit:12}) : ""}
   <div class="card stack">
     ${players.length ? `<div class="tbl-wrap"><table>
-      <thead><tr><th>Player</th><th>Best fit</th><th>Team</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead>
+      <thead><tr><th>Player</th><th>Recommended positions</th><th>Team</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`
       : team ? `<p class="muted">No players on ${esc(team.name)} yet.</p>` : `<div class="locked"><h2 class="h3">No players yet</h2><p class="muted">${S.teams.length ? `Families find ${esc(S.club.name)} by name in ${APP_NAME} and ask to join a team. Their requests show up here for you to approve.` : `Add your teams first. Families then find ${esc(S.club.name)} by name and ask to join one.`}</p>${S.teams.length ? "" : `<button class="btn primary" data-act="modal" data-m="team">Add team</button>`}</div>`}
   </div>`;
@@ -1117,28 +1117,37 @@ function recommendedPositions(pid){
   }).filter(Boolean).sort((a, b) => b.avg - a.avg || b.min - a.min);
   return {gk:false, last, list};
 }
-/* the team table's "Best fit" cell: the top recommended position */
-function bestFitHtml(pid){
+/* one recommended primary position and two recommended secondary positions */
+function recPrimarySecondary(pid){
   const R = recommendedPositions(pid);
-  if(!R || (!R.gk && !R.list.length)) return `<span class="muted">–</span>`;
-  const g = R.gk ? {label:"Goalkeeper", codes:["GK"]} : R.list[0];
-  return `<div>${esc(g.label)}</div><div class="small muted">${esc(g.codes.join(" · "))}</div>`;
+  if(!R) return null;
+  if(R.gk) return {R, primary:{label:"Goalkeeper", codes:["GK"], gk:true}, secondary:[]};
+  if(!R.list.length) return {R, primary:null, secondary:[]};
+  return {R, primary:R.list[0], secondary:R.list.slice(1, 3)};
+}
+/* the team table's "Recommended" cell: the primary, then the two secondary positions */
+function bestFitHtml(pid){
+  const X = recPrimarySecondary(pid);
+  if(!X || !X.primary) return `<span class="muted">–</span>`;
+  return `<div><b>${esc(X.primary.label)}</b> <span class="small muted">${esc(X.primary.codes.join(" · "))}</span></div>${X.secondary.length ? `<div class="small muted">Secondary: ${X.secondary.map(g => esc(g.codes[0])).join(" · ")}</div>` : ""}`;
 }
 function positionsCard(p, fam){
-  const R = recommendedPositions(p.id), main = ((profileFor(p.id) || {}).positions || [])[0];
+  const X = recPrimarySecondary(p.id), main = ((profileFor(p.id) || {}).positions || [])[0];
   const head = `<h2>Recommended positions</h2>`;
-  if(!R) return `<div class="card stack">${head}<p class="muted small">${fam ? "Recommended positions will show after your coach's first review." : "Recommended positions will show after the first review."}</p></div>`;
+  if(!X) return `<div class="card stack">${head}<p class="muted small">${fam ? "Recommended positions will show after your coach's first review." : "Recommended positions will show after the first review."}</p></div>`;
+  const R = X.R;
   const from = `<p class="small muted">From the traits in ${R.last.coachName ? esc(R.last.coachName) + "'s" : "the coach's"} latest review (${fmtDate(R.last.date)}).${main ? ` Listed position: ${esc(positionLabel(main))} (${esc(main)}).` : ""}</p>`;
-  if(R.gk) return `<div class="card stack">${head}${from}<ol class="rp-list"><li><div class="row between"><b>Goalkeeper</b><span class="pill good">Best fit</span></div><span class="small muted">GK · reviewed as a keeper</span></li></ol></div>`;
-  if(!R.list.length) return `<div class="card stack">${head}${from}<p class="muted small">Not enough traits rated yet to recommend a position.</p></div>`;
+  if(X.primary && X.primary.gk) return `<div class="card stack">${head}${from}<ol class="rp-list"><li class="rp-primary"><span class="rp-role">Primary</span><b>Goalkeeper</b><span class="small muted">GK · reviewed as a keeper</span></li></ol></div>`;
+  if(!X.primary) return `<div class="card stack">${head}${from}<p class="muted small">Not enough traits rated yet to recommend a position.</p></div>`;
   const names = ks => ks.map(k => SKILL_LABEL[k] || k).join(", ");
-  return `<div class="card stack">${head}${from}
-    <ol class="rp-list">${R.list.slice(0, 3).map((g, i) => `<li>
-      <div class="row between"><b>${esc(g.label)}</b><span class="row" style="gap:6px">${i === 0 ? `<span class="pill good">Best fit</span>` : ""}${lvlHtml(g.avg)}</span></div>
+  const item = (g, primary) => `<li class="${primary ? "rp-primary" : "rp-secondary"}">
+      <div class="row between"><span class="stack" style="gap:2px"><span class="rp-role">${primary ? "Primary" : "Secondary"}</span><b>${esc(g.label)}</b></span>${lvlHtml(g.avg)}</div>
       <span class="small muted">${g.codes.map(esc).join(" · ")}</span>
       <div class="bar" aria-hidden="true"><i style="width:${Math.round(g.avg / 5 * 100)}%"></i></div>
       ${g.strong.length ? `<span class="small"><b>Strong:</b> ${esc(names(g.strong))}</span>` : ""}${g.work.length ? `<span class="small"><b>To work on:</b> ${esc(names(g.work))}</span>` : ""}
-    </li>`).join("")}</ol>
+    </li>`;
+  return `<div class="card stack">${head}${from}
+    <ol class="rp-list">${item(X.primary, true)}${X.secondary.map(g => item(g, false)).join("")}</ol>
   </div>`;
 }
 function playerDetail(p, mode){
@@ -3489,7 +3498,7 @@ function demoReviewHtml(){
     <div class="stack" style="gap:6px"><b class="small">Strengths</b><div class="chips">${last.strengths.map(t => `<span class="chip str">${esc(t)}</span>`).join("")}</div></div>
     <div class="stack" style="gap:6px"><b class="small">Work on</b><div class="chips">${last.improve.map(t => `<span class="chip imp">${esc(t)}</span>`).join("")}</div></div>
     <p class="tl-sum">“${esc(last.summary)}”</p>
-    <div class="stack" style="gap:6px"><b class="small">Recommended positions</b><ol class="rp-list demo-rp">${pos.map((g, i) => `<li><div class="row between"><b>${esc(g.label)}</b><span class="row" style="gap:6px">${i === 0 ? `<span class="pill good">Best fit</span>` : ""}${lvlHtml(g.avg)}</span></div><span class="small muted">${esc(g.codes.join(" · "))}</span></li>`).join("")}</ol></div>`);
+    <div class="stack" style="gap:6px"><b class="small">Recommended positions</b><ol class="rp-list demo-rp">${pos.map((g, i) => `<li class="${i ? "rp-secondary" : "rp-primary"}"><div class="row between"><span class="stack" style="gap:2px"><span class="rp-role">${i ? "Secondary" : "Primary"}</span><b>${esc(g.label)}</b></span>${lvlHtml(g.avg)}</div><span class="small muted">${esc(g.codes.join(" · "))}</span></li>`).join("")}</ol></div>`);
 }
 function demoWeekHtml(){
   const [last] = demoReviews(), done = S.demoDone || new Set();
@@ -3574,21 +3583,22 @@ ACTS.demoFocus = ds => { S.demoFocus = ds.id; S.demoFromTac = null; demoRender(`
 /* Clubs & Teams: the team page and the Tactics board */
 const DEMO_ROSTER = [
   {name:"Gray Patchett", pos:"CM · CAM", fit:["Center Mid","CM"], lvl:4, d:1, last:"4 days ago", wk:"2 of 3", st:["good","Up to date"]},
-  {name:"Leo Martin", pos:"RW", fit:["Winger","RW · LW"], lvl:4, d:0, last:"4 days ago", wk:"3 of 3", st:["good","Up to date"]},
-  {name:"Sam Okafor", pos:"CB", fit:["Center Back","CB"], lvl:3, d:1, last:"11 days ago", wk:"1 of 3", st:["good","Up to date"]},
+  {name:"Leo Martin", pos:"RW", fit:["Winger","RW · LW","RM · CF"], lvl:4, d:0, last:"4 days ago", wk:"3 of 3", st:["good","Up to date"]},
+  {name:"Sam Okafor", pos:"CB", fit:["Center Back","CB","CDM · RB"], lvl:3, d:1, last:"11 days ago", wk:"1 of 3", st:["good","Up to date"]},
   {name:"Kai Dunn", pos:"GK", fit:["Goalkeeper","GK"], lvl:3, d:0, last:"5 weeks ago", wk:"0 of 2", st:["warn","Review due"]}];
 function demoTeamHtml(){
   const g = demoPositions(demoReviews()[0])[0];
-  DEMO_ROSTER[0].fit = [g.label, g.codes.join(" · ")];
+  const ps = demoPositions(demoReviews()[0]);
+  DEMO_ROSTER[0].fit = [g.label, g.codes.join(" · "), ps.slice(1).map(x => x.codes[0]).join(" · ")];
   const rows = DEMO_ROSTER.map(p => `<tr><td><div class="pname">${esc(p.name)}</div><div class="small muted">${esc(p.pos)}</div></td>
-    <td><div>${esc(p.fit[0])}</div><div class="small muted">${esc(p.fit[1])}</div></td><td>${lvlHtml(p.lvl, "score-word")} ${p.d ? deltaHtml(p.d) : ""}</td>
+    <td><div><b>${esc(p.fit[0])}</b> <span class="small muted">${esc(p.fit[1])}</span></div>${p.fit[2] ? `<div class="small muted">Secondary: ${esc(p.fit[2])}</div>` : ""}</td><td>${lvlHtml(p.lvl, "score-word")} ${p.d ? deltaHtml(p.d) : ""}</td>
     <td>${esc(p.last)}</td><td class="num">${esc(p.wk)}</td><td><span class="pill ${p.st[0]}">${esc(p.st[1])}</span></td></tr>`).join("");
-  return demoBox("team", "My Teams › U12 Boys", "Every player on one page", "Who needs a review, each player's best position and who did their home drills this week.",
+  return demoBox("team", "My Teams › U12 Boys", "Every player on one page", "Who needs a review, each player's recommended positions and who did their home drills this week.",
     `<div class="grid3 tiles-row demo-tiles">
       <div class="card tile"><div class="big num">14</div><div class="lbl">Players</div></div>
       <div class="card tile"><div class="big num" style="color:var(--warn)">1</div><div class="lbl">Need a review</div></div>
       <div class="card tile"><div class="big num">78%</div><div class="lbl">Home drills done this week</div></div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Player</th><th>Best fit</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Player</th><th>Recommended positions</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="stack" style="gap:8px"><b class="small">Team Highlights</b><div class="demo-hl">
       <div><span aria-hidden="true">📷</span><b>Team photo</b><span class="small muted">Photo</span></div>
       <div><span aria-hidden="true">▶</span><b>Leo's goal vs Westside</b><span class="small muted">Video</span></div>
@@ -5903,7 +5913,7 @@ function tacSquad(teamId){
     const coarse = TAC_COARSE[p.position] ? p.position : "";
     /* no position anywhere: use the recommended positions from the latest review's traits */
     const rec = !own.length && !coarse && !gkRev ? recommendedPositions(p.id) : null;
-    const codes = own.length ? own : rec && rec.list.length ? rec.list.slice(0, 2).flatMap(g => g.codes) : [];
+    const codes = own.length ? own : rec && rec.list.length ? rec.list.slice(0, 3).flatMap(g => g.codes) : [];
     return {p, codes, coarse, gk:codes[0] === "GK" || coarse === "Goalkeeper" || gkRev, ratings:(last && last.ratings) || null,
       known:own.length ? "profile" : coarse ? "coach" : gkRev || codes.length ? "review" : ""};
   });
