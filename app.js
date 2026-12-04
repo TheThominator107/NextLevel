@@ -3545,8 +3545,11 @@ function clubVars(p, s, dark){
   const bandBtn = ratioC(rule, band) < 1.8 ? reachC(rule, band, 2.6) : rule;
   v["--band-btn"] = bandBtn; v["--band-btn-ink"] = inkOnC(bandBtn);
   v["--band-btn-hover"] = lumC(bandBtn) > .5 ? mixC(bandBtn, "#000000", .12) : mixC(bandBtn, "#ffffff", .14);
-  const tint2 = lumC(Q) > .8 ? "#5b6b85" : Q;
-  v["--paper"] = dark ? mixC(tint2, "#0f1522", .9) : mixC(tint2, "#f3f5f8", .93);
+  /* page background: a clear tint of the more colorful of the two (yellow, not black; red, not white) */
+  const satC = h => { const c = hx(h).map(x => x / 255), mx = Math.max(...c), mn = Math.min(...c), l = (mx + mn) / 2; return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); };
+  const bgBase = satC(Q) >= satC(P) ? Q : P;
+  const tint2 = satC(bgBase) < .15 ? "#5b6b85" : bgBase;
+  v["--paper"] = dark ? mixC(tint2, "#0f1522", .86) : mixC(tint2, "#f3f5f8", .82);
   v["--theme-head"] = head;
   return Object.entries(v).map(([k, x]) => `${k}:${x}`).join(";");
 }
