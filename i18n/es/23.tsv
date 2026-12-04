@@ -343,3 +343,35 @@
 8016|Secundarias: {0}
 8017|Quién necesita una evaluación, las posiciones recomendadas de cada jugador y quién hizo sus ejercicios en casa esta semana.
 8018|Recomendada: Mediocentro
+8036|Negro
+8037|Botones, resaltados y la línea bajo el menú
+8038|Cambiar colores
+8040|Verde oscuro
+8041|Todos los que inician sesión en {0} ven {1} con estos colores: entrenadores, jugadores y padres. Elige un color para verlo.
+8042|Dorado
+8043|Verde
+8044|Lima
+8045|Enlaces, etiquetas, elementos seleccionados y gráficos
+8046|Color principal
+8047|Granate
+8048|Azul marino
+8049|Azul NextPass
+8050|Naranja NextPass
+8051|Otro color
+8052|Rosa
+8053|Morado
+8054|Rojo
+8055|Azul rey
+8056|Segundo color
+8057|Seleccionado
+8058|Plateado
+8059|Celeste
+8060|Verde azulado
+8061|Colores del equipo
+8062|Los colores del equipo necesitan la actualización 039 de la base de datos. Ejecútala en Supabase y vuelve a abrir esto.
+8063|Colores del equipo:
+8064|Blanco
+8065|Amarillo
+8066|Tu color
+8069|{0}: elige cualquier color
+8035|Contraste de color AA en modo claro y oscuro.

@@ -715,6 +715,7 @@ function topbar(){
   </div></header>${subnavHtml()}`;
 }
 function render(){
+  applyClubColors(S.colorPreview || themeClub());
   if(S.me && !S.loading) setTimeout(checkNotices, 0);
   if(S.invite && S.me && !S.loading && !S.inviteBusy) setTimeout(applyInvite, 0);
   const app = document.getElementById("app");
@@ -740,7 +741,7 @@ function render(){
   const pi = document.getElementById("pm-input"), pt = document.getElementById("pm-thread");
   const pkeep = pi ? {v:pi.value, f:document.activeElement===pi, s:pi.selectionStart, e:pi.selectionEnd, key:pt ? pt.dataset.key : ""} : null;
   const pAtBottom = !pt || (pt.scrollHeight - pt.scrollTop - pt.clientHeight < 60), pPrevScroll = pt ? pt.scrollTop : 0, pPrevKey = pt ? pt.dataset.key : null;
-  app.innerHTML = `<a class="skip" href="#main-content" data-act="skipMain">Skip to content</a>` + topbar() + (strip ? `<div class="bill-strip">${strip}</div>` : "") + `<main id="main-content" tabindex="-1">${banners}${body}</main>` + (!S.uid || S.publicPage ? siteFooter() : "");
+  app.innerHTML = `<a class="skip" href="#main-content" data-act="skipMain">Skip to content</a>` + topbar() + (strip ? `<div class="bill-strip">${strip}</div>` : "") + `<main id="main-content" tabindex="-1">${banners}${body}</main>` + (!S.uid || S.publicPage ? siteFooter() : S.me ? appFooter() : "");
   setTitle();
   introMount(app);
   const ci2 = document.getElementById("chat-input");
@@ -1022,7 +1023,7 @@ function ratingsHtml(last, prev, p){
 }
 
 function chartHtml(rs){
-  if(rs.length < 2) return `<p class="muted small">The progress chart appears after the second review.</p>`;
+  if(rs.length < 2) return `<p class="muted">The progress chart appears after the second review.</p>`;
   const key = S.chartSkill;
   const latestForm = reviewForm(rs[rs.length-1]);
   const validKey = key === "overall" || skillsFor(latestForm).some(s => s.k === key);
@@ -1134,7 +1135,7 @@ function bestFitHtml(pid){
 function positionsCard(p, fam){
   const X = recPrimarySecondary(p.id), main = ((profileFor(p.id) || {}).positions || [])[0];
   const head = `<h2>Recommended positions</h2>`;
-  if(!X) return `<div class="card stack">${head}<p class="muted small">${fam ? "Recommended positions will show after your coach's first review." : "Recommended positions will show after the first review."}</p></div>`;
+  if(!X) return `<div class="card stack">${head}<p class="muted">${fam ? "Recommended positions will show after your coach's first review." : "Recommended positions will show after the first review."}</p></div>`;
   const R = X.R;
   const from = `<p class="small muted">From the traits in ${R.last.coachName ? esc(R.last.coachName) + "'s" : "the coach's"} latest review (${fmtDate(R.last.date)}).${main ? ` Listed position: ${esc(positionLabel(main))} (${esc(main)}).` : ""}</p>`;
   if(X.primary && X.primary.gk) return `<div class="card stack">${head}${from}<ol class="rp-list"><li class="rp-primary"><span class="rp-role">Primary</span><b>Goalkeeper</b><span class="small muted">GK · reviewed as a keeper</span></li></ol></div>`;
@@ -2203,6 +2204,7 @@ function clubView(){
       <div class="row between"><h2>${esc(S.club.name)}</h2>${admin?`<button class="btn sm" data-act="modal" data-m="clubSettings">Edit</button>`:""}</div>
       <p>Coach join code: <span class="code">${esc(S.club.code)}</span> <button class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button> <button class="btn ghost sm" data-act="copy" data-text="${esc(coachInviteUrl())}" data-label="Coach invite link">Copy invite link</button></p>
       <p>Home Drills and Recruiting: <b>included for every family on your teams</b></p>
+      ${"colorPrimary" in S.club ? `<div class="row club-cols"><span>Team colors:</span>${[[S.club.colorPrimary, "#c4471c", "NextPass orange"], [S.club.colorSecondary, "#1f5fc9", "NextPass blue"]].map(([c, d, n]) => `<span class="cc-chip"><span class="swatch" style="background:${HEX6.test(c || "") ? c : d}" aria-hidden="true"></span>${esc(HEX6.test(c || "") ? colorName(c) : n)}</span>`).join("")}${admin ? `<button class="btn ghost sm" data-act="modal" data-m="clubSettings">Change colors</button>` : ""}</div>` : ""}
       ${billLine()}
       ${(() => { const pi = planInfo(); return `<p>Plan: <b>${planName(pi.plan)}</b> · ${money(pi.cost)} a month for ${pi.n} team${pi.n === 1 ? "" : "s"}${pi.cap ? ` (up to ${pi.cap})` : ""}</p>${pi.best !== pi.plan && pi.save > 0 ? `<p class="small"><b>Tip:</b> ${planName(pi.best)} would save you ${money(pi.save)} a month. <button class="btn ghost sm" data-act="go" data-view="plans">Compare plans</button></p>` : ""}`; })()}
       <p class="muted small">${fams.length} famil${fams.length===1?"y":"ies"} connected.</p>
@@ -2275,6 +2277,7 @@ function openModal(html){
 }
 function closeModal(){
   document.getElementById("modal").innerHTML = "";
+  if(S.colorPreview){ S.colorPreview = null; applyClubColors(themeClub()); }
   const app = document.getElementById("app"); if(app) app.inert = false;
   const r = modalReturn; modalReturn = null;
   if(r && document.body.contains(r)) try { r.focus(); } catch(_){}
@@ -2375,6 +2378,13 @@ const MODALS = {
   clubSettings: () => { const pi = planInfo(); return `<h2>Club settings</h2><form data-form="clubSettings">
     <label class="f" for="c-name">Club name<input type="text" id="c-name" name="name" required maxlength="80" value="${esc(S.club.name)}"></label>
     <p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>
+    <section class="stack club-colors" aria-labelledby="cc-h"><h3 id="cc-h">Team colors</h3>
+      ${"colorPrimary" in S.club ? `<p class="small muted">Everyone signed in to ${esc(S.club.name)} sees ${APP_NAME} in these colors: coaches, players and parents. Pick a color to preview it.</p>
+      ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "Buttons, highlights and the line under the menu")}
+      ${colorPicker("cs", S.club.colorSecondary || "", ["#1f5fc9", "NextPass blue"], "Second color", "Links, chips, selected items and charts")}
+      <div class="cc-preview" aria-hidden="true"><span class="btn primary sm">Save</span><span class="btn sm">Cancel</span><span class="chip">Passing</span><span class="fchip" aria-pressed="true">Selected</span><span class="pill plain">Example</span></div>`
+      : `<p class="small muted">Team colors need database update 039. Run it in Supabase, then reopen this.</p>`}
+    </section>
 
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`; },
   addChild: () => `<h2>Add a player</h2><form data-form="addChild">
@@ -2930,6 +2940,7 @@ const FORMS = {
   },
   clubSettings: async fd => { closeModal();
     const ch = {name:fd.get("name").trim(), familyAccess:"included"};
+    if("colorPrimary" in S.club){ ch.colorPrimary = readColor(fd, "cp"); ch.colorSecondary = readColor(fd, "cs"); }
     const ok = await save(() => S.db.doc("clubs/" + S.club.id).update(ch), "Club updated");
     if(ok){ S.club = {...S.club, ...ch}; render(); schedule("club"); } }
 };
@@ -3324,7 +3335,7 @@ const FULL_ACCESS_LI = `<li>Full Home Drills library with step-by-step instructi
 const FEATURE_PAGES = ["drills","team-drills","clubs","recruiting"];
 const PUBLIC_PAGES = [
   ["how-it-works","How it works"], ["drills","Home Drills"], ["team-drills","Team Drills"], ["clubs","Clubs & Teams"], ["recruiting","Recruiting"],
-  ["pricing","Pricing"], ["contact","Contact Us"]
+  ["pricing","Pricing"], ["contact","Contact"]
 ];
 const FOOTER_PAGES = [["safety","Safety"],["privacy","Privacy"],["terms","Terms"],["accessibility","Accessibility"]];
 const PAGE_IDS = PUBLIC_PAGES.concat(FOOTER_PAGES, [["for-parents"]]).map(p => p[0]);   /* #for-parents: the parents section of How it works (older links) */
@@ -3350,9 +3361,14 @@ function siteFooter(){
     <nav class="fcols" aria-label="Footer">
       ${col("Product", [["#how-it-works","How it works"],["#drills","Home Drills"],["#team-drills","Team Drills"],["#clubs","Clubs & Teams"],["#recruiting","Recruiting"],["#pricing","Pricing"]])}
       ${col("Who it's for", [["#clubs","Clubs, leagues & trainers"],["#for-parents","Parents & players"],["#college","College coaches"],["#pro","Pro scouts"]])}
-      ${col("Company", [["#contact","Contact Us"],["#safety","Safety"],["#accessibility","Accessibility"],["#privacy","Privacy Policy"],["#terms","Terms of Use"]])}
+      ${col("Company", [["#contact","Contact"],["#safety","Safety"],["#accessibility","Accessibility"],["#privacy","Privacy Policy"],["#terms","Terms of Use"]])}
     </nav>
   </div><div class="foot-base"><span class="small muted">© ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.</span><a class="small" href="#signin">Sign in</a></div></footer>`;
+}
+/* signed-in pages: a slim footer with the same links as the public one */
+function appFooter(){
+  return `<footer class="app-foot"><div class="foot-in"><span class="small muted">© ${new Date().getFullYear()} ${APP_NAME}</span>
+    <nav class="app-foot-links" aria-label="Footer"><a href="#safety">Safety</a><a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Use</a><a href="#accessibility">Accessibility</a><a href="#contact">Contact</a></nav></div></footer>`;
 }
 const cta = (coachLabel = "Start your club", famLabel = "I'm a parent or player") => `<div class="row cta-row">
   <button type="button" class="btn primary" data-act="pickPortal" data-id="coach" data-mode="signup">${coachLabel}</button>
@@ -3466,6 +3482,98 @@ function pageTeamDrills(){
   <div class="dgrid tdgrid">${list.map(card).join("")}</div>
   <div class="card stack callout"><h2>Plan a practice in minutes</h2><p>Pick a team and the session planner suggests drills for what your players' reviews flagged.</p>${cta("Start as a coach","Sign up as a parent or player")}</div>`;
 }
+/* ---------- club colors ----------
+   A club can swap the orange (main color) and the blue (second color) for its own. Everyone
+   signed in to that club sees them. The shades are worked out here so text stays readable:
+   a light color such as yellow or white keeps its fill, and gets a darker shade for text. */
+const CLUB_COLORS = [
+  ["#c8102e","Red"], ["#7b1e2d","Maroon"], ["#e8702a","Orange"], ["#e5609a","Pink"], ["#5b2a86","Purple"],
+  ["#14388c","Royal blue"], ["#1f5fc9","Blue"], ["#4fa3db","Sky blue"], ["#14213d","Navy"], ["#00807f","Teal"],
+  ["#138a36","Green"], ["#0b4f2c","Dark green"], ["#7ac143","Lime"], ["#ffd100","Yellow"], ["#c99700","Gold"],
+  ["#111111","Black"], ["#8a939e","Silver"], ["#ffffff","White"]];
+const HEX6 = /^#[0-9a-f]{6}$/;
+const colorName = h => (CLUB_COLORS.find(c => c[0] === h) || [h, "Your color"])[1];
+const hx = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const toHex = c => "#" + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+const mixC = (a, b, t) => { const B = hx(b); return toHex(hx(a).map((v, i) => v + (B[i] - v) * t)); };
+const lumC = h => { const [r, g, b] = hx(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const ratioC = (a, b) => { const x = lumC(a), y = lumC(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+/* move a color toward black (on a light background) or white (on a dark one) until it has the contrast it needs */
+function reachC(c, bg, min){
+  if(ratioC(c, bg) >= min) return c;
+  const to = lumC(bg) > .4 ? "#000000" : "#ffffff";
+  for(let t = .04; t < 1; t += .04){ const m = mixC(c, to, t); if(ratioC(m, bg) >= min) return m; }
+  return to;
+}
+const inkOnC = c => ratioC(c, "#ffffff") >= 4.5 || ratioC(c, "#ffffff") >= ratioC(c, "#14213a") ? "#ffffff" : "#14213a";
+function clubVars(p, s, dark){
+  const surf = dark ? "#172033" : "#ffffff", navy = "#13203a", v = {};
+  if(p){
+    const fill = dark && ratioC(p, surf) < 1.6 ? reachC(p, surf, 3) : p;
+    v["--accent-fill"] = fill;
+    v["--accent-edge"] = ratioC(fill, surf) < 1.6 ? reachC(fill, surf, 3) : fill;
+    v["--accent"] = reachC(p, surf, 4.5);
+    v["--accent-ink"] = inkOnC(fill);
+    v["--accent-hover"] = dark || lumC(fill) < .03 ? mixC(fill, "#ffffff", .16) : mixC(fill, "#000000", .14);
+    v["--brand-rule"] = ratioC(fill, navy) < 1.6 ? reachC(fill, navy, 2.6) : fill;
+  }
+  if(s){
+    const tint = lumC(s) > .8 ? "#5b6b85" : s;   /* white or a very pale color: tint with a cool grey */
+    const blue = reachC(s, surf, 4.5);
+    v["--blue"] = blue; v["--pitch"] = blue;
+    v["--blue-deep"] = reachC(s, surf, 7);
+    v["--blue-soft"] = mixC(tint, surf, dark ? .78 : .88); v["--pitch-soft"] = v["--blue-soft"];
+    v["--chip"] = mixC(tint, surf, dark ? .82 : .91);
+    v["--input-line"] = mixC(reachC(tint, surf, 3), surf, dark ? .45 : .6);
+    v["--input-bg"] = dark ? mixC(tint, "#0f1522", .9) : mixC(tint, surf, .96);
+    const fill = ratioC(s, surf) < 1.6 ? reachC(s, surf, 3) : s;
+    v["--blue-fill"] = fill; v["--blue-fill-ink"] = inkOnC(fill);
+  }
+  return Object.entries(v).map(([k, x]) => `${k}:${x}`).join(";");
+}
+/* the club whose colors this person sees: a coach's club, or the club of the family's player on screen */
+function themeClub(){
+  if(!S.uid || !S.me) return null;
+  if(isStaff()) return S.club || null;
+  const kids = S.players.filter(p => (S.me.playerIds || []).includes(p.id));
+  const p = kids.find(k => k.id === S.childId) || kids.find(k => k.clubId);
+  return p && p.clubId ? (S.clubs || []).find(c => c.id === p.clubId) || null : null;
+}
+function applyClubColors(c){
+  const P = c && HEX6.test(c.colorPrimary || "") ? c.colorPrimary : "", Sx = c && HEX6.test(c.colorSecondary || "") ? c.colorSecondary : "";
+  const key = P + Sx;
+  if(key === (S._themeKey || "")) return;
+  S._themeKey = key;
+  let el = document.getElementById("club-colors");
+  if(!key){ if(el) el.remove(); return; }
+  if(!el){ el = document.createElement("style"); el.id = "club-colors"; document.head.appendChild(el); }
+  const L = clubVars(P, Sx, false), D = clubVars(P, Sx, true);
+  el.textContent = `:root{${L}}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${D}}}:root[data-theme="dark"]{${D}}`;
+}
+/* the color pickers in Club settings */
+function colorPicker(name, cur, def, label, help){
+  const known = CLUB_COLORS.some(c => c[0] === cur), custom = !!cur && !known;
+  const opt = (val, sw, nm, on) => `<label class="sw-pick" title="${esc(nm)}"><input type="radio" name="${name}" value="${val}" ${on ? "checked" : ""}><span class="swatch" style="background:${sw}" aria-hidden="true"></span><span class="sw-name">${esc(nm)}</span></label>`;
+  return `<fieldset class="plain color-set"><legend><b>${label}</b> <span class="small muted">${help}</span></legend>
+    <div class="swatches">${opt("", def[0], def[1], !cur)}${CLUB_COLORS.map(([h, nm]) => opt(h, h, nm, cur === h)).join("")}
+      <label class="sw-pick sw-other"><input type="radio" name="${name}" value="custom" ${custom ? "checked" : ""}><input type="color" name="${name}Custom" value="${custom ? cur : def[0]}" aria-label="${esc(label)}: pick any color" data-swc="${name}"><span class="sw-name">Other color</span></label>
+    </div></fieldset>`;
+}
+const readColor = (fd, name) => { const v = fd.get(name); const c = v === "custom" ? String(fd.get(name + "Custom") || "").toLowerCase() : String(v || ""); return HEX6.test(c) ? c : null; };
+/* live preview while the settings are open */
+function previewColors(form){
+  const fd = new FormData(form);
+  S.colorPreview = {colorPrimary:readColor(fd, "cp"), colorSecondary:readColor(fd, "cs")};
+  applyClubColors(S.colorPreview);
+}
+document.addEventListener("change", ev => {
+  const f = ev.target.closest && ev.target.closest('form[data-form="clubSettings"]');
+  if(!f) return;
+  if(ev.target.dataset.swc){ const r = f.querySelector(`input[name="${ev.target.dataset.swc}"][value="custom"]`); if(r) r.checked = true; }
+  if(/^c[ps]/.test(ev.target.name || "")) previewColors(f);
+});
+document.addEventListener("input", ev => { if(ev.target.dataset && ev.target.dataset.swc){ const f = ev.target.closest("form"); const r = f && f.querySelector(`input[name="${ev.target.dataset.swc}"][value="custom"]`); if(r){ r.checked = true; previewColors(f); } } });
+
 /* ---------- demos on the public pages ----------
    Before signing in, each feature page shows one or two screens from the app filled with
    example data, and keeps the rest (the full drill libraries) for people with an account.
@@ -3834,7 +3942,7 @@ function pageAccessibility(){
     <div class="card stack"><h2>What we've built in</h2><ul class="ticks">
       <li>Works with a keyboard alone, with a "Skip to content" link.</li>
       <li>Built for screen readers, with labelled buttons and fields.</li>
-      <li>AA colour contrast in light and dark mode.</li>
+      <li>AA color contrast in light and dark mode.</li>
       <li>Works zoomed to 400% and on narrow phones.</li>
       <li>The home page video starts paused if you prefer reduced motion.</li></ul></div>
     <div class="card stack"><h2>Known limits</h2>
@@ -3976,9 +4084,9 @@ function pagePricing(){
 }
 
 function pageContact(){
-  if(S.contactSent) return `<section class="page-hero stack"><span class="eyebrow">Contact Us</span><h1>Thanks, we got your message</h1>
+  if(S.contactSent) return `<section class="page-hero stack"><span class="eyebrow">Contact</span><h1>Thanks, we got your message</h1>
     <p class="lead">We'll reply to ${esc(S.contactSent)} as soon as we can.</p><div><a class="btn" href="#how-it-works">See how ${APP_NAME} works</a></div></section>`;
-  return `<section class="page-hero stack"><span class="eyebrow">Contact Us</span>
+  return `<section class="page-hero stack"><span class="eyebrow">Contact</span>
     <h1>Talk to us</h1>
     <p class="lead">Questions, a club walkthrough or help with your account. We reply by email.</p></section>
   <form class="card stack contact-form" data-form="contact" style="max-width:720px">
