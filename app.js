@@ -3385,11 +3385,8 @@ function pageHow(){
       ${step(3,"Train at home","See each review and tick off the drills picked for you.")}
     </div>
   </div>
-  <div class="grid3">
-    ${feature("Reviews that show progress","Ratings, strengths and a note after every review. Every review is saved, so families see what improved.")}
-    ${feature("Drills picked for each player","Based on the lowest ratings and the coach's notes. About 15 minutes at home, ticked off each week.")}
-    ${feature("Team chat",`Schedule changes and announcements in one place. Chats are monitored by the club and ${APP_NAME}.`)}
-  </div>
+  ${demoIntro("See it in action", "One review, from the coach's phone to the player's week at home. Example player, not a real person.")}
+  <div class="grid2 demo-pair">${demoReviewHtml()}${demoWeekHtml()}</div>
   <section id="for-parents-sec" class="card stack callout" aria-labelledby="h-parents" tabindex="-1">
     <span class="eyebrow">For parents</span>
     <h2 id="h-parents">Know what your child is working on</h2>
@@ -3412,9 +3409,12 @@ function paywallBanner(){
 }
 function pageDrills(){
   const list = BUILTIN_DRILLS;
-  return `<section class="page-hero stack"><span class="eyebrow">Home Drills</span>
+  const hero = `<section class="page-hero stack"><span class="eyebrow">Home Drills</span>
     <h1>${BUILTIN_DRILLS.length} solo drills for ages 10 to 18</h1>
-    <p class="lead">All you need is a ball, a few cones and a wall. Every drill shows what it helps improve, with clear steps and coaching points, from Beginner to Advanced. Every drill with a ball is done with both feet.</p></section>
+    <p class="lead">All you need is a ball, a few cones and a wall. Every drill shows what it helps improve, with clear steps and coaching points, from Beginner to Advanced. Every drill with a ball is done with both feet.</p></section>`;
+  /* before signing in: two free drills and the picked-for-you list; the rest of the library waits for an account */
+  if(!S.uid) return hero + demoHomeDrills();
+  return `${hero}
   ${paywallBanner()}
   ${drillLibraryHtml(list)}
   <div class="card stack callout"><h2>Get drills picked for you</h2><p>When your coach reviews you, we suggest drills for exactly what they flagged.</p>${cta("Start as a coach","Sign up as a parent or player")}</div>`;
@@ -3438,9 +3438,12 @@ function pageTeamDrills(){
       ${open || sample ? teamDrillDetails(dr) : `<p class="small muted td-lock">🔒 Set-up, steps and coaching points come with a club or team plan.${m.name ? ` Based on ${esc(m.name)}.` : ""}</p>`}
     </article>`;
   };
-  return `<section class="page-hero stack"><span class="eyebrow">Team Drills</span>
+  const hero = `<section class="page-hero stack"><span class="eyebrow">Team Drills</span>
     <h1>${TEAM_DRILLS.length} team drills for practice</h1>
-    <p class="lead">Academy-style practices for coaches, from warm-ups and rondos to finishing and small-sided games. Each one shows the set-up on a diagram.</p></section>
+    <p class="lead">Academy-style practices for coaches, from warm-ups and rondos to finishing and small-sided games. Each one shows the set-up on a diagram.</p></section>`;
+  /* before signing in: two drills and the session planner; the rest of the library waits for an account */
+  if(!S.uid) return hero + demoTeamDrills(card);
+  return `${hero}
   ${open ? "" : `<div class="card paywall stack">
     <div class="row between"><h2>🔒 Full instructions come with a club or team plan</h2><span class="pill good">${TD_SAMPLE_IDS.length} free sample drills</span></div>
     <p>Coaches get every drill with set-up, steps and coaching points, plus a session planner that suggests drills from your players' reviews.</p>
@@ -3454,6 +3457,205 @@ function pageTeamDrills(){
   <div class="dgrid tdgrid">${list.map(card).join("")}</div>
   <div class="card stack callout"><h2>Plan a practice in minutes</h2><p>Pick a team and the session planner suggests drills for what your players' reviews flagged.</p>${cta("Start as a coach","Sign up as a parent or player")}</div>`;
 }
+/* ---------- demos on the public pages ----------
+   Before signing in, each feature page shows one or two screens from the app filled with
+   example data, and keeps the rest (the full drill libraries) for people with an account.
+   The demos only change what's on the screen: nothing is saved. */
+const demoBox = (id, page, title, sub, inner, lock = "") => `<section class="card demo" aria-labelledby="dm-${id}" id="demo-${id}">
+  <div class="demo-bar"><span><span class="demo-app" translate="no">${APP_NAME}</span> <span aria-hidden="true">›</span> ${page}</span><span class="demo-tag">Example</span></div>
+  <div class="demo-in">
+    <div class="stack" style="gap:2px"><h3 id="dm-${id}" class="demo-h">${title}</h3><p class="small muted">${sub}</p></div>
+    ${inner}
+  </div>${lock}</section>`;
+const demoLock = (text, label, portal) => `<div class="demo-lock"><p class="small"><span aria-hidden="true">🔒</span> ${text}</p><button type="button" class="btn primary sm" data-act="pickPortal" data-id="${portal}" data-mode="signup">${label}</button></div>`;
+/* re-draw, and keep keyboard focus on the control that was used */
+const demoRender = sel => { render(); const b = document.querySelector(sel); if(b) b.focus({preventScroll:true}); };
+const demoIntro = (title, text) => `<div class="demo-intro stack"><h2>${title}</h2><p class="muted">${text}</p></div>`;
+/* the example player's latest and previous reviews */
+const demoReviews = () => { const rs = EXAMPLE.reviews; return [rs[rs.length - 1], rs[rs.length - 2]]; };
+/* best positions from the example review, worked out the same way as for real players */
+function demoPositions(r){
+  return POS_TRAITS.map(t => { const v = t.skills.map(k => r.ratings[k]).filter(x => x); return {label:t.label, codes:t.codes, avg:v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0}; })
+    .sort((a, b) => b.avg - a.avg).slice(0, 3);
+}
+
+/* How it works: what the coach writes, and what the family sees */
+const DEMO_SKILLS = ["passing","vision","first_touch","communication","shooting","weak_foot"];
+function demoReviewHtml(){
+  const [last, prev] = demoReviews(), o = overall(last), pos = demoPositions(last);
+  return demoBox("review", "My Teams › Gray Patchett", "The coach reviews a player", "About five minutes on a phone. Every rating, strength and note is saved to the player's timeline.",
+    `<div class="row between"><div class="overall">${lvlHtml(o, "big")}<span class="muted">overall</span>${deltaHtml(o - overall(prev))}</div><span class="small muted">${fmtDate(last.date)} · ${esc(last.coachName)}</span></div>
+    <ul class="demo-rates">${DEMO_SKILLS.map(k => `<li><span>${esc(SKILL_LABEL[k])}</span>${lvlHtml(last.ratings[k])}${deltaHtml(last.ratings[k] - prev.ratings[k])}</li>`).join("")}</ul>
+    <div class="stack" style="gap:6px"><b class="small">Strengths</b><div class="chips">${last.strengths.map(t => `<span class="chip str">${esc(t)}</span>`).join("")}</div></div>
+    <div class="stack" style="gap:6px"><b class="small">Work on</b><div class="chips">${last.improve.map(t => `<span class="chip imp">${esc(t)}</span>`).join("")}</div></div>
+    <p class="tl-sum">“${esc(last.summary)}”</p>
+    <div class="stack" style="gap:6px"><b class="small">Recommended positions</b><ol class="rp-list demo-rp">${pos.map((g, i) => `<li><div class="row between"><b>${esc(g.label)}</b><span class="row" style="gap:6px">${i === 0 ? `<span class="pill good">Best fit</span>` : ""}${lvlHtml(g.avg)}</span></div><span class="small muted">${esc(g.codes.join(" · "))}</span></li>`).join("")}</ol></div>`);
+}
+function demoWeekHtml(){
+  const [last] = demoReviews(), done = S.demoDone || new Set();
+  return demoBox("week", "Home", "The family sees it, and trains at home", "Tap Mark done today to see how a player ticks off the drills the coach picked.",
+    `<div class="demo-note"><b>New review from ${esc(last.coachName)}</b><span class="small muted">“${esc(last.summary)}”</span></div>
+    <div class="stack" style="gap:10px">${EXAMPLE.drills.map((d, i) => { const on = done.has(i), n = d.done + (on ? 1 : 0);
+      return `<div class="drill"><div class="row between"><b>${esc(d.title)}</b><span class="small muted">${esc(d.meta)}</span></div>
+        <div class="row small"><span class="num"><b>${n} of ${d.per}</b> this week</span><div class="progress" aria-hidden="true"><i style="width:${Math.min(100, Math.round(n / d.per * 100))}%"></i></div></div>
+        <p class="small"><b>Coach:</b> ${esc(d.note)}</p>
+        <div class="row"><button type="button" class="btn sm ${on ? "" : "primary"}" data-act="demoDone" data-id="${i}" aria-pressed="${on}">${on ? "Done today ✓ (undo)" : "Mark done today"}</button></div></div>`; }).join("")}</div>
+    <div class="demo-note"><b>Your coach shared a tactic</b><span class="small muted">3-2-3: how we build up from the back. Open it on the Tactics page.</span></div>`,
+    demoLock("Families see every review, their full progress timeline and the team chat.", "Sign up as a family", "family"));
+}
+ACTS.demoDone = ds => { const s = S.demoDone = S.demoDone || new Set(), i = Number(ds.id); if(s.has(i)) s.delete(i); else s.add(i); demoRender(`[data-act=demoDone][data-id="${i}"]`); };
+
+/* Home Drills: two free drills, and drills picked from a review */
+function demoHomeDrills(){
+  const free = BUILTIN_DRILLS.filter(d => d.free).slice(0, 2);
+  const pick = k => BUILTIN_DRILLS.find(d => !d.free && !d.gk && (d.skills || [])[0] === k) || BUILTIN_DRILLS.find(d => !d.free && (d.skills || []).includes(k));
+  const recs = [[pick("shooting"), "Finishing", "Your coach flagged finishing in your last review."], [pick("weak_foot"), "Weak foot", "Your weak foot is rated Developing."]].filter(x => x[0]);
+  const added = S.demoAdded || new Set();
+  const rest = BUILTIN_DRILLS.length - free.length;
+  const groups = SKILL_GROUPS.filter(g => BUILTIN_DRILLS.some(d => !!d.gk === !!g.gk && g.skills.some(sk => (d.skills || []).includes(sk.k)))).map(g => g.gk ? "Goalkeeping" : g.name).filter((x, i, a) => a.indexOf(x) === i);
+  return demoIntro("Try it before you sign up", "Two free drills with full instructions, and how drills are picked for a player after a review.")
+  + `<div class="grid2 demo-pair">
+    ${demoBox("free", "Home Drills", "Two free drills", "Open How to do it for the steps, coaching points and how to make it easier or harder.",
+      `<div class="stack" style="gap:12px">${free.map((d, i) => drillCard(d, {open: i === 0})).join("")}</div>`)}
+    ${demoBox("picked", "Home Drills › Recommended for you", "Picked from the coach's review", "After each review, the drills that train what the coach flagged come first.",
+      `<div class="stack" style="gap:12px">${recs.map(([d, sk, why]) => { const on = added.has(d.id); return `<div class="drill">
+        <div class="row between"><h3>${esc(d.title)}</h3><span class="pill plain">${esc(sk)}</span></div>
+        <div class="dmeta"><span>${esc(d.category)}</span><span>· ${esc(d.minutes)} min</span><span>· ${esc(d.equipment)}</span><span>· ${esc(levelOf(d))}</span></div>
+        ${d.goal ? `<p class="dgoal">${esc(d.goal)}</p>` : ""}
+        <p class="small rec-why"><b>Why:</b> ${esc(why)}</p>
+        <div class="row"><button type="button" class="btn sm ${on ? "" : "primary"}" data-act="demoAdd" data-id="${esc(d.id)}" aria-pressed="${on}">${on ? "Added to my week ✓" : "Add to my week"}</button></div></div>`; }).join("")}</div>`,
+      demoLock("Your coach can assign drills too, and you'll see how many you've done this week.", "Sign up as a family", "family"))}
+  </div>
+  <div class="card stack demo-rest">
+    <div class="row between"><h2 class="h3"><span aria-hidden="true">🔒</span> ${rest} more drills when you sign up</h2><span class="pill good">Free with your club</span></div>
+    <p class="muted">${groups.join(", ")}, from Beginner to Advanced. Every drill is free when your player is on a club's team on ${APP_NAME}. Without a club, Full Access is ${PRICES.family} a month.</p>
+    <div class="row"><button type="button" class="btn primary" data-act="pickPortal" data-id="family" data-mode="signup">Sign up as a family</button><a class="btn" href="#pricing">See pricing</a></div>
+  </div>`;
+}
+ACTS.demoAdd = ds => { const s = S.demoAdded = S.demoAdded || new Set(); if(s.has(ds.id)) s.delete(ds.id); else s.add(ds.id); demoRender(`[data-act=demoAdd][data-id="${ds.id}"]`); };
+
+/* Team Drills: two sample drills, and the session planner */
+const DEMO_FOCUS = [["passing","Passing","Strong","Kai, Max"],["shooting","Finishing","Developing","Sam, Eli, Theo"],["defending","Defending","Developing","Jay, Ollie"],["first_touch","First touch","Solid","Kai"]];
+const DEMO_FLOW = {passing:["Warm-up","Technical","Possession","Game"], shooting:["Warm-up","Technical","Finishing","Game"], defending:["Warm-up","Defending","Transition","Game"], first_touch:["Warm-up","Technical","Possession","Game"]};
+function demoPlan(sk){
+  const used = new Set();
+  return DEMO_FLOW[sk].map(ph => {
+    const pool = TEAM_DRILLS.filter(d => d.phase === ph && !used.has(d.id) && d.level !== "Advanced"), has = d => (d.skills || []).includes(sk);
+    const d = pool.find(d => d.level === "Intermediate" && has(d)) || pool.find(has) || pool.find(d => d.level === "Intermediate") || pool[0];
+    if(d) used.add(d.id);
+    return d;
+  }).filter(Boolean);
+}
+function demoTeamDrills(card){
+  const samples = TD_SAMPLE_IDS.slice(0, 2).map(teamDrillById).filter(Boolean);
+  const sk = DEMO_FLOW[S.demoFocus] ? S.demoFocus : "passing", plan = demoPlan(sk), mins = plan.reduce((a, d) => a + (Number(d.minutes) || 0), 0);
+  const rest = TEAM_DRILLS.length - samples.length;
+  const byPhase = PHASES.map(ph => [ph, TEAM_DRILLS.filter(d => d.phase === ph).length]).filter(x => x[1]);
+  return demoIntro("Try it before you sign up", "Two drills with full instructions, and the session planner building a practice from a team's reviews.")
+  + `<div class="grid2 demo-pair">
+    ${demoBox("tdfree", "Team Drills", "Two sample drills", "Every drill has a diagram, set-up, steps and coaching points.",
+      `<div class="stack" style="gap:14px">${samples.map(card).join("")}</div>${DIAGRAM_KEY}`)}
+    ${demoBox("plan", "Training › Session planner", "A practice built from your players' reviews", `From the latest reviews of 12 players on Example FC U12 Boys. Pick what to work on and the planner picks the drills.`,
+      `${S.demoFromTac ? `<div class="demo-note" role="status"><b>Recommended for your ${esc(S.demoFromTac)}</b><span class="small muted">Built from the formation and the runs and passes on the board.</span></div>` : ""}
+      <div class="fchips" role="group" aria-label="Focus">${DEMO_FOCUS.map(([k, l, w]) => `<button type="button" class="fchip" data-act="demoFocus" data-id="${k}" aria-pressed="${k === sk}">${esc(l)}<span class="fc-avg">${esc(w)}</span></button>`).join("")}</div>
+      <ol class="demo-plan" aria-live="polite">${plan.map(d => `<li><span class="pill plain">${esc(d.phase)}</span><div class="stack" style="gap:2px"><b>${esc(d.title)}</b><span class="small muted">${esc(d.minutes)} min · ${esc(playersText(d))} · ${esc(d.level)}</span><span class="small">Works on ${(d.skills || []).slice(0, 3).map(k => esc(SKILL_LABEL[k] || k)).join(", ")}</span></div></li>`).join("")}</ol>
+      <p class="small"><b>${mins} minutes</b> of drills, all suitable for U12.</p>
+      <div class="small watch"><b>Players to watch</b><p>${esc(DEMO_FOCUS.find(f => f[0] === sk)[3])}</p><p class="muted">Rated Getting started or Developing for ${esc(DEMO_FOCUS.find(f => f[0] === sk)[1])}.</p></div>`,
+      demoLock("Coaches change any drill, save the plan and print it for the field.", "Start as a coach", "coach"))}
+  </div>
+  <div class="card stack demo-rest">
+    <div class="row between"><h2 class="h3"><span aria-hidden="true">🔒</span> ${rest} more team drills with a club plan</h2><span class="pill good">Every drill, every age</span></div>
+    <p class="muted">${byPhase.map(([ph, n]) => `<span>${esc(ph)}</span> <b class="num">${n}</b>`).join(" · ")}</p>
+    <div class="row"><button type="button" class="btn primary" data-act="pickPortal" data-id="coach" data-mode="signup">Start as a coach</button><a class="btn" href="#pricing">See pricing</a></div>
+  </div>`;
+}
+ACTS.demoFocus = ds => { S.demoFocus = ds.id; S.demoFromTac = null; demoRender(`[data-act=demoFocus][data-id="${ds.id}"]`); };
+
+/* Clubs & Teams: the team page and the Tactics board */
+const DEMO_ROSTER = [
+  {name:"Gray Patchett", pos:"CM · CAM", fit:["Center Mid","CM"], lvl:4, d:1, last:"4 days ago", wk:"2 of 3", st:["good","Up to date"]},
+  {name:"Leo Martin", pos:"RW", fit:["Winger","RW · LW"], lvl:4, d:0, last:"4 days ago", wk:"3 of 3", st:["good","Up to date"]},
+  {name:"Sam Okafor", pos:"CB", fit:["Center Back","CB"], lvl:3, d:1, last:"11 days ago", wk:"1 of 3", st:["good","Up to date"]},
+  {name:"Kai Dunn", pos:"GK", fit:["Goalkeeper","GK"], lvl:3, d:0, last:"5 weeks ago", wk:"0 of 2", st:["warn","Review due"]}];
+function demoTeamHtml(){
+  const g = demoPositions(demoReviews()[0])[0];
+  DEMO_ROSTER[0].fit = [g.label, g.codes.join(" · ")];
+  const rows = DEMO_ROSTER.map(p => `<tr><td><div class="pname">${esc(p.name)}</div><div class="small muted">${esc(p.pos)}</div></td>
+    <td><div>${esc(p.fit[0])}</div><div class="small muted">${esc(p.fit[1])}</div></td><td>${lvlHtml(p.lvl, "score-word")} ${p.d ? deltaHtml(p.d) : ""}</td>
+    <td>${esc(p.last)}</td><td class="num">${esc(p.wk)}</td><td><span class="pill ${p.st[0]}">${esc(p.st[1])}</span></td></tr>`).join("");
+  return demoBox("team", "My Teams › U12 Boys", "Every player on one page", "Who needs a review, each player's best position and who did their home drills this week.",
+    `<div class="grid3 tiles-row demo-tiles">
+      <div class="card tile"><div class="big num">14</div><div class="lbl">Players</div></div>
+      <div class="card tile"><div class="big num" style="color:var(--warn)">1</div><div class="lbl">Need a review</div></div>
+      <div class="card tile"><div class="big num">78%</div><div class="lbl">Home drills done this week</div></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Player</th><th>Best fit</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="stack" style="gap:8px"><b class="small">Team Highlights</b><div class="demo-hl">
+      <div><span aria-hidden="true">📷</span><b>Team photo</b><span class="small muted">Photo</span></div>
+      <div><span aria-hidden="true">▶</span><b>Leo's goal vs Westside</b><span class="small muted">Video</span></div>
+      <div><span aria-hidden="true">📄</span><b>Winter schedule</b><span class="small muted">Document</span></div></div></div>`,
+    demoLock("10 more players, every review and timeline, team chat and the calendar come with your club.", "Start your club", "coach"));
+}
+const DEMO_TAC = [
+  {name:"3-2-3", fit:92, why:"Every player starts in a position they play: Leo and Jay's speed on the wings, Gray and Theo passing in the middle."},
+  {name:"3-4-1", fit:84, why:"Leo and Jay drop to wide mid, so there's less threat out wide, and Ollie is on his own up front."},
+  {name:"2-3-2-1", fit:76, why:"Theo fits at attacking mid, but Eli has to fill in there and only two defenders stay back."}];
+/* the example squad and the positions each player plays, best first */
+const DEMO_SQUAD = [["Kai",["GK"]],["Sam",["CB"]],["Max",["LB","CB"]],["Eli",["RB","CB","RM"]],["Gray",["CM","CDM","CAM"]],["Theo",["CM","CAM","CDM"]],
+  ["Leo",["RW","RM","ST"]],["Jay",["LW","LM","CAM"]],["Ollie",["ST","CAM"]]];
+function demoLineup(slots){
+  const name = slots.map(() => null), used = new Set();
+  for(let r = 0; r < 3; r++) slots.forEach((p, i) => { if(name[i]) return; const q = DEMO_SQUAD.find(([n, pos]) => !used.has(n) && pos[r] === p.pos); if(q){ name[i] = q[0]; used.add(q[0]); } });
+  slots.forEach((p, i) => { if(!name[i]){ const q = DEMO_SQUAD.find(([n]) => !used.has(n)); if(q){ name[i] = q[0]; used.add(q[0]); } } });
+  return slots.map((p, i) => ({...p, name:name[i] || ""}));
+}
+function demoArrows(list){
+  const f = codes => list.find(p => codes.includes(p.pos)), out = [];
+  const mid = f(["CM","CDM"]), right = f(["RW","RM"]), left = f(["LW","LM"]), st = f(["ST"]);
+  if(mid && right) out.push({kind:"pass", x1:mid.x, y1:mid.y, x2:right.x, y2:right.y});
+  if(right) out.push({kind:"run", x1:right.x, y1:right.y, x2:right.x - 6, y2:Math.max(8, right.y - 20)});
+  if(left) out.push({kind:"run", x1:left.x, y1:left.y, x2:left.x + 14, y2:Math.max(8, left.y - 18)});
+  if(st) out.push({kind:"run", x1:st.x, y1:st.y, x2:st.x + 9, y2:Math.max(6, st.y - 17)});
+  return out;
+}
+function demoTacticsHtml(){
+  const cur = DEMO_TAC.find(x => x.name === S.demoTac) || DEMO_TAC[0];
+  const home = demoLineup(formationPlayers("9v9", cur.name, "home"));
+  const board = boardSvg({home, away:[], arrows:demoArrows(home), ball:null}, null, {still:true, id:"demo-tac", label:`${cur.name} with runs and a pass drawn on the board`});
+  return demoBox("tac", "Training › Tactics", "Formations picked for your squad", "From each player's positions and latest review. Pick one to put it on the board.",
+    `<div class="demo-tac">
+      <div class="demo-board">${board}</div>
+      <div class="stack" style="gap:10px">
+        <ol class="tac-rec-list">${DEMO_TAC.map(x => `<li class="tac-rec${x === cur ? " cur" : ""}"><div class="row between"><b class="tac-rec-name">${esc(x.name)}</b><span class="pill ${x.fit >= 80 ? "good" : "plain"}">${x.fit}% fit</span></div>
+          <p class="small">${esc(x.why)}</p>
+          <div><button type="button" class="btn sm${x === cur ? "" : " primary"}" data-act="demoTac" data-id="${esc(x.name)}" aria-pressed="${x === cur}">${x === cur ? "On the board ✓" : "Put it on the board"}</button></div></li>`).join("")}</ol>
+        <div class="row"><span class="pill good">Shared with team</span><span class="small muted">Players and parents see it on their Tactics page.</span></div>
+        <div><button type="button" class="btn primary sm" data-act="demoTrain">Recommend a training session</button></div>
+      </div></div>`,
+    demoLock("Draw your own runs and passes, add the opposition, and turn your board into a slideshow for the team.", "Start your club", "coach"));
+}
+ACTS.demoTac = ds => { S.demoTac = ds.id; demoRender(`[data-act=demoTac][data-id="${ds.id}"]`); };
+ACTS.demoTrain = () => {
+  const cur = DEMO_TAC.find(x => x.name === S.demoTac) || DEMO_TAC[0];
+  S.demoFocus = "passing"; S.demoFromTac = cur.name; location.hash = "team-drills";
+  setTimeout(() => { const el = document.getElementById("demo-plan"); if(el) el.scrollIntoView({block:"start"}); }, 150);
+};
+
+/* Recruiting: what a college coach sees, and the family's switches */
+const DEMO_REC = [["college","College","Approved college coaches see academics, division interest, video and references."],
+  ["pro","Pro","Approved scouts see playing level and when Jordan is free for a trial."],
+  ["youth","Youth clubs","Other clubs' coaches can invite Jordan to tryouts and guest playing."]];
+function demoRecSwitches(){
+  const on = S.demoRec || (S.demoRec = {college:true, pro:false, youth:true});
+  const who = [on.college && "Approved college coaches", on.pro && "Approved pro scouts", on.youth && "Youth club coaches"].filter(Boolean);
+  return demoBox("rec", "Recruiting", "The family decides who can find Jordan", "Recruiting is off until a parent turns it on. Try the switches.",
+    `<div class="stack demo-switches">${DEMO_REC.map(([k, l, t]) => `<div class="demo-sw"><div class="stack" style="gap:2px"><b id="dsw-${k}">${l}</b><span class="small muted">${esc(t)}</span></div>
+      <button type="button" class="sw" role="switch" aria-checked="${!!on[k]}" aria-labelledby="dsw-${k}" data-act="demoRec" data-id="${k}"><span aria-hidden="true"></span></button></div>`).join("")}</div>
+    <div class="demo-note" role="status">${who.length ? `<b>Who can find Jordan</b><ul class="ticks small demo-who">${who.map(w => `<li>${w}</li>`).join("")}</ul>` : `<b>Nobody can find Jordan. The profile is private.</b>`}<span class="small muted">College coaches and scouts message the parents, never the player, and at most once a week.</span></div>
+    ${on.college ? `<div class="stack" style="gap:6px"><b class="small">This month</b><ul class="ticks small"><li>3 college coaches viewed Jordan's profile</li><li>1 college coach added Jordan to a shortlist</li><li>1 message to Jordan's parents</li></ul></div>` : ""}`,
+    demoLock("Build a Recruitment Profile with academics, video and your coach's references.", "Build a Recruitment Profile", "family"));
+}
+ACTS.demoRec = ds => { const on = S.demoRec || (S.demoRec = {college:true, pro:false, youth:true}); on[ds.id] = !on[ds.id]; demoRender(`[data-act=demoRec][data-id="${ds.id}"]`); };
+
 /* ---------- the public site: home, audiences, safety and legal ---------- */
 const AUD_ICONS = {select:`<path d="M8 21h8M12 16v5M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 4M17 6h2.5a2.5 2.5 0 0 1-2.6 4"/>`,rec:`<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z"/><path d="M12 3v4.5M20.6 9.3l-4.8 1M17.3 19.4l-2.9-4.7M6.7 19.4l2.9-4.7M3.4 9.3l4.8 1"/>`,trainers:`<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>`,coaches:`<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>`,parents:`<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.3"/><path d="M15.5 14.4A4.5 4.5 0 0 1 21 19"/>`,players:`<circle cx="12" cy="7.5" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>`,college:`<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3.5 2.3 8.5 2.3 12 0v-5M22 9v6"/>`,scouts:`<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20.5 20.5l-5.4-5.4"/>`};
 const audIcon = id => `<span class="aud-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${AUD_ICONS[id] || ""}</svg></span>`;
@@ -3549,20 +3751,15 @@ function pageClubs(){
   return `<section class="page-hero stack"><span class="eyebrow">Clubs & Teams</span>
     <h1>Every player's development, in one place</h1>
     <p class="lead">The same review tools for every coach, and progress every family can see.</p></section>
+  ${demoIntro("See it in action", "Two pages from the app, with an example team. Pick a formation to see the board change.")}
+  ${demoTeamHtml()}
+  ${demoTacticsHtml()}
   <nav class="prog-tabs" aria-label="Kinds of program">${PROGRAMS.map(p => `<a href="#clubs" data-act="progJump" data-id="${p.id}">${p.title}</a>`).join("")}</nav>
   <div class="prog-list">${PROGRAMS.map(p => `<section class="card prog" id="prog-${p.id}" aria-labelledby="ph-${p.id}">
       <div class="stack" style="gap:6px"><span class="pill ${p.id === "select" ? "warn" : "plain"}" style="align-self:flex-start">${p.pill}</span><h2 id="ph-${p.id}">${p.title}</h2><p class="lead" style="font-size:1.05rem">${p.lead}</p></div>
       <ul class="ticks">${p.points.map(x => `<li>${x}</li>`).join("")}</ul>
       <p class="small prog-plan"><b>Plan:</b> ${p.plan}</p>
     </section>`).join("")}</div>
-  <div class="grid3">
-    ${feature("Consistent reviews","Every coach uses the same skills and scale.")}
-    ${feature("Progress you can show","A timeline of every review and what improved.")}
-    ${feature("Home training that sticks","Drills from the review, and who did them this week.")}
-    ${feature("Team chat & messages","A chat per team, plus private family messages.")}
-    ${feature("Simple onboarding","Coaches use your club code. Families ask to join.")}
-    ${feature("Private by design","Families only ever see their own child.")}
-  </div>
   <div class="card stack"><h2>For club directors</h2>
     <div class="grid2" style="gap:16px">
       <div class="stack" style="gap:6px"><h3>See the whole club</h3><p class="muted">Every team, coach and player in one list.</p></div>
@@ -3694,8 +3891,19 @@ const RECRUIT_EXAMPLE = {name:"Jordan Reyes", initials:"JR", clubLine:"Example F
   highlights:[{title:"ECNL Midwest conference all-conference", year:"2026"},{title:"Team captain", year:"2026"},{title:"High school all-district first team", year:"2025"}],
   stats:[{season:"2025–26", team:"U17 ECNL", games:24, goals:5, assists:11}],
   reference:{text:"Jordan controls the tempo of our games and is the first to organize the team when things get hard. A coachable, high-character player who will add value to a college program.", author:"Coach Rivera", title:"Director of Coaching, Example FC"}};
-function pageRecruiting(){
+function demoCollegeHtml(){
   const J = RECRUIT_EXAMPLE;
+  return demoBox("college", "Recruiting › Find players", "What a college coach sees", "College coaches search by class, position, division and academics.", `<div class="stack demo-profile"><div class="pcard"><div class="photo ph" style="width:96px;height:96px;font-size:2rem" aria-hidden="true">${esc(J.initials)}</div>
+        <div class="stack" style="gap:6px"><h2>${esc(J.name)}</h2><p class="muted">Class of ${esc(J.gradYear)} · ${esc(J.clubLine)} · Age ${J.age}</p>
+          <div class="chips">${J.positions.map((k,i) => posChip(k, i===0)).join("")}<span class="chip open-badge">Uncommitted</span>${J.divisions.map(d => `<span class="chip">${esc(d)}</span>`).join("")}</div></div></div>
+      <div class="facts">${J.facts.map(([k,v]) => `<div class="fact"><span class="small muted">${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
+      <div class="list">${J.highlights.map(h => `<div class="hl"><div class="row between"><b>🏆 ${esc(h.title)}</b><span class="small muted num">${esc(h.year)}</span></div></div>`).join("")}</div>
+      <div class="tbl-wrap"><table class="stats"><thead><tr><th>Season</th><th>Team</th><th class="num">GP</th><th class="num">G</th><th class="num">A</th></tr></thead><tbody>${J.stats.map(x => `<tr><td>${esc(x.season)}</td><td>${esc(x.team)}</td><td class="num">${x.games}</td><td class="num">${x.goals}</td><td class="num">${x.assists}</td></tr>`).join("")}</tbody></table></div>
+      <div class="vid"><div class="vlink" style="aspect-ratio:16/7">▶ 2026 season highlights</div></div>
+      <div class="ref reference"><blockquote>${esc(J.reference.text)}</blockquote><span class="small"><b>${esc(J.reference.author)}</b>, ${esc(J.reference.title)}</span></div></div>`,
+    demoLock("Families build the profile in minutes. College coaches join free.", "College coach? Join free", "college"));
+}
+function pageRecruiting(){
   return `<section class="page-hero stack"><span class="eyebrow">Recruiting</span>
     <h1>Get seen by the right coaches</h1>
     <p class="lead">One profile, three sections. Families choose who can find their player.</p></section>
@@ -3710,26 +3918,10 @@ function pageRecruiting(){
       <p>For new clubs, tryouts or guest playing. Under-16s show first name only.</p>
       <div><button type="button" class="btn sm" data-act="pickPortal" data-id="coach">Club coach? Sign in</button></div></div>
   </div>
-  <div class="grid2">
-    <div class="stack" style="gap:16px">
-      ${feature("Academics up front","Class, GPA, test scores and NCAA ID.")}
-      ${feature("The soccer details","Positions, league, foot and division interest.")}
-      ${feature("Highlights and video","Stats plus YouTube, Hudl or Veo links.")}
-      ${feature("Coach references","Written by club coaches, in their own words.")}
-      ${feature("You stay in control","Off by default. One switch per section.")}
-      ${feature("Free for coaches and scouts","Search, shortlist and message families.")}
-    </div>
-    <div class="card stack">
-      <div class="row between"><h3>What a college coach sees</h3><span class="pill warn">Example</span></div>
-      <div class="pcard"><div class="photo ph" style="width:96px;height:96px;font-size:2rem" aria-hidden="true">${esc(J.initials)}</div>
-        <div class="stack" style="gap:6px"><h2>${esc(J.name)}</h2><p class="muted">Class of ${esc(J.gradYear)} · ${esc(J.clubLine)} · Age ${J.age}</p>
-          <div class="chips">${J.positions.map((k,i) => posChip(k, i===0)).join("")}<span class="chip open-badge">Uncommitted</span>${J.divisions.map(d => `<span class="chip">${esc(d)}</span>`).join("")}</div></div></div>
-      <div class="facts">${J.facts.map(([k,v]) => `<div class="fact"><span class="small muted">${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
-      <div class="list">${J.highlights.map(h => `<div class="hl"><div class="row between"><b>🏆 ${esc(h.title)}</b><span class="small muted num">${esc(h.year)}</span></div></div>`).join("")}</div>
-      <div class="tbl-wrap"><table class="stats"><thead><tr><th>Season</th><th>Team</th><th class="num">GP</th><th class="num">G</th><th class="num">A</th></tr></thead><tbody>${J.stats.map(x => `<tr><td>${esc(x.season)}</td><td>${esc(x.team)}</td><td class="num">${x.games}</td><td class="num">${x.goals}</td><td class="num">${x.assists}</td></tr>`).join("")}</tbody></table></div>
-      <div class="vid"><div class="vlink" style="aspect-ratio:16/7">▶ 2026 season highlights</div></div>
-      <div class="ref reference"><blockquote>${esc(J.reference.text)}</blockquote><span class="small"><b>${esc(J.reference.author)}</b>, ${esc(J.reference.title)}</span></div>
-    </div>
+  ${demoIntro("See it in action", "What a college coach sees, and the switches a family uses. Example player, not a real person.")}
+  <div class="grid2 demo-pair">
+    ${demoCollegeHtml()}
+    ${demoRecSwitches()}
   </div>
   <div class="row cta-row">
     <button type="button" class="btn primary" data-act="pickPortal" data-id="family">Build a Recruitment Profile</button>
@@ -4926,7 +5118,7 @@ const EXAMPLE = {
      ratings:{first_touch:4,passing:4,shooting:2,dribbling:3,physicality:3,handling_speed:3,separation_speed:3,positional_awareness:4,decision_making:3,defending:3,tactical_understanding:3,communication:3,coachability:5,weak_foot:2,skill_moves:3,sprint_speed:3,stamina:3,vision:4,attitude:5},
      strengths:["Scanning","Passing range"], improve:["Finishing","Weak foot"], note:""},
     {date:"2026-11-07", coachName:"Coach Rivera", baseline:"age", summary:"Now dictating the tempo in midfield. Next step: arrive in the box and shoot with confidence.",
-     ratings:{first_touch:4,passing:5,shooting:3,dribbling:3,physicality:3,handling_speed:3,separation_speed:3,positional_awareness:4,decision_making:4,defending:3,tactical_understanding:4,communication:4,coachability:5,weak_foot:3,skill_moves:3,sprint_speed:3,stamina:4,vision:5,attitude:5},
+     ratings:{first_touch:4,passing:5,shooting:3,dribbling:3,physicality:3,handling_speed:4,separation_speed:3,positional_awareness:4,decision_making:4,defending:3,tactical_understanding:4,communication:4,coachability:5,weak_foot:3,skill_moves:3,sprint_speed:3,stamina:4,vision:5,attitude:5},
      strengths:["Passing range","Scanning","Communication"], improve:["Finishing","Weak foot","Staying goal-side"],
      note:"Gray, your range of passing has been the best in the group this month, and you're talking much more to organise the midfield. To take the next step:\n1. When the shooting window opens, take it instead of looking for one more pass.\n2. Keep working your left foot so defenders can't force you back inside.\n3. When we lose the ball, get goal-side first, then press.\nGreat attitude every session. Keep it up."}
   ],

@@ -55,6 +55,9 @@ Anything marked `translate="no"` (like the NextPass logo) is never translated.
 **Not sure which database updates you've run?** Run `supabase/all_updates.sql` once in the SQL Editor. It contains every update (002 to 034), is safe whatever state your database is in, and can be run again any time. If Supabase warns about a "destructive operation", click "Run this query": it only removes old, unused parts.
 Existing database: run any migration you haven't run yet. They're all safe to run more than once.
 
+## Demos on the public pages
+Before someone signs in, the feature pages show one or two screens from the app filled with example data (the `demo*` functions in app.js): How it works (a coach review and the family's week), Home Drills (two free drills and drills picked from a review), Team Drills (two sample drills and the session planner), Clubs & Teams (the team page and Tactics) and Recruiting (what a college coach sees and the family's switches). The buttons work on screen but save nothing. The full drill libraries only show once someone is signed in.
+
 ## Paywall
 Drill instructions live in the `drill_steps` table (migration 005). Coaches, families on a club's team (every club plan includes Home Drills and Recruiting)
 and families with Full Access ($4.99/month) can read them. Two free sample drills keep their steps in `app.js`.

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="46">
+<html lang="en" data-i18nv="47">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1739,6 +1739,52 @@ div.tac-saved-row > .row{flex-wrap:wrap;gap:6px}
 /* status labels: one set everywhere: green done, orange needs action, red problem */
 .pill{border-radius:4px;font-weight:700}
 td .pill.bad{background:var(--warn-soft);color:var(--warn)}
+/* demos on the public pages: real screens with example data */
+.demo-intro{gap:4px;margin-top:8px}
+.demo-intro h2,.demo-intro p{margin:0}
+.card.demo{padding:0;overflow:hidden;display:flex;flex-direction:column;border-top-width:1px}
+.demo-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--kit-navy,#14213a);color:#dfe6f1;padding:9px 16px;font-size:.82rem;font-weight:600}
+.demo-app{font-weight:800;color:#fff}
+.demo-tag{flex:none;background:#c4471c;color:#fff;border-radius:999px;padding:2px 10px;font-size:.74rem;font-weight:700}
+.demo-in{padding:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;flex:1;align-content:start;min-width:0}
+.demo-profile .vlink{aspect-ratio:16/5 !important}
+.demo-in .stack > *,.demo-in .tbl-wrap{min-width:0;max-width:100%}
+.demo-h{font-size:1.2rem;margin:0}
+.demo-lock{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 18px;border-top:1px dashed var(--line);background:var(--chip)}
+.demo-lock p{margin:0;max-width:56ch}
+.demo-pair{align-items:stretch}
+.demo-rates{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+.demo-rates li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.demo-rates li > span:first-child{margin-right:auto;font-weight:600;font-size:.9rem}
+.demo-note{display:grid;gap:2px;margin:0;padding:10px 12px;border-radius:10px;background:var(--blue-soft);border-left:3px solid var(--blue)}
+.demo-plan{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.demo-plan li{display:grid;grid-template-columns:7.2rem minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.demo-plan .pill{justify-self:start}
+.demo-tac{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start}
+.demo-board .tac-svg{max-height:none}
+.demo-tiles .tile{padding:14px}
+.demo-tiles .big{font-size:1.9rem}
+.demo-hl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.demo-hl > div{display:grid;gap:2px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--chip)}
+.demo-hl > div > span:first-child{font-size:1.3rem;line-height:1.2}
+.demo-sw{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.demo-switches{gap:0}
+.sw{flex:none;position:relative;width:50px;height:30px;padding:0;border-radius:999px;border:1px solid var(--input-line);background:var(--input-bg);cursor:pointer}
+.sw span{position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:#7d8aa0}
+.sw[aria-checked="true"]{background:#16449a;border-color:#16449a}
+.sw[aria-checked="true"] span{transform:translateX(20px);background:#fff}
+.sw:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.sw span{transition:transform .15s}}
+.demo-who{margin:4px 0 6px}
+.demo-rest{border-style:dashed}
+.demo-rest p{margin:0}
+@media (max-width:760px){
+  .demo-tac{grid-template-columns:minmax(0,1fr)}
+  .demo-board{max-width:360px;width:100%;margin:0 auto}
+  .demo-rates{grid-template-columns:minmax(0,1fr)}
+  .demo-plan li{grid-template-columns:minmax(0,1fr)}
+  .demo-hl{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 <script>/* Spanish: hide the page for a moment while the translations load (i18n.js) */
 try { if(localStorage.getItem("np-lang") === "es"){ document.documentElement.classList.add("i18n-wait"); document.documentElement.lang = "es"; } } catch(_){}</script>
