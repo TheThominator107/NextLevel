@@ -237,7 +237,43 @@ function readInviteHash(h){
 const FIELD_POSITIONS = [["GK","Goalkeeper"],["RB","Right Back"],["LB","Left Back"],["CB","Center Back"],["RWB","Right Wingback"],["LWB","Left Wingback"],["CDM","Center Defensive Mid"],["CM","Center Mid"],["CAM","Attacking Mid"],["LM","Left Mid"],["RM","Right Mid"],["RW","Right Wing"],["LW","Left Wing"],["CF","Center Forward"],["ST","Striker"]];
 const OLD_POSITIONS = {WB:"Wingback"}; /* positions saved before the list changed */
 const positionLabel = k => (FIELD_POSITIONS.find(x => x[0] === k) || [k, OLD_POSITIONS[k] || k])[1];
-const posChip = (k, main) => `<span class="chip${main?" str":""}" title="${esc(positionLabel(k))}">${esc(k)}${main?" · main":""}</span>`;
+const posChip = (k, main) => `<span class="chip${main?" str":""}" title="${esc(positionLabel(k))}">${esc(k)}${main?" · primary":""}</span>`;
+/* every player has a primary position and up to two secondary positions (primary first) */
+const POS_CODES = new Set(FIELD_POSITIONS.map(x => x[0]));
+const POS_MAX = 3;
+const cleanPos = list => (list || []).filter((k, i, a) => POS_CODES.has(k) && a.indexOf(k) === i).slice(0, POS_MAX);
+/* the coach's positions live on the player row as "CM,CAM,CDM"; older rows hold a broad group like "Midfielder" */
+const coachPos = p => cleanPos(String((p && p.position) || "").split(",").map(x => x.trim()));
+const familyPos = pid => cleanPos((profileFor(pid) || {}).positions);
+/* positions suggested by the latest review's traits, one code per recommended position, best first */
+function reviewPosCodes(pid, have = []){
+  const R = recommendedPositions(pid);
+  if(!R) return [];
+  if(R.gk) return have.includes("GK") ? [] : ["GK"];
+  const out = [];
+  for(const g of R.list){ const c = g.codes.find(k => !have.includes(k) && !out.includes(k)); if(c) out.push(c); }
+  return out;
+}
+/* what the app shows: the coach's positions, else the family's, topped up from the latest review */
+function playerPositions(p){
+  const coach = coachPos(p), fam = familyPos(p.id);
+  let codes = coach.length ? coach.slice() : fam.slice();
+  const src = coach.length ? "coach" : fam.length ? "family" : "";
+  if(!codes.length && p.position === "Goalkeeper") codes = ["GK"];
+  const set = codes.length;
+  if(codes.length < POS_MAX && codes[0] !== "GK") codes = codes.concat(reviewPosCodes(p.id, codes).filter(k => !(codes.length && k === "GK"))).slice(0, POS_MAX);
+  return {codes, primary:codes[0] || "", secondary:codes.slice(1), src, set};
+}
+/* three selects: primary, then two secondary positions */
+function posFields(px, cur = [], o = {}){
+  const opts = (sel, none) => `<option value="">${none}</option>` + FIELD_POSITIONS.map(([k, l]) => `<option value="${k}" ${sel === k ? "selected" : ""}>${k} – ${l}</option>`).join("");
+  return `<div class="pos-fields">
+    <label class="f" for="${px}-pos0">Primary position<select id="${px}-pos0" name="pos0"${o.required ? " required" : ""}>${opts(cur[0] || "", o.required ? "Choose…" : "Not set")}</select></label>
+    <label class="f" for="${px}-pos1">Secondary position 1<select id="${px}-pos1" name="pos1">${opts(cur[1] || "", "None")}</select></label>
+    <label class="f" for="${px}-pos2">Secondary position 2<select id="${px}-pos2" name="pos2">${opts(cur[2] || "", "None")}</select></label>
+  </div>`;
+}
+const readPos = fd => cleanPos(["pos0", "pos1", "pos2"].map(n => fd.get(n) || ""));
 const VIS = {
   public:{label:"Public",cls:"good",icon:"🌐",help:"Anyone with the link sees the Recruitment Profile: photo, positions, academics, recruiting details, career highlights, stats, highlight videos, club history and coach references. Made for college coaches."},
   private:{label:"Private",cls:"plain",icon:"🔒",help:"Anyone with the link only sees the player's name, club and age. Everything else stays with your family and coaches."}
@@ -385,7 +421,9 @@ const clubNameOf = p => (clubOf(p) || {}).name || "";
 /* a current club that isn't on NextPass, from the profile's club history */
 const outsideClub = pr => ((pr && pr.history || []).find(h => h.to === "Present") || {}).club || "";
 /* the coach's position, or the family's main position */
-const posText = p => p.position && p.position !== "Not set" ? p.position : (((profileFor(p.id) || {}).positions || [])[0] ? positionLabel(profileFor(p.id).positions[0]) : "");
+/* the roster line: primary in bold, then the secondary positions */
+const posLine = p => { const P = playerPositions(p); return P.codes.length ? P.codes.map((k, i) => i ? esc(k) : `<b title="Primary position">${esc(k)}</b>`).join(" · ") : p.position && p.position !== "Not set" && !p.position.includes(",") ? esc(p.position) : `<span class="muted">No positions</span>`; };
+const posText = p => { const P = playerPositions(p); return P.codes.length ? P.codes.join(" · ") : p.position && p.position !== "Not set" && !p.position.includes(",") ? p.position : ""; };
 const pendingFor = pid => (S.requests || []).find(r => r.playerId === pid && r.status === "pending");
 const pendingRequests = () => (S.requests || []).filter(r => r.status === "pending");
 const isCollege = () => !!(S.me && S.me.role === "college");
@@ -972,7 +1010,7 @@ function rosterView(){
     const wk = as.reduce((s,a)=>s+Math.min(doneThisWeek(a),a.perWeek||3),0), wt = as.reduce((s,a)=>s+(a.perWeek||3),0);
     const d = (o!=null && po!=null) ? o - po : null;
     return `<tr data-act="open" data-id="${esc(p.id)}" tabindex="0">
-      <td><div class="pname">${esc(p.name)}</div><div class="small muted">${esc(posText(p))}</div></td>
+      <td><div class="pname">${esc(p.name)}</div><div class="small muted">${posLine(p)}</div></td>
       <td>${bestFitHtml(p.id)}</td>
       <td>${esc(teamName(p.teamId))}</td>
       <td>${lvlHtml(o, "score-word")} ${d!=null?deltaHtml(d):""}</td>
@@ -995,6 +1033,7 @@ function rosterView(){
   ${inviteCard(team)}
   ${team ? hlGallery(team.id, {limit:12}) : ""}
   <div class="card stack">
+    ${posFillHtml(players)}
     ${players.length ? `<div class="tbl-wrap"><table>
       <thead><tr><th>Player</th><th>Best fit</th><th>Team</th><th>Overall</th><th>Last review</th><th>Home drills this week</th><th>Status</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`
@@ -1125,21 +1164,50 @@ function bestFitHtml(pid){
   return `<div>${esc(g.label)}</div><div class="small muted">${esc(g.codes.join(" · "))}</div>`;
 }
 function positionsCard(p, fam){
-  const R = recommendedPositions(p.id), main = ((profileFor(p.id) || {}).positions || [])[0];
-  const head = `<h2>Recommended positions</h2>`;
-  if(!R) return `<div class="card stack">${head}<p class="muted small">${fam ? "Recommended positions will show after your coach's first review." : "Recommended positions will show after the first review."}</p></div>`;
-  const from = `<p class="small muted">From the traits in ${R.last.coachName ? esc(R.last.coachName) + "'s" : "the coach's"} latest review (${fmtDate(R.last.date)}).${main ? ` Listed position: ${esc(positionLabel(main))} (${esc(main)}).` : ""}</p>`;
-  if(R.gk) return `<div class="card stack">${head}${from}<ol class="rp-list"><li><div class="row between"><b>Goalkeeper</b><span class="pill good">Best fit</span></div><span class="small muted">GK · reviewed as a keeper</span></li></ol></div>`;
-  if(!R.list.length) return `<div class="card stack">${head}${from}<p class="muted small">Not enough traits rated yet to recommend a position.</p></div>`;
-  const names = ks => ks.map(k => SKILL_LABEL[k] || k).join(", ");
-  return `<div class="card stack">${head}${from}
-    <ol class="rp-list">${R.list.slice(0, 3).map((g, i) => `<li>
+  const R = recommendedPositions(p.id), P = playerPositions(p), staff = !fam && isStaff();
+  const row = (k, i) => `<li><span class="pos-role">${i === 0 ? "Primary" : "Secondary"}</span><span><b>${esc(positionLabel(k))}</b> <span class="small muted">${esc(k)}</span></span>${i >= P.set ? `<span class="pill plain">Suggested</span>` : ""}</li>`;
+  const fp = familyPos(p.id), differs = P.src === "coach" && fp.length && fp.join(",") !== P.codes.join(",");
+  const note = [P.src === "coach" ? "Set by the coach." : P.src === "family" ? "From the player's profile." : "", P.set < P.codes.length ? "Suggested positions come from the latest review." : "",
+    differs ? `The player profile lists ${fp.join(", ")}.` : ""].filter(Boolean).join(" ");
+  const keep = staff && P.codes.length && (P.src !== "coach" || P.set < P.codes.length);
+  const posBlock = `<div class="stack" style="gap:8px"><h2>Positions</h2>
+    ${P.codes.length ? `<ul class="pos-list">${P.codes.map(row).join("")}</ul>${note ? `<p class="small muted">${note}</p>` : ""}`
+      : `<p class="small muted">${fam ? "No positions yet. Add a primary and two secondary positions on the player profile, or they'll be suggested after your coach's first review." : "No positions yet. Set a primary and two secondary positions, or they'll be suggested after the first review."}</p>`}
+    ${staff ? `<div class="row"><button type="button" class="btn sm${keep ? "" : " primary"}" data-act="modal" data-m="editPlayer" data-player="${esc(p.id)}">${P.src === "coach" ? "Change positions" : "Set positions"}</button>${keep ? `<button type="button" class="btn sm primary" data-act="keepPos" data-id="${esc(p.id)}">Keep these positions</button>` : ""}</div>` : ""}
+  </div>`;
+  const head = `<h3 class="rp-h">Recommended positions</h3>`;
+  let rec;
+  if(!R) rec = `${head}<p class="muted small">${fam ? "Recommended positions will show after your coach's first review." : "Recommended positions will show after the first review."}</p>`;
+  else {
+    const from = `<p class="small muted">From the traits in ${R.last.coachName ? esc(R.last.coachName) + "'s" : "the coach's"} latest review (${fmtDate(R.last.date)}).</p>`;
+    const names = ks => ks.map(k => SKILL_LABEL[k] || k).join(", ");
+    rec = R.gk ? `${head}${from}<ol class="rp-list"><li><div class="row between"><b>Goalkeeper</b><span class="pill good">Best fit</span></div><span class="small muted">GK · reviewed as a keeper</span></li></ol>`
+      : !R.list.length ? `${head}${from}<p class="muted small">Not enough traits rated yet to recommend a position.</p>`
+      : `${head}${from}<ol class="rp-list">${R.list.slice(0, 3).map((g, i) => `<li>
       <div class="row between"><b>${esc(g.label)}</b><span class="row" style="gap:6px">${i === 0 ? `<span class="pill good">Best fit</span>` : ""}${lvlHtml(g.avg)}</span></div>
       <span class="small muted">${g.codes.map(esc).join(" · ")}</span>
       <div class="bar" aria-hidden="true"><i style="width:${Math.round(g.avg / 5 * 100)}%"></i></div>
       ${g.strong.length ? `<span class="small"><b>Strong:</b> ${esc(names(g.strong))}</span>` : ""}${g.work.length ? `<span class="small"><b>To work on:</b> ${esc(names(g.work))}</span>` : ""}
-    </li>`).join("")}</ol>
-  </div>`;
+    </li>`).join("")}</ol>`;
+  }
+  return `<div class="card stack">${posBlock}<div class="stack rp-sec">${rec}</div></div>`;
+}
+/* the team page: players without positions set by a coach */
+function posFillHtml(players){
+  if(!isStaff()) return "";
+  const can = players.filter(p => playerPositions(p).codes.length > coachPos(p).length);
+  const none = players.filter(p => !coachPos(p).length && !playerPositions(p).codes.length).length;
+  S._posFill = can.map(p => p.id);
+  if(!can.length && !none) return "";
+  const n = can.length;
+  return `<div class="pos-fill"><div class="stack" style="gap:4px">
+    ${n ? `<p class="small"><b>${n === 1 ? "1 player doesn't have a primary and two secondary positions set yet." : `${n} players don't have a primary and two secondary positions set yet.`}</b> Fill them in from each player's profile and latest review, then change any of them with Edit.</p>` : ""}
+    ${none ? `<p class="small muted">${none === 1 ? "1 player has no positions or review yet." : `${none} players have no positions or review yet.`} Open the player and choose Set positions.</p>` : ""}
+  </div>${n ? `<button type="button" class="btn sm primary" data-act="fillPos">Fill in positions</button>` : ""}</div>`;
+}
+/* coaches: save the positions shown (from the profile or the latest review) for the team */
+async function setCoachPos(list){
+  return save(() => Promise.all(list.map(p => S.db.doc("players/" + p.id).update({position:playerPositions(p).codes.join(",")}))));
 }
 function playerDetail(p, mode){
   const fam = mode !== "staff";
@@ -1234,9 +1302,8 @@ function playerSetupFields(px){
   return `<label class="f" for="${px}-player">Player's name<input type="text" id="${px}-player" name="player" required maxlength="60" placeholder="e.g. Leo Brandt"></label>
     <label class="f" for="${px}-dob">Date of birth<input type="date" id="${px}-dob" name="dob" required min="1990-01-01" max="${today}"></label>
     <p class="small muted" style="margin-top:-8px">Only you and your club's coaches see the date. Profiles and requests show the age.</p>
-    <label class="f" for="${px}-main">Main position<select id="${px}-main" name="main" required><option value="">Choose…</option>${FIELD_POSITIONS.map(([k,l]) => `<option value="${k}">${k} – ${l}</option>`).join("")}</select></label>
-    <fieldset class="plain"><legend class="small"><b>Other positions</b> <span class="muted">(optional)</span></legend>
-      <div class="chips">${FIELD_POSITIONS.map(([k,l],i) => `<label class="chipbox" title="${l}"><input type="checkbox" name="pos" value="${k}" id="${px}-pos-${i}"><span>${k}</span></label>`).join("")}</div></fieldset>
+    ${posFields(px, [], {required:true})}
+    <p class="small muted" style="margin-top:-8px">The primary position is where your player plays most. Add up to two secondary positions.</p>
     <label class="f" for="${px}-bio">Short bio<textarea id="${px}-bio" name="bio" required maxlength="300" rows="3" placeholder="e.g. Two-footed center mid who loves to switch the play. Trains 3 times a week."></textarea></label>
     <div class="photo-pick"><div class="photo ph" id="${px}-photo-prev" aria-hidden="true">📷</div>
       <div class="stack" style="gap:4px"><label class="btn sm" for="${px}-photo">Add profile picture</label><input type="file" id="${px}-photo" name="photo" accept="image/jpeg,image/png,image/webp,image/gif" data-preview="${px}-photo-prev" hidden><span class="small muted">Optional. You can add or change it later.</span></div></div>
@@ -1296,7 +1363,7 @@ async function createPlayerFromForm(fd, form, parentName){
   const other = String(fd.get("otherClub") || "").trim();
   if(mode === "search" && !tid){ toast("Search for your club and tap your team, or choose one of the other club options.", true); const q = form.querySelector('[data-input="clubSearch"]'); if(q) q.focus(); return null; }
   if(mode === "other" && !other){ toast("Type your club's name.", true); form.querySelector('[name="otherClub"]').focus(); return null; }
-  const main = fd.get("main"), positions = [main, ...fd.getAll("pos").filter(k => k !== main)].slice(0, 6);
+  const positions = readPos(fd);
   const fileIn = form.querySelector('input[type="file"][name="photo"]'), file = fileIn && fileIn.files && fileIn.files[0];
   let pid;
   try {
@@ -1391,7 +1458,7 @@ function profileHtml(p, opts){
   const pr = profileFor(p.id) || (opts.pub ? opts.pub.profile : null) || {};
   const ed = !!opts.editable, staff = !!opts.staff, pub = !!opts.pub;
   const vis = VIS[visOf(pr)];
-  const positions = pr.positions || [], strengths = pr.strengths || [];
+  const positions = cleanPos(pr.positions), strengths = pr.strengths || [];
   const history = (pr.history || []).slice().sort((a,b) => (b.to==="Present"?9999:+b.to||0) - (a.to==="Present"?9999:+a.to||0) || (+b.from||0) - (+a.from||0));
   const videos = pr.videos || [];
   const allComments = pub ? opts.pub.refs : S.comments.filter(c => c.playerId === p.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -1455,7 +1522,7 @@ function recruitHtml(p, opts){
   /* which recruiting section this view is for; coaches see the youth section for under-16s */
   const sec = SECTION_KEYS.includes(opts.section) ? opts.section : (!pub && staff && !adult ? "youth" : "college");
   const X = (sec === "college" ? R : R[sec]) || {}, who = SECTIONS[sec].who, Who = who[0].toUpperCase() + who.slice(1);
-  const positions = pr.positions || [], strengths = pr.strengths || [];
+  const positions = cleanPos(pr.positions), strengths = pr.strengths || [];
   const history = (pr.history || []).slice().sort((a,b) => (b.to==="Present"?9999:+b.to||0) - (a.to==="Present"?9999:+a.to||0) || (+b.from||0) - (+a.from||0));
   const videos = pr.videos || [];
   const allComments = pub ? opts.pub.refs : S.comments.filter(c => c.playerId === p.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -1658,7 +1725,7 @@ function scoutChips(r, sec){
   const extra = sec === "pro" ? `${pro.status ? `<span class="chip ${pro.status === "Under contract" ? "str" : "open-badge"}">${esc(pro.status)}</span>` : ""}${(pro.levels || []).map(d => `<span class="chip">${esc(d)}</span>`).join("")}${pro.trials ? `<span class="chip">Open to trials</span>` : ""}`
     : sec === "youth" ? `${(yo.looking || []).map(d => `<span class="chip open-badge">${esc(d)}</span>`).join("")}${(yo.levels || []).map(d => `<span class="chip">${esc(d)}</span>`).join("")}`
     : `${r.committed ? `<span class="chip str">✅ Committed${r.committedTo ? " to " + esc(r.committedTo) : ""}</span>` : `<span class="chip open-badge">Uncommitted</span>`}${(r.divisions || []).map(d => `<span class="chip">${esc(d)}</span>`).join("")}`;
-  return `${(r.positions || []).slice(0,4).map((k,i) => posChip(k, i===0)).join("")}${extra}${r.videos ? `<span class="chip">🎥 ${r.videos}</span>` : ""}${r.highlights ? `<span class="chip">🏆 ${r.highlights}</span>` : ""}`;
+  return `${cleanPos(r.positions).map((k,i) => posChip(k, i===0)).join("")}${extra}${r.videos ? `<span class="chip">🎥 ${r.videos}</span>` : ""}${r.highlights ? `<span class="chip">🏆 ${r.highlights}</span>` : ""}`;
 }
 const viewBtn = (r, sec) => sec === "youth" ? `<button class="btn sm" data-act="youthOpen" data-player="${esc(r.playerId)}">View profile</button>` : r.slug ? `<a class="btn sm" href="#profile-${esc(r.slug)}">View profile</a>` : "";
 function scoutCard(r){
@@ -1726,7 +1793,7 @@ function shortlistHtml(){
       <div class="scout-top">${scoutPhoto(x)}
         <div class="stack" style="gap:2px;min-width:0"><b class="scout-name">${esc(x.name)}</b>
           ${x.shared ? `<span class="small muted">${scoutMeta(x, sec).map(esc).join(" · ")}</span>
-          <div class="chips">${(x.positions || []).slice(0,4).map((k,i) => posChip(k, i===0)).join("")}${x.committed ? `<span class="chip str">✅ Committed</span>` : ""}</div>`
+          <div class="chips">${cleanPos(x.positions).map((k,i) => posChip(k, i===0)).join("")}${x.committed ? `<span class="chip str">✅ Committed</span>` : ""}</div>`
           : `<span class="small muted">${SCOUT_COPY[sec].hidden}</span>`}
           <span class="small muted">Added ${esc(relDays(new Date(x.createdAt).toLocaleDateString("en-CA")).toLowerCase())}${x.contacted ? " · You sent a message" : ""}</span>
         </div>
@@ -2295,8 +2362,9 @@ const MODALS = {
     <p class="small muted">${p.birthDate ? "Born " + esc(fmtDob(p.birthDate)) + ". " : p.birthYear ? "Born " + esc(p.birthYear) + ". " : ""}The family manages the name, date of birth and profile.</p>
     <div class="grid2" style="gap:14px">
       <label class="f" for="e-team">Team<select id="e-team" name="teamId">${teamOptions(p.teamId)}</select></label>
-      <label class="f" for="e-pos">Position<select id="e-pos" name="position">${POSITIONS.map(x=>`<option ${x===p.position?"selected":""}>${x}</option>`).join("")}</select></label>
     </div>
+    ${(() => { const P = playerPositions(p); return `<fieldset class="plain"><legend><b>Positions</b></legend>${posFields("e", P.codes)}
+      <p class="small muted"><span>${P.src === "coach" ? (P.set < P.codes.length ? "The empty spots are filled in from the latest review." : "") : P.src === "family" ? (P.set < P.codes.length ? "Filled in from the family's profile and the latest review." : "Filled in from the family's profile.") : P.codes.length ? "Filled in from the latest review." : ""}</span> <span>Save to set them for your team. The family's own profile doesn't change.</span></p></fieldset>`; })()}
     <div class="row between"><div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div><button class="btn danger" type="button" data-act="removeFromClub" data-id="${esc(p.id)}">Remove from club</button></div>
     <p class="small muted">Removing takes ${esc(p.name)} off your roster. The family keeps the profile and past reviews; your club loses access.</p></form>`; },
   review: (ds) => {
@@ -2304,7 +2372,7 @@ const MODALS = {
     const rs = reviewsFor(p.id), last = rs[rs.length-1];
     const chips = (name, sel) => `<div class="chips">${TAGS.map((t,i)=>`<label class="chipbox"><input type="checkbox" name="${name}" value="${esc(t)}" id="${name}-${i}" ${sel.includes(t)?"checked":""}><span>${esc(t)}</span></label>`).join("")}</div>`;
     const lastForm = last ? reviewForm(last) : null;
-    const form = lastForm || (p.position === "Goalkeeper" ? "gk" : "field");
+    const form = lastForm || (p.position === "Goalkeeper" || playerPositions(p).primary === "GK" ? "gk" : "field");
     const sliderSet = f => { let g = "", out = "";
       for(const s of skillsFor(f)){
         if(s.group!==g){ g=s.group; out += `<div class="rgroup">${g}</div>`; }
@@ -2372,15 +2440,15 @@ const MODALS = {
     ${playerSetupFields("ac")}
     <div class="row"><button class="btn primary" type="submit">Add player</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`,
   editMine: ds => { const p = S.players.find(x => x.id === ds.player); if(!p) return "<p>Player not found.</p>";
-    const [fn, ln] = splitName(p.name), pr = profileFor(p.id) || {}, main = (pr.positions || [])[0] || "";
+    const [fn, ln] = splitName(p.name), pr = profileFor(p.id) || {};
     return `<h2>Edit ${esc(p.name)}</h2><form data-form="editMine" data-id="${esc(p.id)}" class="stack">
     <div class="grid2" style="gap:14px">
       <label class="f" for="em-first">Player's first name<input type="text" id="em-first" name="first" required maxlength="30" value="${esc(fn)}"></label>
       <label class="f" for="em-last">Player's last name<input type="text" id="em-last" name="last" maxlength="29" value="${esc(ln)}"></label></div>
     <label class="f" for="em-dob">Date of birth<input type="date" id="em-dob" name="dob" min="1990-01-01" max="${new Date().toLocaleDateString("en-CA")}" value="${esc(p.birthDate||"")}"></label>
     <div class="grid2" style="gap:14px">
-      <label class="f" for="em-pos">Main position<select id="em-pos" name="main"><option value="">Not set</option>${FIELD_POSITIONS.map(([k,l]) => `<option value="${k}" ${main===k?"selected":""}>${k} – ${l}</option>`).join("")}</select></label>
       <label class="f" for="em-foot">Stronger foot<select id="em-foot" name="foot">${["","Right","Left","Both"].map(f => `<option value="${f}" ${(pr.foot||"")===f?"selected":""}>${f||"Not set"}</option>`).join("")}</select></label></div>
+    ${posFields("em", cleanPos(pr.positions))}
     <p class="small muted">More about ${esc(fn || "your player")}, like strengths, a bio and highlights, is under Player profile.</p>
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`; },
   opp: ds => {
@@ -2414,9 +2482,8 @@ const MODALS = {
     const pr = profileFor(p.id) || {}, pos = pr.positions || [], str = pr.strengths || [];
     const custom = str.filter(t => !TAGS.includes(t)).join(", ");
     return `<h2>${esc(p.name)}: about</h2><form data-form="about" data-id="${esc(p.id)}">
-      <div class="stack" style="gap:6px"><b>Positions</b><span class="small muted">Tick every position you play. Your main one goes first.</span>
-        <label class="f" for="ab-main" style="max-width:340px">Main position<select id="ab-main" name="main"><option value="">Choose…</option>${FIELD_POSITIONS.map(([k,l])=>`<option value="${k}" ${pos[0]===k?"selected":""}>${k} – ${l}</option>`).join("")}</select></label>
-        <div class="chips">${FIELD_POSITIONS.map(([k,l],i)=>`<label class="chipbox" title="${l}"><input type="checkbox" name="pos" value="${k}" id="ab-pos-${i}" ${pos.includes(k)?"checked":""}><span>${k}</span></label>`).join("")}</div></div>
+      <div class="stack" style="gap:6px"><b>Positions</b><span class="small muted">The primary position is where you play most. Add up to two secondary positions.</span>
+        ${posFields("ab", cleanPos(pos))}</div>
       <label class="f" for="ab-foot" style="max-width:220px">Stronger foot<select id="ab-foot" name="foot">${["","Right","Left","Both"].map(f=>`<option value="${f}" ${pr.foot===f?"selected":""}>${f||"Not set"}</option>`).join("")}</select></label>
       <div class="stack" style="gap:6px"><b>Strengths</b><div class="chips">${TAGS.map((t,i)=>`<label class="chipbox"><input type="checkbox" name="str" value="${esc(t)}" id="ab-str-${i}" ${str.includes(t)?"checked":""}><span>${esc(t)}</span></label>`).join("")}</div>
         <input type="text" name="strOther" id="ab-str-other" value="${esc(custom)}" placeholder="Other strengths, separated by commas" aria-label="Other strengths"></div>
@@ -2787,7 +2854,8 @@ const FORMS = {
   },
   editPlayer: async (fd, form) => {
     closeModal();
-    await save(() => S.db.doc("players/" + form.dataset.id).update({teamId:fd.get("teamId"), position:fd.get("position")}), "Saved");
+    const pos = readPos(fd);
+    await save(() => S.db.doc("players/" + form.dataset.id).update({teamId:fd.get("teamId"), position:pos.length ? pos.join(",") : "Not set"}), "Saved");
   },
   review: async (fd, form) => {
     const f = fd.get("form") === "gk" ? "gk" : "field";
@@ -2838,8 +2906,7 @@ const FORMS = {
   },
   about: async (fd, form) => {
     const p = S.players.find(x=>x.id===form.dataset.id); if(!p) return;
-    const main = fd.get("main");
-    let pos = fd.getAll("pos"); if(main){ pos = [main].concat(pos.filter(x => x !== main)); }
+    const pos = readPos(fd);
     const extra = String(fd.get("strOther")||"").split(",").map(x=>x.trim()).filter(Boolean).slice(0,8);
     const strengths = Array.from(new Set(fd.getAll("str").concat(extra)));
     closeModal();
@@ -3457,6 +3524,12 @@ function pageTeamDrills(){
   <div class="dgrid tdgrid">${list.map(card).join("")}</div>
   <div class="card stack callout"><h2>Plan a practice in minutes</h2><p>Pick a team and the session planner suggests drills for what your players' reviews flagged.</p>${cta("Start as a coach","Sign up as a parent or player")}</div>`;
 }
+/* positions: save the ones shown for the team (see setCoachPos) */
+ACTS.keepPos = async ds => { const p = S.players.find(x => x.id === ds.id); if(!p) return; if(await setCoachPos([p])) toast("Positions saved"); };
+ACTS.fillPos = async () => {
+  const list = (S._posFill || []).map(id => S.players.find(x => x.id === id)).filter(Boolean);
+  if(list.length && await setCoachPos(list)) toast(list.length === 1 ? "Positions saved for 1 player" : `Positions saved for ${list.length} players`);
+};
 /* ---------- demos on the public pages ----------
    Before signing in, each feature page shows one or two screens from the app filled with
    example data, and keeps the rest (the full drill libraries) for people with an account.
@@ -3573,9 +3646,9 @@ ACTS.demoFocus = ds => { S.demoFocus = ds.id; S.demoFromTac = null; demoRender(`
 
 /* Clubs & Teams: the team page and the Tactics board */
 const DEMO_ROSTER = [
-  {name:"Gray Patchett", pos:"CM · CAM", fit:["Center Mid","CM"], lvl:4, d:1, last:"4 days ago", wk:"2 of 3", st:["good","Up to date"]},
-  {name:"Leo Martin", pos:"RW", fit:["Winger","RW · LW"], lvl:4, d:0, last:"4 days ago", wk:"3 of 3", st:["good","Up to date"]},
-  {name:"Sam Okafor", pos:"CB", fit:["Center Back","CB"], lvl:3, d:1, last:"11 days ago", wk:"1 of 3", st:["good","Up to date"]},
+  {name:"Gray Patchett", pos:"CM · CAM · CDM", fit:["Center Mid","CM"], lvl:4, d:1, last:"4 days ago", wk:"2 of 3", st:["good","Up to date"]},
+  {name:"Leo Martin", pos:"RW · LW · ST", fit:["Winger","RW · LW"], lvl:4, d:0, last:"4 days ago", wk:"3 of 3", st:["good","Up to date"]},
+  {name:"Sam Okafor", pos:"CB · RB · CDM", fit:["Center Back","CB"], lvl:3, d:1, last:"11 days ago", wk:"1 of 3", st:["good","Up to date"]},
   {name:"Kai Dunn", pos:"GK", fit:["Goalkeeper","GK"], lvl:3, d:0, last:"5 weeks ago", wk:"0 of 2", st:["warn","Review due"]}];
 function demoTeamHtml(){
   const g = demoPositions(demoReviews()[0])[0];
@@ -3887,7 +3960,7 @@ ACTS.contactTopic = ds => { S.contactTopic = ds.id; location.hash = "contact"; }
 /* a made-up 17-year-old for the public Recruiting page */
 const RECRUIT_EXAMPLE = {name:"Jordan Reyes", initials:"JR", clubLine:"Example FC · U17 ECNL", gradYear:"2027", age:17,
   facts:[["GPA","3.7"],["SAT / ACT","SAT 1310"],["Height","5'10\""],["Stronger foot","Left"],["Club league","ECNL"],["Intended major","Kinesiology"]],
-  positions:["CDM","CM"], divisions:["NCAA D1","NCAA D2"],
+  positions:["CDM","CM","CAM"], divisions:["NCAA D1","NCAA D2"],
   highlights:[{title:"ECNL Midwest conference all-conference", year:"2026"},{title:"Team captain", year:"2026"},{title:"High school all-district first team", year:"2025"}],
   stats:[{season:"2025–26", team:"U17 ECNL", games:24, goals:5, assists:11}],
   reference:{text:"Jordan controls the tempo of our games and is the first to organize the team when things get hard. A coachable, high-character player who will add value to a college program.", author:"Coach Rivera", title:"Director of Coaching, Example FC"}};
@@ -4535,11 +4608,8 @@ FORMS.editMine = async (fd, form) => {
   closeModal();
   let ok = true;
   if(name !== p.name || (fd.get("dob") || null) !== (p.birthDate || null)) ok = await save(() => rpc("edit_player", {pid:p.id, p_name:name, p_birth_date: fd.get("dob") || null}));
-  const pr = profileFor(p.id) || {}, cur = pr.positions || [], main = fd.get("main") || "", foot = fd.get("foot") || "";
-  if(ok && (main !== (cur[0] || "") || foot !== (pr.foot || ""))){
-    const positions = main ? [main].concat(cur.filter(x => x !== main)) : cur.slice(1);
-    ok = await saveProfile(p, {positions, foot});
-  }
+  const pr = profileFor(p.id) || {}, positions = readPos(fd), foot = fd.get("foot") || "";
+  if(ok && (positions.join(",") !== cleanPos(pr.positions).join(",") || foot !== (pr.foot || ""))) ok = await saveProfile(p, {positions, foot});
   if(ok){ toast("Saved"); schedule("players"); }
 };
 FORMS.findClub = async fd => {
@@ -5107,7 +5177,7 @@ const GRAY_AVATAR = `<svg viewBox="0 0 200 200" class="avatar-art-svg" role="img
 </svg>`;
 /* ---------- example profile on the front page (fictional player) ---------- */
 const EXAMPLE = {
-  name:"Gray Patchett", club:"Example FC", team:"U14 Boys Premier", positions:["CM","CAM"], foot:"Right",
+  name:"Gray Patchett", club:"Example FC", team:"U14 Boys Premier", positions:["CM","CAM","CDM"], foot:"Right",
   strengths:["Passing range","Scanning","Work rate","Composure"],
   bio:"Central midfielder who likes to get on the ball, switch play and set the tempo.",
   reviews:[
@@ -5898,14 +5968,14 @@ const TAC_NEAR = {gk:[], cb:["fb", "cdm"], fb:["wb", "cb", "wm"], wb:["fb", "wm"
 const TAC_ROLE_SKILLS = {...Object.fromEntries(POS_TRAITS.map(g => [g.k, g.skills])), wb:POS_TRAITS[0].skills};
 function tacSquad(teamId){
   return S.players.filter(p => p.teamId === teamId).slice(0, 40).map(p => {
-    const pr = profileFor(p.id) || {}, own = (pr.positions || []).filter(k => ROLE_OF[k]);
+    const cp = coachPos(p), own = (cp.length ? cp : familyPos(p.id)).filter(k => ROLE_OF[k]);
     const rs = reviewsFor(p.id), last = rs[rs.length - 1], gkRev = !!last && reviewForm(last) === "gk";
     const coarse = TAC_COARSE[p.position] ? p.position : "";
     /* no position anywhere: use the recommended positions from the latest review's traits */
     const rec = !own.length && !coarse && !gkRev ? recommendedPositions(p.id) : null;
     const codes = own.length ? own : rec && rec.list.length ? rec.list.slice(0, 2).flatMap(g => g.codes) : [];
     return {p, codes, coarse, gk:codes[0] === "GK" || coarse === "Goalkeeper" || gkRev, ratings:(last && last.ratings) || null,
-      known:own.length ? "profile" : coarse ? "coach" : gkRev || codes.length ? "review" : ""};
+      known:cp.length || (!own.length && coarse) ? "coach" : own.length ? "profile" : gkRev || codes.length ? "review" : ""};
   });
 }
 /* does this player play this spot (their own position, or the same role on the other side)? */
