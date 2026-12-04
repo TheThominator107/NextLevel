@@ -375,3 +375,6 @@
 8066|Tu color
 8069|{0}: elige cualquier color
 8035|Contraste de color AA en modo claro y oscuro.
+8079|Botones y resaltados
+8080|Todos los que inician sesión en {0} ven {1} con estos colores: entrenadores, jugadores y padres. Elige un color para verlo. El más oscuro de los dos colores llena la barra del menú y el título de la página, y el otro forma la línea bajo el menú.
+8081|Enlaces, etiquetas, elementos seleccionados y un tono suave en el fondo de la página
