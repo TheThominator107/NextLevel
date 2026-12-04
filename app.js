@@ -2179,7 +2179,7 @@ function clubPlanCard(k, staff){
     <p class="small muted bill-how">${yr ? `Billed ${money(P.year)} per team yearly · save 10%` : "Billed monthly"}</p>
     ${k === "team" ? "" : `<p class="per-team">Save <b>${Math.round((1 - P.price / PLANS[0].price) * 100)}%</b> per team <span class="muted">vs. Club</span></p>`}
     ${pi ? `<p class="small">For your ${pi.n} team${pi.n === 1 ? "" : "s"}: <b>${money(clubPerMonth(k, pi.n, yr))}</b> / month${pi.n < P.min ? ` <span class="muted">(billed as ${P.min} teams, the plan's minimum)</span>` : ""}</p>`
-      : `<p class="small muted">${k === "team" ? `10 teams: ${money(clubPerMonth("team", 10, yr))} / month.` : `From ${money(clubPerMonth(k, P.min, yr))} / month for ${P.min} teams.`}</p>`}
+      : ""}
     <div style="margin-top:auto">${staff ? (admin && fits && !cb.comped && !(cur && cb.interval === S.billInt) ? (cb.subLive
           ? `<button class="btn" data-act="planChange" data-id="${k}">${cur ? `Switch to ${yr ? "yearly" : "monthly"}` : `Switch to ${P.short}`}</button>`
           : `<button class="btn${pi.best === k ? " primary" : ""}" data-act="checkout" data-kind="club" data-plan="${k}">Choose ${P.short}</button>`) : "")
