@@ -8,15 +8,19 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const SCENES = [
   {id:"intro",   chap:"",           dur:4.6, cap:"One place for coaches, players and parents.",
     text:"NextPass brings coaches, players and parents together in one place, from first touch to first offer."},
-  {id:"review",  chap:"Coaches",    dur:6.8, cap:"Coaches review each player and say what to work on.",
-    text:"Coaches review each player on 19 field skills or 7 goalkeeper skills, mark a strength and what to work on, and add a note."},
+  {id:"review",  chap:"Coaches",    dur:6.8, cap:"Coaches review each player and see the positions they fit best.",
+    text:"Coaches review each player on 19 field skills or 7 goalkeeper skills, mark a strength and what to work on, and add a note. NextPass recommends the positions each player fits best."},
   {id:"home",    chap:"Players",    dur:6.8, cap:"Players train at home with drills picked for them.",
     text:"Players get home drills picked from their latest review. Each drill shows what it helps improve and has simple steps done with both feet, and they tick them off as they go."},
   {id:"parents", chap:"Parents",    dur:6.4, cap:"Parents follow progress and message the coach.",
     text:"Parents see every review, follow their child's progress over the season, and message the coach in one place."},
-  {id:"session", chap:"Teams",      dur:6.4, cap:"Coaches plan team practices from the drill library.",
-    text:"Coaches plan team practices from a library of team drills, or build a session around what the team's reviews say it needs."},
-  {id:"recruit", chap:"Recruiting", dur:6.8, cap:"Colleges, scouts and clubs can find players who are ready.",
+  {id:"tactics", chap:"Tactics",    dur:7.4, cap:"Formations picked for your squad, tactics on the board, slideshows for the team.",
+    text:"Coaches get formations picked for their squad, draw runs and passes on the tactics board, and turn it into a slideshow to share with the team."},
+  {id:"session", chap:"Training",   dur:6.6, cap:"Plan practices from the drill library, or get one built for your tactic.",
+    text:"Coaches plan team practices from a library of team drills, build a session around what the team's reviews say it needs, or get one recommended for their tactic."},
+  {id:"highlights", chap:"Highlights", dur:6.0, cap:"Share team photos, clips and documents with players and parents.",
+    text:"Coaches post team highlights: match photos, goal clips, game film and documents. Players and parents get a notice when there's something new."},
+  {id:"recruit", chap:"Recruiting", dur:6.0, cap:"Colleges, scouts and clubs can find players who are ready.",
     text:"Players 16 and over can open their profile to college coaches and approved pro scouts. Youth clubs can find players of any age, with a parent's permission."},
   {id:"end",     chap:"",           dur:4.8, cap:"Develop every player. Get every player seen.",
     text:"Develop every player. Get every player seen. Start your club or join your team on NextPass."}
@@ -43,7 +47,7 @@ function sceneHtml(s){
     <div class="iv-card iv-review" data-in=".35" data-fx="left">
       <div class="iv-who"><span class="iv-av" style="background:#1f5fc9">MR</span><div><b>Maya R.</b><small>U12 Girls · Midfielder</small></div><span class="iv-date">Nov 14</span></div>
       ${rows.map(([l, n], i) => `<div class="iv-row"><span>${l}</span><span class="iv-rv">${pips(n, .9 + i * .38)}<b class="iv-lvl" data-in="${(1.45 + i * .38).toFixed(2)}" data-fx="pop">${LEVELS[n]}</b></span></div>`).join("")}
-      <div class="iv-tags"><span class="good" data-in="3.2" data-fx="pop">Strength: Dribbling</span><span class="work" data-in="3.45" data-fx="pop">Work on: First touch</span></div>
+      <div class="iv-tags"><span class="good" data-in="3.2" data-fx="pop">Strength: Dribbling</span><span class="work" data-in="3.45" data-fx="pop">Work on: First touch</span><span class="fit" data-in="3.7" data-fx="pop">Best fit: Center Mid</span></div>
       <p class="iv-note"><span data-type="3.9" data-text="Great energy this week. Keep that first touch out of your feet."></span><i class="iv-caret" data-blink="3.9"></i></p>
     </div>`; }
   case "home": return `${kick("For players", "Train at home", "Drills are picked from the latest review, with simple steps done with both feet.")}
@@ -63,12 +67,45 @@ function sceneHtml(s){
     </div>
     <div class="iv-msg coach" data-in="3.0" data-fx="up"><b>Coach</b> Big improvement in Maya's first touch this month!</div>
     <div class="iv-msg parent" data-in="4.2" data-fx="up">Thank you! She's done her wall passes every day.</div>`;
+  case "tactics": {
+    const P = [["GK",75,196],["LB",25,166],["CB",57,172],["CB",93,172],["RB",125,166],["CM",40,128],["DM",75,141],["CM",110,128],["LW",28,84],["ST",75,72],["RW",122,84]];
+    return `${kick("For coaches", "Plan your tactics", "Formations picked for your squad, runs and passes on the board, and a slideshow to share with the team.")}
+    <div class="iv-card iv-tac" data-in=".35" data-fx="left">
+      <div class="iv-plan-h"><b>Formations for your squad</b><small>U12 Girls</small></div>
+      <div class="iv-fchips"><span class="best" data-in=".8" data-fx="pop">4-3-3 · 94% fit</span><span data-in="1" data-fx="pop">4-2-3-1 · 88%</span><span data-in="1.2" data-fx="pop">3-5-2 · 81%</span></div>
+      <div class="iv-tac-body">
+        <svg class="iv-pitch" viewBox="0 0 150 210" aria-hidden="true">
+          <defs><marker id="iv-ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>
+          <rect width="150" height="210" rx="6" fill="#2f8a4f"/>${[0,1,2,3,4,5,6].map(i => i % 2 ? `<rect y="${i * 30}" width="150" height="30" fill="#2a7e48"/>` : "").join("")}
+          <g fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.2"><rect x="5" y="5" width="140" height="200" rx="2"/><line x1="5" y1="105" x2="145" y2="105"/><circle cx="75" cy="105" r="17"/><rect x="42" y="5" width="66" height="28"/><rect x="42" y="177" width="66" height="28"/></g>
+          <path d="M127 156 Q141 132 131 106" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" marker-end="url(#iv-ah)" pathLength="1" stroke-dasharray="1" data-draw="1.9,.8"/>
+          <path d="M75 62 Q80 46 96 38" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" marker-end="url(#iv-ah)" pathLength="1" stroke-dasharray="1" data-draw="2.5,.8"/>
+          <path d="M81 134 L114 93" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="1.5 4.5" marker-end="url(#iv-ah)" data-in="3.1"/>
+          ${P.map(([l, x, y], i) => `<g data-in="${(.9 + i * .06).toFixed(2)}" data-fx="dot"><circle cx="${x}" cy="${y}" r="8.5" fill="#f0763f" stroke="#fff" stroke-width="1.4"/><text x="${x}" y="${y + 2.4}" text-anchor="middle" font-size="6.6" font-weight="800" fill="#fff" font-family="Inter, Arial, sans-serif">${l}</text></g>`).join("")}
+        </svg>
+        <div class="iv-slides"><b>Slideshow</b>
+          ${[["1", "Our shape", 3.6], ["2", "Build out", 4.0], ["3", "Press high", 4.4]].map(([n, l, at]) => `<span class="iv-sl" data-in="${at}" data-fx="left"><i>${n}</i>${l}</span>`).join("")}
+          <span class="iv-shared" data-in="5.1" data-fx="pop">Shared with team</span>
+          <span class="iv-trainbtn" data-in="5.8" data-fx="pop">Recommend a training session</span>
+        </div>
+      </div>
+    </div>`; }
+  case "highlights": {
+    const T = [["photo", "Saturday vs Kings", "Photo", .8], ["video", "All four goals", "Video", 1.0], ["doc", "Set pieces", "Document", 1.2], ["link", "Cup final", "Link", 1.4]];
+    return `${kick("For teams", "Share the highlights", "Coaches post match photos, goal clips, game film and documents for the team.")}
+    <div class="iv-card iv-hl" data-in=".35" data-fx="left">
+      <div class="iv-plan-h"><b>Team highlights</b><small>U12 Girls</small></div>
+      <div class="iv-hl-grid">${T.map(([k, n, lab, at]) => `<div class="iv-tile" data-in="${at}" data-fx="pop"><span class="iv-tile-art ${k}">${k === "doc" ? "PDF" : ""}${k === "video" || k === "link" ? `<i class="iv-tplay"></i>` : ""}</span><b>${n}</b><small>${lab}</small></div>`).join("")}</div>
+    </div>
+    <div class="iv-toast left" data-in="3.0" data-fx="down" style="top:206px"><span class="iv-dot"></span><span><b>New team highlight</b><small>Cup final goals</small></span></div>
+    <div class="iv-toast left" data-in="4.1" data-fx="down" style="top:262px"><span class="iv-dot blue"></span><span><b>Your coach shared a tactic</b><small>Press high · 3 slides</small></span></div>`; }
   case "session": {
     const blocks = [["Warm-up", "Rondo 4v1", 15, "#2f9e5b"], ["Possession", "Rondo 5v2", 15, "#1f5fc9"], ["Finishing", "2v1 to goal", 20, "#c4471c"], ["Game", "Dutch 4v4", 20, "#14213a"], ["Cool-down", "Reflection", 5, "#8a94a6"]];
     let sum = 0;
-    return `${kick("For teams", "Plan the next practice", "Pick from 128 team drills, or build a session around what your team's reviews say it needs.")}
+    return `${kick("For training", "Plan the next practice", "Pick from 128 team drills, build around your team's reviews, or get a session recommended for your tactic.")}
     <div class="iv-card iv-plan" data-in=".35" data-fx="left">
       <div class="iv-plan-h"><b>Tuesday practice</b><small>U12 Girls · 75 min</small></div>
+      <span class="iv-rec" data-in=".75" data-fx="pop">Recommended for your 4-3-3</span>
       ${blocks.map(([p, n, m, c], i) => { sum += m; return `<div class="iv-blk" data-in="${(1 + i * .55).toFixed(2)}" data-fx="left"><i style="background:${c}"></i><span><b>${n}</b><small>${p}</small></span><em>${m} min</em></div>`; }).join("")}
       <div class="iv-total"><span class="iv-bar"><i data-fill="1,3.2" data-w="100"></i></span><small><b data-count="1,3.2" data-to="75">0</b> of 75 minutes</small></div>
     </div>`; }
@@ -113,7 +150,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(_){ return false; } };
 const state = {t:0, playing:true, last:null, raf:null, root:null, visible:true, userPaused:false, sound:false, audio:null};
-const JINGLE = "audio/intro-jingle.mp3?v=3";  /* bump when the jingle changes, so browsers fetch the new one */
+const JINGLE = "audio/intro-jingle.mp3?v=4";  /* bump when the jingle changes, so browsers fetch the new one */
 
 /* the music only plays after someone turns the sound on. While it plays, the music is the clock and the
    animation follows it. The music is only moved on purpose (sound on, play, chapter, replay), never to chase
