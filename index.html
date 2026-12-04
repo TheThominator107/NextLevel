@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="50">
+<html lang="en" data-i18nv="51">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1830,6 +1830,22 @@ main h3,main h2.h3,main .h3{font-family:var(--body);font-size:1.0625rem;font-wei
 .cc-chip .swatch{width:18px;height:18px}
 /* club colors: the second half of the logo follows the line under the header */
 .top .wm-pass{color:var(--logo-accent,#f0763f)}
+/* club colors: the page background is the club's main color, so text that sits straight on it
+   switches to white or navy, and everything on a card or panel keeps the normal text colors */
+html.club-bg main{--ink:var(--on-paper);--muted:var(--on-paper-muted);--card-muted:var(--on-paper-muted);color:var(--on-paper)}
+html.club-bg main :is(.card,.skill-dd,.drill,.chat,.lib-tools,.fchip,.chipbox,.blk,.empty,.locked,.meeting-card,.tac-saved-row,.tac-showing,.tac-opt,.notif-panel,.cal-d,.bill-int,.panel-note,.announce,.tkey,.react-chip,.react-pick,.club-hit,.ex-more,.prog-tabs,.seg,.filters,.page-hero,.home-hero,.home-facts,.sec-head,.hstep,.demo,.vid,.ref,.banner,.portal,.example,.tl-item,input,select,textarea),
+html.club-bg main > :is(p.small,p.muted){--ink:var(--ink-base);--muted:var(--card-muted-base);--card-muted:var(--card-muted-base);--paper:var(--paper-base);color:var(--ink-base)}
+html.club-bg{--card-muted-base:#4f5b70;--paper-base:#eef2f7}
+@media (prefers-color-scheme: dark){ html.club-bg:not([data-theme="light"]){--card-muted-base:#9aa7bb;--paper-base:#0f1522} }
+html.club-bg[data-theme="dark"]{--card-muted-base:#9aa7bb;--paper-base:#0f1522}
+/* tabs, links and small headings that sit straight on the colored page */
+html.club-bg main .subtabs{border-bottom-color:color-mix(in srgb,var(--on-paper) 30%,transparent)}
+html.club-bg main .subtabs button{color:var(--on-paper-muted)}
+html.club-bg main .subtabs button[aria-selected="true"]{color:var(--on-paper);border-bottom-color:var(--on-paper)}
+html.club-bg main .card .subtabs button,html.club-bg main .modal .subtabs button{color:var(--card-muted-base)}
+html.club-bg main .card .subtabs button[aria-selected="true"]{color:var(--blue-deep);border-bottom-color:var(--accent-edge)}
+html.club-bg main > :is(a,.btn.ghost,.back),html.club-bg main > .stack > .back,html.club-bg .sg-title,html.club-bg .sg-title .muted,html.club-bg .lvl-note,html.club-bg .lib-note{color:var(--on-paper)}
+html.club-bg .toast{background:#14213a;color:#ffffff}
 </style>
 <script>/* Spanish: hide the page for a moment while the translations load (i18n.js) */
 try { if(localStorage.getItem("np-lang") === "es"){ document.documentElement.classList.add("i18n-wait"); document.documentElement.lang = "es"; } } catch(_){}</script>

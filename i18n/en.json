@@ -6108,7 +6108,10 @@
 "8076": "--logo-accent",
 "8077": "--paper",
 "8078": "--theme-head",
-"8079": "Buttons and highlights",
 "8080": "Everyone signed in to {0} sees {1} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar and the page title, and the other one makes the line under the menu.",
-"8081": "Links, chips, selected items and a light tint on the page background"
+"8082": "--ink-base",
+"8083": "--on-paper",
+"8084": "--on-paper-muted",
+"8085": "Links, chips and selected items",
+"8086": "The page background, buttons and highlights"
 }

@@ -2380,8 +2380,8 @@ const MODALS = {
     <p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>
     <section class="stack club-colors" aria-labelledby="cc-h"><h3 id="cc-h">Team colors</h3>
       ${"colorPrimary" in S.club ? `<p class="small muted">Everyone signed in to ${esc(S.club.name)} sees ${APP_NAME} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar and the page title, and the other one makes the line under the menu.</p>
-      ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "Buttons and highlights")}
-      ${colorPicker("cs", S.club.colorSecondary || "", ["#1f5fc9", "NextPass blue"], "Second color", "Links, chips, selected items and a light tint on the page background")}
+      ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "The page background, buttons and highlights")}
+      ${colorPicker("cs", S.club.colorSecondary || "", ["#1f5fc9", "NextPass blue"], "Second color", "Links, chips and selected items")}
       <div class="cc-preview" aria-hidden="true"><span class="btn primary sm">Save</span><span class="btn sm">Cancel</span><span class="chip">Passing</span><span class="fchip" aria-pressed="true">Selected</span><span class="pill plain">Example</span></div>`
       : `<p class="small muted">Team colors need database update 039. Run it in Supabase, then reopen this.</p>`}
     </section>
@@ -3535,8 +3535,17 @@ function clubVars(p, s, dark){
   const darkP = lumC(P) <= lumC(Q), base = darkP ? P : Q, other = darkP ? Q : P;
   const head = lumC(base) > .35 ? "#161a22" : reachC(base, "#ffffff", 6.5);
   v["--kit-navy"] = head;
-  const band = dark ? mixC(head, "#0f1522", .45) : mixC(head, "#ffffff", .1);
+  /* page background: the main color itself (darkened in dark mode) */
+  const paper = dark ? mixC(P, "#0f1522", .55) : P;
+  v["--paper"] = paper;
+  let band = dark ? mixC(head, "#0f1522", .45) : mixC(head, "#ffffff", .1);
+  if(ratioC(band, paper) < 1.3) band = mixC(head, "#000000", .3);   /* keep the title band apart from the page */
   v["--kit-band"] = band;
+  /* text that sits straight on the page background (cards and panels keep the normal text color) */
+  const onPaper = inkOnC(paper);
+  v["--on-paper"] = onPaper;
+  v["--on-paper-muted"] = reachC(mixC(onPaper, paper, .25), paper, 4.5);
+  v["--ink-base"] = dark ? "#e7ecf3" : "#14213a";
   v["--kit-on-navy"] = reachC(mixC(head, "#ffffff", .72), head, 4.5);
   const rule = ratioC(other, head) < 1.8 ? reachC(other, head, 2.6) : other;
   v["--brand-rule"] = rule;
@@ -3545,11 +3554,6 @@ function clubVars(p, s, dark){
   const bandBtn = ratioC(rule, band) < 1.8 ? reachC(rule, band, 2.6) : rule;
   v["--band-btn"] = bandBtn; v["--band-btn-ink"] = inkOnC(bandBtn);
   v["--band-btn-hover"] = lumC(bandBtn) > .5 ? mixC(bandBtn, "#000000", .12) : mixC(bandBtn, "#ffffff", .14);
-  /* page background: a clear tint of the more colorful of the two (yellow, not black; red, not white) */
-  const satC = h => { const c = hx(h).map(x => x / 255), mx = Math.max(...c), mn = Math.min(...c), l = (mx + mn) / 2; return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); };
-  const bgBase = satC(Q) >= satC(P) ? Q : P;
-  const tint2 = satC(bgBase) < .15 ? "#5b6b85" : bgBase;
-  v["--paper"] = dark ? mixC(tint2, "#0f1522", .86) : mixC(tint2, "#f3f5f8", .82);
   v["--theme-head"] = head;
   return Object.entries(v).map(([k, x]) => `${k}:${x}`).join(";");
 }
@@ -3569,6 +3573,7 @@ function applyClubColors(c){
   let el = document.getElementById("club-colors");
   const meta = document.querySelector('meta[name="theme-color"]');
   if(meta){ if(!meta.dataset.def) meta.dataset.def = meta.content; meta.content = key ? (clubVars(P, Sx, false).match(/--theme-head:(#[0-9a-f]{6})/) || [0, meta.dataset.def])[1] : meta.dataset.def; }
+  document.documentElement.classList.toggle("club-bg", !!key);
   if(!key){ if(el) el.remove(); return; }
   if(!el){ el = document.createElement("style"); el.id = "club-colors"; document.head.appendChild(el); }
   const L = clubVars(P, Sx, false), D = clubVars(P, Sx, true);
