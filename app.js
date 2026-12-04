@@ -547,7 +547,9 @@ async function loadMe(){
   let cid = S.me ? (S.me.role === "family" ? "fam:" + S.uid : S.me.role === "college" ? "college:" + S.uid : S.me.role === "pro" ? "pro:" + S.uid : S.me.clubId) : null;
   /* NextPass staff without a club or family account: load the approvals list */
   if(!S.me){ const {data:pa} = await sb.from("platform_admins").select("user_id").eq("user_id", S.uid); if((pa || []).length){ S.owner = true; cid = "staff:" + S.uid; } }
+  const staff = S.owner && String(cid || "").startsWith("staff:");
   if(cid !== S.subClubId) subscribeClub(cid);
+  if(staff) S.owner = true;   /* subscribeClub clears it; staff keep the approvals page */
   fixView(); render();
   if(S.billingBack){ const b = S.billingBack; S.billingBack = null; billingReturn(b); }
   loadSteps();
