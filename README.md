@@ -55,6 +55,9 @@ Anything marked `translate="no"` (like the NextPass logo) is never translated.
 **Not sure which database updates you've run?** Run `supabase/all_updates.sql` once in the SQL Editor. It contains every update (002 to 034), is safe whatever state your database is in, and can be run again any time. If Supabase warns about a "destructive operation", click "Run this query": it only removes old, unused parts.
 Existing database: run any migration you haven't run yet. They're all safe to run more than once.
 
+## Security check-up (update 040)
+Database functions are callable only by signed-in users, except `get_public_profile`, `team_invite_info` and `find_clubs`, which the signed-out site needs. Trigger functions and internal helpers can't be called from the app at all, and new functions aren't callable by signed-out visitors unless a migration grants it (so a future migration that adds a public function must `grant execute ... to anon`). Privacy rules use `(select auth.uid())`, and every foreign key has an index.
+
 ## Club colors (update 039)
 A club admin picks a main color (instead of orange) and a second color (instead of blue) in Club settings, from a list of common team colors or any color. Everyone signed in to that club sees the app in them; signed-out pages keep the NextPass colors. The shades are worked out in `clubVars` (app.js) so text keeps enough contrast: a light color such as yellow or white keeps its fill and gets a darker shade for text and edges. The colors are applied as CSS variables (`--accent-fill`, `--accent-edge`, `--accent-hover`, `--accent-ink`, `--brand-rule`, `--blue`, `--blue-deep`, `--blue-soft`, `--blue-fill`, `--chip`, `--input-line`, ...) in a `<style id="club-colors">` tag. Status colors (done, needs action), the tactics board and drill diagrams keep their own colors. Needs database update 039 (`clubs.color_primary`, `clubs.color_secondary`, and `family_clubs()` returns them).
 
