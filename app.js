@@ -3304,8 +3304,6 @@ document.addEventListener("change", ev => {
   if(ev.target.dataset && ev.target.dataset.change === "homeTeam"){ S.homeTeam = ev.target.value; render(); const el = document.getElementById("home-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calTeam"){ S.calTeam = ev.target.value; render(); const el = document.getElementById("cal-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calJump"){ if(/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)){ S.calDay = ev.target.value; render(); const el = document.getElementById("cal-jump"); if(el) el.focus(); } return; }
-  if(ev.target.dataset && ev.target.dataset.change === "calHide"){ const p = calPrefs(), g = ev.target.dataset.g, v = ev.target.value; p[g] = ev.target.checked ? p[g].filter(x => x !== v) : [...new Set([...p[g], v])]; calSavePrefs(); render();
-    const el = document.querySelector(`[data-change="calHide"][data-g="${g}"][value="${CSS.escape(v)}"]`); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calKid"){ S.calKid = ev.target.value; render(); const el = document.getElementById("cal-kid"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "hsKid"){ const f = ev.target.form, fd = new FormData(f);
     openModal(MODALS.homeSess({id:f.dataset.id || "", pid:ev.target.value, date:fd.get("date"), time:fd.get("time"), minutes:fd.get("minutes"), note:fd.get("note"), drills:""})); const el = document.getElementById("hs-kid"); if(el) el.focus(); return; }
@@ -5491,7 +5489,7 @@ function calHtml(){
       ${n ? `<span class="badge mail-badge cal-badge">${n > 9 ? "9+" : n}</span>` : ""}</button>`;
 }
 const CAL_KIND = {team:"Team session", home:"Home session", meet:"Meeting"};
-/* like PlayMetrics: every team gets its own colour, home sessions and meetings have theirs */
+/* every team gets its own colour; home sessions and meetings have theirs */
 const CAL_COLORS = ["#ef5350", "#a879e6", "#43a047", "#ffa726", "#29b6f6", "#ec407a", "#c0ca33", "#26a69a", "#ff7043", "#7986cb"];
 const CAL_KIND_COLOR = {home:"#2dd4bf", meet:"#fbbf24"};
 function calTeamList(){
@@ -5503,7 +5501,7 @@ function calColor(e){ return e.kind === "team" ? calTeamColor(e.teamId) : CAL_KI
 /* the page's view (month, week or list) and its filters stay as the person left them */
 function calPrefs(){
   if(!S.calPrefs || S.calPrefs.uid !== S.uid){
-    let p = {}; S.calDay = null; S.calListN = 40; S.calFiltersOpen = false;   /* someone else signed in: start from today */
+    let p = {}; S.calDay = null; S.calListN = 40;   /* someone else signed in: start from today */
     try { p = JSON.parse(localStorage.getItem("np-cal-" + S.uid) || "{}") || {}; } catch(_){ p = {}; }
     S.calPrefs = {uid:S.uid, view:["month", "week", "list"].includes(p.view) ? p.view : (window.matchMedia("(max-width:700px)").matches ? "list" : "month"),
       teams:Array.isArray(p.teams) ? p.teams : [], kinds:Array.isArray(p.kinds) ? p.kinds : [], kids:Array.isArray(p.kids) ? p.kids : []};
@@ -5541,38 +5539,40 @@ function calName(e){ return e.kind === "team" ? e.title : e.kind === "home" ? "H
 function calDrills(e){
   const n = e.kind === "team" ? (e.blocks || []).length : e.kind === "home" ? (e.drills || []).length : -1;
   if(n < 0) return "";
-  return `<span class="cal-drills${n ? "" : " none"}">${n === 1 ? "1 drill" : n + " drills"}</span>`;
+  return `<span class="cal-tag">${n === 0 ? "No drills yet" : n === 1 ? "1 drill" : n + " drills"}</span>`;
 }
 const CAL_PIN = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>`;
-function calDateBlock(k){ const d = calDate(k); return `<div class="cal-dblock" aria-hidden="true"><span>${esc(d.toLocaleDateString(LOC, {weekday:"short"}))}</span><b>${d.getDate()}</b></div>`; }
+function calBadge(k){ const d = calDate(k); return `<span class="cal-ticket" aria-hidden="true"><span class="cal-ticket-m">${esc(d.toLocaleDateString(LOC, {month:"short"}).replace(".", ""))}</span><b>${d.getDate()}</b><span class="cal-ticket-w">${esc(d.toLocaleDateString(LOC, {weekday:"short"}).replace(".", ""))}</span></span>`; }
 /* one event as a row in the list view: the whole row opens the event */
 function calRowHtml(e){
+  const who = calWho(e);
   return `<li><button type="button" class="cal-row k-${e.kind}${e.done ? " is-done" : ""}" style="--c:${calColor(e)}" data-act="calOpen" data-k="${e.kind}" data-id="${esc(e.id)}">
-    ${calDateBlock(e.day)}
+    ${calBadge(e.day)}
     <span class="cal-row-main">
-      ${calWho(e) ? `<span class="cal-row-who"><i aria-hidden="true"></i>${esc(calWho(e))}</span>` : ""}
-      <span class="cal-row-t"><b>${esc(calName(e))}</b>${calDrills(e)}${e.hidden ? `<span class="cal-flag">Coaches only</span>` : ""}${e.done ? `<span class="cal-flag ok">Done</span>` : ""}</span>
+      <span class="cal-row-meta">${esc(calRange(e))}${e.location ? `<span class="cal-row-at">${CAL_PIN}${esc(e.location)}</span>` : ""}</span>
+      <b class="cal-row-t">${esc(calName(e))}</b>
       ${e.kind === "home" ? `<span class="small cal-row-sub">${esc(calTitle(e))}</span>` : ""}
-      <span class="cal-row-time">${esc(calRange(e))}</span>
+      <span class="cal-tags">${who ? `<span class="cal-tag cal-tag-c"><i aria-hidden="true"></i>${esc(who)}</span>` : ""}${calDrills(e)}${e.hidden ? `<span class="cal-tag">Coaches only</span>` : ""}${e.done ? `<span class="cal-tag ok">Done</span>` : ""}</span>
     </span>
-    ${e.location ? `<span class="cal-row-place small">${CAL_PIN}<span>${esc(e.location)}</span></span>` : ""}
+    <span class="cal-row-go" aria-hidden="true">›</span>
   </button></li>`;
 }
 /* one event as a small coloured line in the month grid, or a card in the week */
 function calChipHtml(e){
-  return `<button type="button" class="cal-chip2${e.done ? " is-done" : ""}" style="--c:${calColor(e)}" data-act="calOpen" data-k="${e.kind}" data-id="${esc(e.id)}" title="${esc(calTitle(e))}">${e.timed ? `<span class="cal-chip-t">${esc(calTime(e.at))}</span>` : ""}<span class="cal-chip-n">${esc(calName(e))}</span></button>`;
+  return `<button type="button" class="cal-chip2${e.done ? " is-done" : ""}" style="--c:${calColor(e)}" data-act="calOpen" data-k="${e.kind}" data-id="${esc(e.id)}" title="${esc(calName(e))}"><i aria-hidden="true"></i>${e.timed ? `<span class="cal-chip-t">${esc(calTime(e.at).replace(":00", "").replace(/\s/g, "").toLowerCase())}</span>` : ""}<span class="cal-chip-n">${esc(calName(e))}</span></button>`;
 }
 function calCardHtml(e){
   return `<button type="button" class="cal-card k-${e.kind}${e.done ? " is-done" : ""}" style="--c:${calColor(e)}" data-act="calOpen" data-k="${e.kind}" data-id="${esc(e.id)}">
+    <span class="small cal-card-time">${esc(calRange(e))}</span>
     <b>${esc(calName(e))}</b>
-    <span class="small">${esc(calRange(e))}</span>
+    ${calWho(e) ? `<span class="small cal-card-who"><i aria-hidden="true"></i>${esc(calWho(e))}</span>` : ""}
     ${e.location ? `<span class="small cal-card-place">${CAL_PIN}<span>${esc(e.location)}</span></span>` : ""}
-    ${calWho(e) ? `<span class="small muted cal-card-who">${esc(calWho(e))}</span>` : ""}
   </button>`;
 }
-function calWeekStart(k){ const d = calDate(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }   /* weeks start on Monday */
+function calWeekFirst(){ return LANG === "es" ? 1 : 0; }   /* weeks start on Sunday in English, Monday in Spanish */
+function calWeekStart(k){ const d = calDate(k); d.setDate(d.getDate() - ((d.getDay() - calWeekFirst() + 7) % 7)); return d; }
 function calAddDays(d, n){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12); return x; }
-const CAL_WEEKDAYS = () => [...Array(7)].map((_, i) => new Date(2026, 10, 2 + i, 12));   /* Nov 2 2026 is a Monday */
+const CAL_WEEKDAYS = () => [...Array(7)].map((_, i) => new Date(2026, 10, 1 + calWeekFirst() + i, 12));   /* Nov 1 2026 is a Sunday */
 function calendarView(){
   if(S.calSession){ const e = calEvents("cal").find(x => x.kind === "team" && x.id === S.calSession); if(e) return calSessionView(e); S.calSession = null; }
   const today = calKey(new Date()), fam = !isStaff(), kids = calKids(), p = calPrefs(), view = p.view;
@@ -5585,30 +5585,25 @@ function calendarView(){
   const missing = S.calMissing ? `<div class="card stack"><h2>The calendar isn't switched on yet</h2><p class="muted">${isAdmin() ? "Run database update 029 in Supabase. Then sessions show up here." : "Your club admin needs to run the latest database update. Then sessions show up here."}</p></div>` : "";
   const evs = calShown(), byDay = {};
   evs.forEach(e => (byDay[e.day] = byDay[e.day] || []).push(e));
-  /* toolbar: view switch, back / forward, today, jump to a date */
-  const ico = {month:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M9 10v11M15 10v11M3 15.5h18"/></svg>`,
-    week:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9.5 9v12M14.5 9v12"/></svg>`,
-    list:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>`};
+  /* toolbar: view switch, back / forward, today, go to a date; filters as chips underneath */
   const label = {month:"Month", week:"Week", list:"List"};
-  const views = `<div class="cal-views" role="group" aria-label="Calendar view">${["month", "week", "list"].map(v => `<button type="button" class="cal-vbtn" data-act="calSetView" data-id="${v}" aria-pressed="${v === view}" title="${label[v]}">${ico[v]}<span>${label[v]}</span></button>`).join("")}</div>`;
+  const views = `<div class="cal-views" role="group" aria-label="Calendar view">${["month", "week", "list"].map(v => `<button type="button" class="cal-vbtn" data-act="calSetView" data-id="${v}" aria-pressed="${v === view}">${label[v]}</button>`).join("")}</div>`;
   let range = "";
   if(view === "month") range = calDate(S.calDay).toLocaleDateString(LOC, {month:"long", year:"numeric"});
   else if(view === "week"){ const a = calWeekStart(S.calDay), b = calAddDays(a, 6); range = `${a.toLocaleDateString(LOC, {month:"short", day:"numeric"})} – ${b.toLocaleDateString(LOC, {month:"short", day:"numeric", year:"numeric"})}`; }
   const nav = view === "list" ? "" : `<button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="-1" aria-label="${view === "month" ? "Previous month" : "Previous week"}">‹</button>
-      <h2 class="cal-range" id="cal-range" aria-live="polite">${esc(range)}</h2>
-      <button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="1" aria-label="${view === "month" ? "Next month" : "Next week"}">›</button>`;
-  const nHidden = p.teams.length + p.kinds.length + p.kids.length;
-  const bar = `<div class="card cal-bar">${views}<div class="cal-navgrp">${nav}<button type="button" class="btn sm cal-todaybtn" data-act="calToday">Today</button></div>
-      <label class="cal-jump small" for="cal-jump">Jump to<input type="date" id="cal-jump" data-change="calJump" value="${esc(S.calDay)}"></label>
-      <button type="button" class="btn sm cal-ftoggle" data-act="calFilters" aria-expanded="${!!S.calFiltersOpen}" aria-controls="cal-side">Filters${nHidden ? ` (${nHidden})` : ""}</button></div>`;
-  /* filters, like PlayMetrics' My teams and Event types */
-  const box = (g, v, name, color, on) => `<label class="cal-fbox"><input type="checkbox" data-change="calHide" data-g="${g}" value="${esc(v)}" ${on ? "checked" : ""}><span class="cal-sw" style="--c:${color}" aria-hidden="true"></span><span>${esc(name)}</span></label>`;
+      <button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="1" aria-label="${view === "month" ? "Next month" : "Next week"}">›</button>
+      <h2 class="cal-range" id="cal-range" aria-live="polite">${esc(range)}</h2>`;
+  const pill = (g, v, name, color) => { const on = !p[g].includes(v); return `<button type="button" class="cal-pill" data-act="calToggle" data-g="${g}" data-id="${esc(v)}" aria-pressed="${on}" style="--c:${color}"><i aria-hidden="true"></i>${esc(name)}</button>`; };
   const teams = calTeamList(), kinds = ["team", fam ? "home" : null, "meet"].filter(Boolean);
-  const side = `<aside class="cal-side${S.calFiltersOpen ? " open" : ""}" id="cal-side" aria-label="Calendar filters">
-      ${fam && kids.length > 1 ? `<fieldset class="card cal-fs"><legend>My players</legend>${kids.map(k => box("kids", k.id, k.name, "var(--brand-rule)", !p.kids.includes(k.id))).join("")}</fieldset>` : ""}
-      ${teams.length ? `<fieldset class="card cal-fs"><legend>${fam ? "Teams" : "My teams"}</legend>${teams.map(t => box("teams", t.id, t.name, calTeamColor(t.id), !p.teams.includes(t.id))).join("")}</fieldset>` : ""}
-      <fieldset class="card cal-fs"><legend>Event types</legend>${kinds.map(k => box("kinds", k, CAL_KIND[k], k === "team" ? "var(--muted)" : CAL_KIND_COLOR[k], !p.kinds.includes(k))).join("")}</fieldset>
-    </aside>`;
+  const kindName = {team:"Team sessions", home:"Home sessions", meet:"Meetings"};
+  const filt = `<div class="cal-filt" role="group" aria-label="Calendar filters">
+      ${fam && kids.length > 1 ? `<div class="cal-fgrp"><span class="cal-flbl">Players</span>${kids.map(k => pill("kids", k.id, k.name, "var(--brand-rule)")).join("")}</div>` : ""}
+      ${teams.length > 1 ? `<div class="cal-fgrp"><span class="cal-flbl">Teams</span>${teams.map(t => pill("teams", t.id, t.name, calTeamColor(t.id))).join("")}</div>` : ""}
+      <div class="cal-fgrp"><span class="cal-flbl">Show</span>${kinds.map(k => pill("kinds", k, kindName[k], k === "team" ? (teams.length === 1 ? calTeamColor(teams[0].id) : "#e8edf5") : CAL_KIND_COLOR[k])).join("")}</div>
+    </div>`;
+  const bar = `<div class="card cal-bar"><div class="cal-bar-row">${views}<div class="cal-navgrp">${nav}</div><div class="cal-bar-end"><button type="button" class="btn sm cal-todaybtn" data-act="calToday">Today</button>
+      <label class="cal-jump small" for="cal-jump"><span>Go to date</span><input type="date" id="cal-jump" data-change="calJump" value="${esc(S.calDay)}"></label></div></div>${filt}</div>`;
   let main = "";
   if(view === "month"){
     const d0 = calDate(S.calDay), first = new Date(d0.getFullYear(), d0.getMonth(), 1, 12), start = calWeekStart(calKey(first));
@@ -5643,9 +5638,9 @@ function calendarView(){
       + (html || `<div class="empty"><p>Nothing planned from this day on.${fam && !S.calMissing ? " Add a home session to get started." : ""}</p></div>`)
       + (list.length > n ? `<div><button class="btn" data-act="calMoreList">Show more</button></div>` : "");
   }
-  return `${head}${missing}${bar}<div class="cal-layout"><section class="card cal-main cal-v-${view}" aria-labelledby="${view === "list" ? "cal-lh" : "cal-range"}">${view === "list" ? `<h2 class="sr-only" id="cal-lh">Upcoming events</h2>` : ""}${main}</section>${side}</div>`;
+  return `${head}${missing}${bar}<section class="card cal-main cal-v-${view}" aria-labelledby="${view === "list" ? "cal-lh" : "cal-range"}">${view === "list" ? `<h2 class="sr-only" id="cal-lh">Upcoming events</h2>` : ""}${main}</section>`;
 }
-/* PlayMetrics-style pop-ups: one event, or everything on a day */
+/* pop-ups: one event, or everything on a day */
 function calFind(ds){ return calEvents("cal").find(e => e.kind === ds.k && e.id === ds.id); }
 function calActsHtml(e){
   const fam = !isStaff();
@@ -5655,18 +5650,24 @@ function calActsHtml(e){
       <button class="btn ghost sm" data-act="homeDel" data-id="${esc(e.id)}">Delete</button>` : "";
   return `<button class="btn sm" data-act="calMeet" data-id="${esc(e.id)}">Open meeting room</button>`;
 }
+const CAL_ICO = {
+  day:`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`,
+  time:`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  drills:`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l6 17H6z"/><path d="M8.5 14h7"/></svg>`};
 MODALS.calEvent = ds => {
   const e = calFind(ds);
   if(!e) return `<h2>Event not found</h2><p class="muted">It may have been moved or deleted.</p>`;
-  const acts = calActsHtml(e);
+  const acts = calActsHtml(e), who = calWho(e);
+  const n = e.kind === "team" ? (e.blocks || []).length : e.kind === "home" ? (e.drills || []).length : -1;
   return `<div class="cal-pop" style="--c:${calColor(e)}">
-    <div class="cal-pop-h">${calDateBlock(e.day)}<div class="stack" style="gap:2px;min-width:0"><span class="cal-row-who"><i aria-hidden="true"></i>${esc(calWho(e) || CAL_KIND[e.kind])}</span>
-      <h2>${esc(calName(e))}</h2><span class="small">${esc(CAL_KIND[e.kind])} ${calDrills(e)}</span></div></div>
-    <div class="cal-pop-box">
-      <span><b>${esc(calLong(e.day))}</b> · ${esc(calRange(e))}</span>
-      ${e.location ? `<span class="cal-place">${CAL_PIN}${esc(e.location)}</span>` : ""}
-    </div>
-    ${e.kind === "home" ? `<p class="small"><b>Drills:</b> ${esc(calTitle(e))}</p>` : ""}
+    <span class="cal-tag cal-tag-c"><i aria-hidden="true"></i>${esc(who || CAL_KIND[e.kind])}</span>
+    <h2>${esc(calName(e))}</h2>
+    <ul class="cal-pop-meta">
+      <li>${CAL_ICO.day}<span>${esc(calLong(e.day))}</span></li>
+      <li>${CAL_ICO.time}<span>${esc(calRange(e))}${e.minutes ? ` <span class="muted">(${e.minutes} min)</span>` : ""}</span></li>
+      ${e.location ? `<li>${CAL_PIN}<span>${esc(e.location)}</span></li>` : ""}
+      ${n >= 0 ? `<li>${CAL_ICO.drills}<span>${n === 0 ? "No drills yet" : esc(e.kind === "home" ? calTitle(e) : (n === 1 ? "1 drill" : n + " drills"))}</span></li>` : ""}
+    </ul>
     ${(e.focus || []).length ? `<div class="chips"><span class="small muted">Focus:</span>${e.focus.map(k => `<span class="chip">${esc(SKILL_LABEL[k] || k)}</span>`).join("")}</div>` : ""}
     ${e.note ? `<p class="small muted">${esc(e.note)}</p>` : ""}
     ${e.hidden ? `<p class="small muted">Only coaches see this session. Families don't.</p>` : ""}
@@ -5686,7 +5687,8 @@ ACTS.calNav = ds => { const d = calDate(S.calDay), n = Number(ds.d);
   if(calPrefs().view === "month") S.calDay = calKey(new Date(d.getFullYear(), d.getMonth() + n, 1, 12)); else S.calDay = calKey(calAddDays(d, 7 * n));
   render(); const b = document.querySelector(`[data-act="calNav"][data-d="${ds.d}"]`); if(b) b.focus(); };
 ACTS.calToday = () => { S.calDay = calKey(new Date()); render(); const b = document.querySelector('[data-act="calToday"]'); if(b) b.focus(); };
-ACTS.calFilters = () => { S.calFiltersOpen = !S.calFiltersOpen; render(); const b = document.querySelector('[data-act="calFilters"]'); if(b) b.focus(); };
+ACTS.calToggle = ds => { const p = calPrefs(), g = ds.g, v = ds.id; p[g] = p[g].includes(v) ? p[g].filter(x => x !== v) : [...p[g], v]; calSavePrefs(); render();
+  const b = document.querySelector(`[data-act="calToggle"][data-g="${g}"][data-id="${CSS.escape(v)}"]`); if(b) b.focus(); };
 ACTS.calMoreList = () => { S.calListN = (S.calListN || 40) + 40; render(); };
 ACTS.calMeet = ds => { closeModal(); ACTS.notifOpen(ds); };
 ACTS.calPlanDay = ds => { closeModal(); S.calDay = ds.id; ACTS.calPlan(); };
