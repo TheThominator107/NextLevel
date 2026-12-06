@@ -22,7 +22,8 @@ for k in LEGACY:
     while v not in ids: v = LEGACY[v]
     LEGACY[k] = v
 assert all(v in ids for v in LEGACY.values()) and not (set(LEGACY) & ids)
-assert len(D) == 60, len(D)
+assert len(D) == 96, len(D)
+FIRST_NEW = ns["FIRST_NEW"]; assert FIRST_NEW == 60
 # both feet for every drill with a ball; keepers work both sides
 def feet(d): return "sides" if d["gk"] else ("both" if "Ball" in d["eq"] else "")
 
@@ -35,7 +36,7 @@ for d in D:
     if d["free"]:
         o = {"free":True, **o, "setup":d["setup"], "steps":d["steps"], "reps":d["reps"], "points":d["points"], "easier":d["easier"], "harder":d["harder"]}
     rows.append("  {" + ",".join(f"{k}:{js(v)}" for k, v in o.items()) + "}")
-block = ("const BUILTIN_DRILLS = [\n  /* Home Drills: 60 solo drills for ages 10 to 18 with a ball, a few cones and a wall. Built from tools/drills.py; edit that file, not this list. */\n"
+block = ("const BUILTIN_DRILLS = [\n  /* Home Drills: " + str(len(D)) + " solo drills for ages 10 to 18 with a ball, a few cones and a wall. Built from tools/drills.py; edit that file, not this list. */\n"
          + ",\n".join(rows) + "\n];\n/* drills that were retired: old assignments open the closest current drill */\nconst LEGACY_DRILLS = " + js(LEGACY) + ";")
 p = os.path.join(ROOT, "app.js"); s = open(p).read()
 a = s.index("const BUILTIN_DRILLS = [")
@@ -45,7 +46,9 @@ open(p, "w").write(s)
 
 q = lambda t: "$s$" + t + "$s$"
 arr = lambda xs: "array[" + ", ".join(q(x) for x in xs) + "]::text[]"
-vals = ",\n".join(f"  ({q(d['id'])}, {q(d['setup'])}, {arr(d['steps'])}, {q(d['reps'])}, {arr(d['points'])}, {q(d['easier'])}, {q(d['harder'])})" for d in D)
+row = lambda d: f"  ({q(d['id'])}, {q(d['setup'])}, {arr(d['steps'])}, {q(d['reps'])}, {arr(d['points'])}, {q(d['easier'])}, {q(d['harder'])})"
+vals = ",\n".join(row(d) for d in D[:FIRST_NEW])
+vals2 = ",\n".join(row(d) for d in D[FIRST_NEW:])
 sql = f"""-- NextPass update 028: the 60-drill Home Drills library (solo drills for ages 10 to 18, done alone with a ball, cones and a wall)
 -- Paste into Supabase -> SQL Editor -> New query -> Run. Safe to run more than once. Needs update 017.
 -- Replaces the instructions for every home drill: setup, steps, sets and reps, coaching points and easier / harder versions.
@@ -61,6 +64,18 @@ on conflict (drill_id) do update set setup = excluded.setup, steps = excluded.st
 -- Done. You should see "Success. No rows returned".
 """
 open(os.path.join(ROOT, "supabase", "migrations", "028_home_drills_60.sql"), "w").write(sql)
+sql2 = f"""-- NextPass update 041: {len(D) - FIRST_NEW} more Home Drills (December 2026), for {len(D)} in all
+-- Paste into Supabase -> SQL Editor -> New query -> Run. Safe to run more than once. Needs update 028.
+-- Adds the instructions for the new drills: setup, steps, sets and reps, coaching points and easier / harder versions.
+
+insert into public.drill_steps (drill_id, setup, steps, reps, points, easier, harder) values
+{vals2}
+on conflict (drill_id) do update set setup = excluded.setup, steps = excluded.steps, reps = excluded.reps,
+  points = excluded.points, easier = excluded.easier, harder = excluded.harder;
+
+-- Done. You should see "Success. No rows returned".
+"""
+open(os.path.join(ROOT, "supabase", "migrations", "041_home_drills_more.sql"), "w").write(sql2)
 # for the browser tests
 json.dump([{"drill_id":d["id"],"steps":d["steps"],"setup":d["setup"],"reps":d["reps"],"points":d["points"],"easier":d["easier"],"harder":d["harder"]} for d in D],
           open("/tmp/drill_steps.json", "w"), ensure_ascii=False)

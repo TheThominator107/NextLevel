@@ -52,7 +52,7 @@ def main():
         for q in frags_from(src, f.endswith(".html")):
             seen.setdefault(q, f)
     # Home Drills instructions live in the database (update 028)
-    sql = open(os.path.join(ROOT, "supabase", "migrations", "028_home_drills_60.sql")).read()
+    sql = "".join(open(os.path.join(ROOT, "supabase", "migrations", f)).read() for f in ["028_home_drills_60.sql", "041_home_drills_more.sql"])
     for m in re.finditer(r"\$s\$(.*?)\$s\$", sql, re.S):
         t = re.sub(r"\s+", " ", m.group(1)).strip()
         if " " in t and keep(t): seen.setdefault(t, "zz-drill_steps")
