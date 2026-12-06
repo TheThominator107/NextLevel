@@ -2391,9 +2391,9 @@ const MODALS = {
     <label class="f" for="c-name">Club name<input type="text" id="c-name" name="name" required maxlength="80" value="${esc(S.club.name)}"></label>
     <p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>
     <section class="stack club-colors" aria-labelledby="cc-h"><h3 id="cc-h">Team colors</h3>
-      ${"colorPrimary" in S.club ? `<p class="small muted">Everyone signed in to ${esc(S.club.name)} sees ${APP_NAME} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar and the page title, and the other one makes the line under the menu.</p>
-      ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "The page background, and buttons and highlights on the boxes")}
-      ${colorPicker("cs", S.club.colorSecondary || "", ["#1f5fc9", "NextPass blue"], "Second color", "The boxes, and buttons that sit straight on the page")}
+      ${"colorPrimary" in S.club ? `<p class="small muted">Everyone signed in to ${esc(S.club.name)} sees ${APP_NAME} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar, the page titles and the box headers, and the other one makes the line under the menu.</p>
+      ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "Buttons, highlights and the glow on numbers")}
+      ${colorPicker("cs", S.club.colorSecondary || "", ["#1f5fc9", "NextPass blue"], "Second color", "Teams up with the main color in the menu bar, titles and box headers")}
       <div class="cc-preview" aria-hidden="true"><span class="btn primary sm">Save</span><span class="btn sm">Cancel</span><span class="chip">Passing</span><span class="fchip" aria-pressed="true">Selected</span><span class="pill plain">Example</span></div>`
       : `<p class="small muted">Team colors need database update 039. Run it in Supabase, then reopen this.</p>`}
     </section>

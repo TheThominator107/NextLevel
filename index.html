@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="54">
+<html lang="en" data-i18nv="55">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="Coach reviews, at-home drills and recruiting for youth soccer.">
 <meta name="twitter:image" content="https://nextpasssoccer.com/brand/og.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"NextPass","applicationCategory":"SportsApplication","operatingSystem":"Web","description":"Coach reviews, at-home drills and recruiting for youth soccer clubs, families, college coaches and scouts.","offers":[{"@type":"Offer","name":"Team","price":"14.99","priceCurrency":"USD"},{"@type":"Offer","name":"Club 20","price":"199.99","priceCurrency":"USD"},{"@type":"Offer","name":"Club 50","price":"449.99","priceCurrency":"USD"},{"@type":"Offer","name":"Club Unlimited","price":"749.99","priceCurrency":"USD"},{"@type":"Offer","name":"Full Access","price":"4.99","priceCurrency":"USD"}]}</script>
-<meta name="theme-color" content="#14213a">
+<meta name="theme-color" content="#13203a">
 <link rel="icon" href="brand/mark-small.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="brand/mark-180.png">
 <link rel="preload" href="fonts/inter-400.woff" as="font" type="font/woff" crossorigin>
@@ -1857,6 +1857,124 @@ html.club-bg .toast{background:#14213a;color:#ffffff}
 html.club-bg main .invite-code .btn:not(.ghost):not(.danger){background:transparent;border-color:color-mix(in srgb,#ffffff 55%,transparent);color:#ffffff}
 html.club-bg main .invite-code{border:1px solid var(--c-line)}
 html.club-bg main :is(.avatar,.photo.ph,.msg.mine .bubble,.seg button.on){color:var(--c-fill-ink)}
+/* =====================================================================
+   Night Match (Dec 2026): the site's look. Matchday + Floodlights, in normal case.
+   From Floodlights: the dark page, lit panels, club-colour glow on numbers and main buttons.
+   From Matchday: floodlit title band, tall uppercase titles, scoreboard tiles, a solid header bar
+   on each box (in the club's colour), pill buttons, crest badge. Styling only, same words.
+   ===================================================================== */
+:root:root{
+  --ink:#e8edf5; --paper:#0b1320; --surface:#131d30; --line:#24314a; --muted:#a9b5c8; --card-muted:#a9b5c8;
+  --chip:#1c2840; --input-bg:#0e1727; --input-line:#3a4a68;
+  --blue:#7aa8ff; --blue-deep:#a9c6ff; --blue-soft:#1a2b4b; --pitch:#7aa8ff; --pitch-soft:#1a2b4b;
+  --good:#5fd394; --good-soft:#123326; --warn:#ffa26b; --warn-soft:#3a2214; --bad:#ff8a7a; --bad-soft:#3a1c18;
+  --up:#5fd394; --up-soft:#123326; --down:#ff8a7a; --down-soft:#3a1c18;
+  --kit-on-navy:#b9c4d6; --shadow:none; --eyebrow:#e8edf5; color-scheme:dark;
+  --nm-glow:color-mix(in srgb,var(--accent-fill) 55%,transparent);
+  --nm-bar:var(--kit-band,#1b2c4d);
+}
+html body{background:radial-gradient(90% 60% at 50% -10%,#16223a 0%,transparent 70%) no-repeat,var(--paper);color:var(--ink)}
+
+/* header and menus */
+html .top{background:var(--kit-navy,#13203a);border-bottom:4px solid var(--brand-rule);box-shadow:0 2px 18px -4px var(--nm-glow)}
+html .top-in{padding-top:14px;padding-bottom:14px}
+html nav.tabs > button, html nav.tabs .nav-dd-btn, html nav.tabs > a.signout-link, html nav.tabs > button.signout-link, html nav.tabs .lang-btn{text-transform:none;font-size:.84rem;letter-spacing:.04em}
+html .subnav{background:#0e1727;border-bottom:1px solid #1d2940}
+html .subnav button{text-transform:none;font-size:.8rem;letter-spacing:.05em;color:var(--muted)}
+html .subnav button[aria-current="page"]{color:#fff;border-bottom:3px solid var(--accent-fill)}
+html .subnav-l{color:var(--muted);border-right-color:var(--line)}
+
+/* floodlit title band */
+html main > .row.between:first-child:has(> .stack > h1),
+html main > .stack:first-child:not(.page-hero):has(> h1){
+  padding:46px 0 40px;position:relative;isolation:isolate;background:transparent;
+  border-image:linear-gradient(var(--kit-navy,#13203a) 0 0) fill 0 / / 0 100vmax}
+html main > .row.between:first-child:has(> .stack > h1)::before,
+html main > .stack:first-child:not(.page-hero):has(> h1)::before{
+  content:"";position:absolute;inset:0 -100vmax;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(ellipse 40% 120% at 12% -30%,rgba(255,255,255,.17),transparent 60%),
+    radial-gradient(ellipse 40% 120% at 88% -30%,rgba(255,255,255,.13),transparent 60%),
+    linear-gradient(180deg,transparent 60%,rgba(0,0,0,.28));
+  border-bottom:4px solid var(--brand-rule);box-shadow:0 6px 26px -8px var(--nm-glow)}
+html main h1{text-transform:none;letter-spacing:.02em;font-size:clamp(2.6rem,2rem + 2.4vw,3.8rem);line-height:.92;color:#fff}
+html main > .row.between:first-child:has(> .stack > h1) .muted,
+html main > .stack:first-child:not(.page-hero):has(> h1) .muted{font-weight:600;letter-spacing:.02em}
+
+/* lit panels with a solid header bar */
+html .card{background:linear-gradient(180deg,#162136,#121b2d);border:1px solid var(--line);border-radius:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+html .card h2{color:#fff}
+html main .grid2 .card.stack > .row.between:first-child,
+html main .grid2 .card.stack > h2:first-child,
+html main > section.card > .row.between:first-child,
+html main > section.card.stack > .row.between:first-child{
+  margin:-20px -20px 4px;padding:12px 20px;background:var(--nm-bar);color:#fff;border-radius:8px 8px 0 0;min-height:52px;align-items:center;border-bottom:2px solid var(--brand-rule)}
+html main .grid2 .card.stack > .row.between:first-child :is(h2,h3,.h3,p,.muted,span),
+html main > section.card > .row.between:first-child :is(h2,h3,.h3,p,.muted,.small){color:#fff}
+html main .grid2 .card.stack > .row.between:first-child h2,
+html main .grid2 .card.stack > h2:first-child,
+html main > section.card .row.between:first-child h2{font-family:var(--headline);text-transform:none;letter-spacing:.03em;font-size:1.45rem;font-weight:700}
+html main .grid2 .card.stack > .row.between:first-child .btn,
+html main > section.card .row.between:first-child .btn{background:var(--band-btn,var(--accent-fill));border-color:transparent;color:var(--band-btn-ink,var(--accent-ink))}
+html main .card .row.between:first-child .pill{background:rgba(255,255,255,.16);color:#fff}
+html .invite-code{background:#0a1220;border:1px solid var(--line)}
+html input, html select, html textarea{background:var(--input-bg);color:var(--ink);border-color:var(--input-line)}
+
+/* scoreboard tiles that glow */
+html .tiles-row .tile{background:#0e1727;border:1px solid var(--line);border-bottom:4px solid var(--brand-rule);border-radius:8px;flex-direction:column;align-items:flex-start;gap:6px;padding:18px 20px}
+html .tiles-row .tile .big, html .tiles-row .tile .big *{color:#fff !important;font-size:3.6rem;line-height:.9;text-shadow:0 0 24px var(--nm-glow)}
+html .tiles-row .tile .lbl{color:var(--muted);font-size:.84rem}
+@media (max-width:640px){ html .tiles-row .tile{flex-direction:row;align-items:center;gap:16px;padding:12px 18px} html .tiles-row .tile .big{font-size:2.6rem;min-width:44px} }
+
+/* buttons: pills; the main one glows */
+html .btn{background:#1b2740;border-color:#33425f;color:var(--ink);border-radius:999px;padding-left:18px;padding-right:18px}
+html .btn.sm{border-radius:999px}
+html .btn:hover{border-color:#5b6d8f}
+html .btn.primary{background:var(--accent-fill);border-color:var(--accent-edge);color:var(--accent-ink);box-shadow:0 6px 20px -6px var(--nm-glow)}
+html .btn.ghost{background:none;border-color:transparent}
+
+/* player header: crest badge */
+html .card:has(> .row.between > .phead){border-top:6px solid var(--brand-rule)}
+html .phead .avatar{width:84px;height:84px;font-size:2.2rem;border-radius:16px;background:#0a1220;color:#fff;box-shadow:inset 0 0 0 3px var(--brand-rule),0 0 26px var(--nm-glow)}
+html .phead h1, html .phead h2{text-transform:none}
+
+/* tabs and standings tables */
+html .subtabs{border-bottom-color:var(--line)}
+html .subtabs button{text-transform:none;font-size:.84rem;letter-spacing:.05em;color:var(--muted)}
+html .subtabs button[aria-selected="true"]{color:#fff;border-bottom:4px solid var(--accent-fill)}
+html table thead th{background:var(--nm-bar);color:#fff;border-bottom-color:var(--line)}
+html table td{border-color:var(--line)}
+html table tbody tr:nth-child(even){background:rgba(255,255,255,.025)}
+html .app-foot, html .site-foot{background:#070d17;color:var(--muted)}
+html .callout{background:#16243d}
+
+/* club colours: the page stays dark, the club shows in the header, bars, rules and glow */
+html.club-bg:root:root{--c-surface:#131d30;--c-ink:#e8edf5;--c-muted:#a9b5c8;--c-line:#24314a;--c-chip:#1c2840;--c-paper:#0b1320;--c-input-bg:#0e1727;--c-input-line:#3a4a68;--on-paper:#e8edf5;--on-paper-muted:#a9b5c8;--paper:#0b1320;--c-blue:#a9c6ff;--c-blue-deep:#a9c6ff;--c-blue-soft:#1a2b4b}
+html.club-bg main .card .btn:not(.primary):not(.ghost){background:#1b2740;border-color:#33425f;color:#e8edf5}
+html.club-bg main .grid2 .card.stack > .row.between:first-child .btn:not(.ghost), html.club-bg main > section.card > .row.between:first-child .btn:not(.ghost){background:var(--band-btn,var(--accent-fill));border-color:transparent;color:var(--band-btn-ink,var(--accent-ink))}
+html.club-bg main .invite-code .btn.ghost{color:#fff;border:1px solid rgba(255,255,255,.55);background:transparent}
+/* text links and small labels in the accent colour: lighter so they read on the dark page */
+html .aud-go, html .eyebrow{color:#ff9e6e}
+html main p a:not(.btn), html main li a:not(.btn), html .plan a:not(.btn){color:#a9c6ff}
+html.club-bg main p a:not(.btn), html.club-bg main li a:not(.btn){color:#a9c6ff}
+/* club colours: quiet buttons on the dark boxes use a light tint of the club colour */
+html.club-bg main :is(.card,.skill-dd,.lib-tools,.chat,.cal-head,.cal) .btn.ghost, html.club-bg main .btn.ghost.cal-today{color:color-mix(in srgb,var(--accent-fill) 40%,#ffffff)}
+/* player photos and badges without a picture: dark, ringed in the club colour */
+html .avatar, html .photo.ph{background:#1b2740;color:#ffffff;box-shadow:inset 0 0 0 2px var(--brand-rule)}
+html.club-bg main :is(.avatar,.photo.ph){background:#1b2740 !important;color:#ffffff !important}
+/* messages that pop up at the bottom */
+html .toast, html.club-bg .toast{background:#1b2740;color:#e8edf5;border:1px solid #33425f;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+html .toast.err{background:var(--bad);color:#1a0b08;border-color:transparent}
+/* printing (session plans, tactics, references): back to dark ink on white paper */
+@media print{
+  :root:root, html.club-bg:root:root{--ink:#14213a;--paper:#ffffff;--surface:#ffffff;--line:#d3dbe6;--muted:#475467;--card-muted:#475467;--chip:#eef2f7;--c-surface:#ffffff;--c-ink:#14213a;--c-muted:#475467;--c-line:#d3dbe6;--on-paper:#14213a;--on-paper-muted:#475467;color-scheme:light}
+  html body{background:#ffffff !important;color:#14213a}
+  html .card, html #modal .modal{background:#ffffff !important;box-shadow:none !important;color:#14213a}
+}
+
+html nav.tabs > button, html nav.tabs .nav-dd-btn{font-size:.95rem;letter-spacing:0}
+html .subnav button, html .subtabs button{font-size:.94rem;letter-spacing:0}
+html main h1{letter-spacing:.01em}
 </style>
 <script>/* Spanish: hide the page for a moment while the translations load (i18n.js) */
 try { if(localStorage.getItem("np-lang") === "es"){ document.documentElement.classList.add("i18n-wait"); document.documentElement.lang = "es"; } } catch(_){}</script>

@@ -5033,7 +5033,6 @@
 "6669": "acct",
 "6670": "and {0} more",
 "6671": "ball",
-"6672": "cal",
 "6673": "clip",
 "6674": "dash",
 "6675": "flag",
@@ -6107,7 +6106,6 @@
 "8076": "--logo-accent",
 "8077": "--paper",
 "8078": "--theme-head",
-"8080": "Everyone signed in to {0} sees {1} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar and the page title, and the other one makes the line under the menu.",
 "8082": "--ink-base",
 "8083": "--on-paper",
 "8084": "--on-paper-muted",
@@ -6128,12 +6126,13 @@
 "8101": "--c-surface",
 "8102": "--page-btn",
 "8103": "--page-btn-ink",
-"8104": "The boxes, and buttons that sit straight on the page",
-"8105": "The page background, and buttons and highlights on the boxes",
 "8106": "Approve new clubs, college coaches and pro scouts.",
 "8107": "staff:",
 "8108": "At least 8 characters. Type it twice so we know it's right.",
 "8109": "Confirm new password",
 "8110": "Confirm password",
-"8111": "The passwords don't match. Type them again."
+"8111": "The passwords don't match. Type them again.",
+"8112": "Buttons, highlights and the glow on numbers",
+"8113": "Everyone signed in to {0} sees {1} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar, the page titles and the box headers, and the other one makes the line under the menu.",
+"8114": "Teams up with the main color in the menu bar, titles and box headers"
 }
