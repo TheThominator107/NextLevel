@@ -5591,8 +5591,8 @@ function calendarView(){
   let range = "";
   if(view === "month") range = calDate(S.calDay).toLocaleDateString(LOC, {month:"long", year:"numeric"});
   else if(view === "week"){ const a = calWeekStart(S.calDay), b = calAddDays(a, 6); range = `${a.toLocaleDateString(LOC, {month:"short", day:"numeric"})} – ${b.toLocaleDateString(LOC, {month:"short", day:"numeric", year:"numeric"})}`; }
-  const nav = view === "list" ? "" : `<button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="-1" aria-label="${view === "month" ? "Previous month" : "Previous week"}">‹</button>
-      <button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="1" aria-label="${view === "month" ? "Next month" : "Next week"}">›</button>
+  const nav = view === "list" ? "" : `<button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="-1" aria-label="${view === "month" ? "Previous month" : "Previous week"}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+      <button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="1" aria-label="${view === "month" ? "Next month" : "Next week"}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg></button>
       <h2 class="cal-range" id="cal-range" aria-live="polite">${esc(range)}</h2>`;
   const pill = (g, v, name, color) => { const on = !p[g].includes(v); return `<button type="button" class="cal-pill" data-act="calToggle" data-g="${g}" data-id="${esc(v)}" aria-pressed="${on}" style="--c:${color}"><i aria-hidden="true"></i>${esc(name)}</button>`; };
   const teams = calTeamList(), kinds = ["team", fam ? "home" : null, "meet"].filter(Boolean);
