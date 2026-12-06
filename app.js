@@ -3303,6 +3303,9 @@ document.addEventListener("change", ev => {
   if(ev.target.dataset && ev.target.dataset.change === "chatTeam"){ S.chatTeam = ev.target.value; render(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "homeTeam"){ S.homeTeam = ev.target.value; render(); const el = document.getElementById("home-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calTeam"){ S.calTeam = ev.target.value; render(); const el = document.getElementById("cal-team"); if(el) el.focus(); return; }
+  if(ev.target.dataset && ev.target.dataset.change === "calJump"){ if(/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)){ S.calDay = ev.target.value; render(); const el = document.getElementById("cal-jump"); if(el) el.focus(); } return; }
+  if(ev.target.dataset && ev.target.dataset.change === "calHide"){ const p = calPrefs(), g = ev.target.dataset.g, v = ev.target.value; p[g] = ev.target.checked ? p[g].filter(x => x !== v) : [...new Set([...p[g], v])]; calSavePrefs(); render();
+    const el = document.querySelector(`[data-change="calHide"][data-g="${g}"][value="${CSS.escape(v)}"]`); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calKid"){ S.calKid = ev.target.value; render(); const el = document.getElementById("cal-kid"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "hsKid"){ const f = ev.target.form, fd = new FormData(f);
     openModal(MODALS.homeSess({id:f.dataset.id || "", pid:ev.target.value, date:fd.get("date"), time:fd.get("time"), minutes:fd.get("minutes"), note:fd.get("note"), drills:""})); const el = document.getElementById("hs-kid"); if(el) el.focus(); return; }
@@ -5453,20 +5456,20 @@ function calTime(ms){ return new Date(ms).toLocaleTimeString(LOC, {hour:"numeric
 function calLong(k){ return calDate(k).toLocaleDateString(LOC, {weekday:"long", month:"long", day:"numeric"}); }
 function calShort(k){ return calDate(k).toLocaleDateString(LOC, {weekday:"short", month:"short", day:"numeric"}); }
 /* every event the signed-in person can see, filtered by the team or player picked on the page */
-function calEvents(){
-  const ev = [];
+function calEvents(scope){
+  const ev = [], all = scope === "cal";
   if(isStaff()){
-    const teams = myTeams().filter(t => !S.calTeam || S.calTeam === "all" || S.calTeam === t.id).map(t => t.id);
+    const teams = myTeams().filter(t => all || !S.calTeam || S.calTeam === "all" || S.calTeam === t.id).map(t => t.id);
     (S.sessions || []).filter(s => s.sessionDate && s.teamId && teams.includes(s.teamId)).forEach(s => {
       const t = String(s.startTime || "").slice(0, 5);
       ev.push({kind:"team", id:s.id, day:s.sessionDate, at:new Date(s.sessionDate + "T" + (t || "00:00")).getTime(), timed:!!t, title:s.title, teamId:s.teamId,
         minutes:s.minutes || sessTotal(s.blocks || []), location:s.location || "", focus:s.focus || [], blocks:s.blocks || [], notes:s.notes || "", hidden:s.onCalendar === false});
     });
-    const pids = new Set(pmPlayers().filter(p => teams.includes(p.teamId) || !S.calTeam || S.calTeam === "all").map(p => p.id));
+    const pids = new Set(pmPlayers().filter(p => teams.includes(p.teamId) || all || !S.calTeam || S.calTeam === "all").map(p => p.id));
     (S.meetings || []).filter(m => m.status === "scheduled" && m.scheduledAt && pids.has(m.playerId)).forEach(m =>
       ev.push({kind:"meet", id:m.id, day:calKey(new Date(m.scheduledAt)), at:m.scheduledAt, timed:true, title:m.topic, playerId:m.playerId, minutes:30}));
   } else {
-    const kids = calKids().filter(k => !S.calKid || S.calKid === "all" || S.calKid === k.id);
+    const kids = calKids().filter(k => all || !S.calKid || S.calKid === "all" || S.calKid === k.id);
     const teamIds = new Set(kids.map(k => k.teamId).filter(Boolean)), kidIds = new Set(kids.map(k => k.id));
     (S.teamCal || []).filter(s => teamIds.has(s.teamId)).forEach(s => {
       const t = String(s.startTime || "").slice(0, 5);
@@ -5479,7 +5482,7 @@ function calEvents(){
   }
   return ev.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || (a.timed - b.timed) || (a.at - b.at));
 }
-function calTodayCount(){ if(!S.me || isScout()) return 0; const k = calKey(new Date()); return calEvents().filter(e => e.day === k && !(e.kind === "home" && e.done)).length; }
+function calTodayCount(){ if(!S.me || isScout()) return 0; const k = calKey(new Date()); return calEvents("cal").filter(e => e.day === k && !(e.kind === "home" && e.done)).length; }
 function calHtml(){
   if(!S.me || isScout() || (isStaff() && clubWaiting())) return "";
   const cur = S.view === "calendar" && !S.publicPage, n = calTodayCount();
@@ -5488,92 +5491,228 @@ function calHtml(){
       ${n ? `<span class="badge mail-badge cal-badge">${n > 9 ? "9+" : n}</span>` : ""}</button>`;
 }
 const CAL_KIND = {team:"Team session", home:"Home session", meet:"Meeting"};
-function calEventHtml(e, withDate){
-  const fam = !isStaff(), kids = calKids();
-  const when = [withDate ? calShort(e.day) : "", e.timed ? calTime(e.at) : "Time not set", e.minutes ? e.minutes + " min" : ""].filter(Boolean).join(" · ");
-  const who = e.playerId && (isStaff() || kids.length > 1) ? (S.players.find(p => p.id === e.playerId) || {}).name || "" : "";
-  const team = e.teamId && (isStaff() ? myTeams().length > 1 : new Set(kids.map(k => k.teamId)).size > 1) ? teamName(e.teamId) : "";
-  let body = "", acts = "";
-  if(e.kind === "team"){
-    body = `<b class="cal-ev-t">${esc(e.title)}</b>
-      ${e.location ? `<span class="small cal-place"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(e.location)}</span>` : ""}
-      ${(e.focus || []).length ? `<span class="chips">${e.focus.map(k => `<span class="chip">${esc(SKILL_LABEL[k] || k)}</span>`).join("")}</span>` : ""}
-      ${e.hidden ? `<span class="small muted">Only coaches see this session. Families don't.</span>` : ""}`;
-    acts = `${(e.blocks || []).length ? `<button class="btn sm" data-act="calView" data-id="${esc(e.id)}" aria-label="View session: ${esc(e.title)}">View session</button>` : ""}${isStaff() ? `<button class="btn ghost sm" data-act="calOpenPlan" data-id="${esc(e.id)}">Open plan</button>` : ""}`;
-  } else if(e.kind === "home"){
-    const names = (e.drills || []).map(id => (drillById(id) || {}).title).filter(Boolean);
-    body = `<b class="cal-ev-t">${names.length ? esc(names.join(", ")) : "Home training"}</b>${e.note ? `<span class="small muted">${esc(e.note)}</span>` : ""}`;
-    if(fam) acts = `<button class="btn sm${e.done ? " primary" : ""}" data-act="homeDone" data-id="${esc(e.id)}" aria-pressed="${e.done}">${e.done ? "✓ Done" : "Mark done"}</button>
-      <button class="btn ghost sm" data-act="modal" data-m="homeSess" data-id="${esc(e.id)}">Edit</button>
-      <button class="btn ghost sm" data-act="homeDel" data-id="${esc(e.id)}">Delete</button>`;
-  } else {
-    body = `<b class="cal-ev-t">${esc(e.title || "Meeting")}</b>`;
-    acts = `<button class="btn ghost sm" data-act="notifOpen" data-id="${esc(e.id)}">Open meeting room</button>`;
-  }
-  return `<li class="cal-ev k-${e.kind}${e.done ? " is-done" : ""}">
-    <div class="cal-ev-h"><span class="cal-kind">${CAL_KIND[e.kind]}</span><span class="small muted">${esc(when)}</span></div>
-    ${who || team ? `<span class="small muted">${esc([who, team].filter(Boolean).join(" · "))}</span>` : ""}
-    ${body}
-    ${acts ? `<div class="row cal-ev-acts">${acts}</div>` : ""}
-  </li>`;
+/* like PlayMetrics: every team gets its own colour, home sessions and meetings have theirs */
+const CAL_COLORS = ["#ef5350", "#a879e6", "#43a047", "#ffa726", "#29b6f6", "#ec407a", "#c0ca33", "#26a69a", "#ff7043", "#7986cb"];
+const CAL_KIND_COLOR = {home:"#2dd4bf", meet:"#fbbf24"};
+function calTeamList(){
+  if(isStaff()) return myTeams();
+  return [...new Map(calKids().filter(k => k.teamId).map(k => [k.teamId, {id:k.teamId, name:teamName(k.teamId)}])).values()];
 }
+function calTeamColor(id){ const i = calTeamList().findIndex(t => t.id === id); return CAL_COLORS[(i < 0 ? 0 : i) % CAL_COLORS.length]; }
+function calColor(e){ return e.kind === "team" ? calTeamColor(e.teamId) : CAL_KIND_COLOR[e.kind]; }
+/* the page's view (month, week or list) and its filters stay as the person left them */
+function calPrefs(){
+  if(!S.calPrefs || S.calPrefs.uid !== S.uid){
+    let p = {}; S.calDay = null; S.calListN = 40; S.calFiltersOpen = false;   /* someone else signed in: start from today */
+    try { p = JSON.parse(localStorage.getItem("np-cal-" + S.uid) || "{}") || {}; } catch(_){ p = {}; }
+    S.calPrefs = {uid:S.uid, view:["month", "week", "list"].includes(p.view) ? p.view : (window.matchMedia("(max-width:700px)").matches ? "list" : "month"),
+      teams:Array.isArray(p.teams) ? p.teams : [], kinds:Array.isArray(p.kinds) ? p.kinds : [], kids:Array.isArray(p.kids) ? p.kids : []};
+  }
+  return S.calPrefs;
+}
+function calSavePrefs(){ const {uid, ...p} = S.calPrefs; try { localStorage.setItem("np-cal-" + S.uid, JSON.stringify(p)); } catch(_){} }
+/* the events the calendar page shows, after its filters */
+function calShown(){
+  const p = calPrefs(), hideT = new Set(p.teams), hideK = new Set(p.kinds), hideP = new Set(p.kids), staff = isStaff();
+  const kidTeam = staff ? {} : Object.fromEntries(calKids().map(k => [k.id, k.teamId]));
+  const teamOfPlayer = id => staff ? (S.players.find(x => x.id === id) || {}).teamId : kidTeam[id];
+  const kidsOnTeam = tid => calKids().filter(k => k.teamId === tid).map(k => k.id);
+  return calEvents("cal").filter(e => {
+    if(hideK.has(e.kind)) return false;
+    if(e.kind === "team"){ if(hideT.has(e.teamId)) return false; if(!staff){ const ks = kidsOnTeam(e.teamId); if(ks.length && ks.every(k => hideP.has(k))) return false; } return true; }
+    if(e.playerId){ if(hideP.has(e.playerId)) return false; const tid = teamOfPlayer(e.playerId); if(tid && hideT.has(tid)) return false; }
+    return true;
+  });
+}
+function calEnd(e){ return e.at + (Number(e.minutes) || 0) * 60000; }
+function calRange(e){ return e.timed ? (e.minutes ? `${calTime(e.at)} – ${calTime(calEnd(e))}` : calTime(e.at)) : "Time not set"; }
+function calTitle(e){
+  if(e.kind === "home"){ const names = (e.drills || []).map(id => (drillById(id) || {}).title).filter(Boolean); return names.length ? names.join(", ") : "Home training"; }
+  return e.title || (e.kind === "meet" ? "Meeting" : "Team session");
+}
+function calWho(e){
+  const kids = calKids();
+  if(e.kind === "team") return teamName(e.teamId);
+  const p = e.playerId && (isStaff() || kids.length > 1) ? (S.players.find(x => x.id === e.playerId) || {}).name || "" : "";
+  return e.kind === "meet" ? [p, "Meeting"].filter(Boolean).join(" · ") : p;
+}
+/* the event's name: a team session's title, "Home session", or a meeting's topic */
+function calName(e){ return e.kind === "team" ? e.title : e.kind === "home" ? "Home session" : (e.title || "Meeting"); }
+function calDrills(e){
+  const n = e.kind === "team" ? (e.blocks || []).length : e.kind === "home" ? (e.drills || []).length : -1;
+  if(n < 0) return "";
+  return `<span class="cal-drills${n ? "" : " none"}">${n === 1 ? "1 drill" : n + " drills"}</span>`;
+}
+const CAL_PIN = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>`;
+function calDateBlock(k){ const d = calDate(k); return `<div class="cal-dblock" aria-hidden="true"><span>${esc(d.toLocaleDateString(LOC, {weekday:"short"}))}</span><b>${d.getDate()}</b></div>`; }
+/* one event as a row in the list view: the whole row opens the event */
+function calRowHtml(e){
+  return `<li><button type="button" class="cal-row k-${e.kind}${e.done ? " is-done" : ""}" style="--c:${calColor(e)}" data-act="calOpen" data-k="${e.kind}" data-id="${esc(e.id)}">
+    ${calDateBlock(e.day)}
+    <span class="cal-row-main">
+      ${calWho(e) ? `<span class="cal-row-who"><i aria-hidden="true"></i>${esc(calWho(e))}</span>` : ""}
+      <span class="cal-row-t"><b>${esc(calName(e))}</b>${calDrills(e)}${e.hidden ? `<span class="cal-flag">Coaches only</span>` : ""}${e.done ? `<span class="cal-flag ok">Done</span>` : ""}</span>
+      ${e.kind === "home" ? `<span class="small cal-row-sub">${esc(calTitle(e))}</span>` : ""}
+      <span class="cal-row-time">${esc(calRange(e))}</span>
+    </span>
+    ${e.location ? `<span class="cal-row-place small">${CAL_PIN}<span>${esc(e.location)}</span></span>` : ""}
+  </button></li>`;
+}
+/* one event as a small coloured line in the month grid, or a card in the week */
+function calChipHtml(e){
+  return `<button type="button" class="cal-chip2${e.done ? " is-done" : ""}" style="--c:${calColor(e)}" data-act="calOpen" data-k="${e.kind}" data-id="${esc(e.id)}" title="${esc(calTitle(e))}">${e.timed ? `<span class="cal-chip-t">${esc(calTime(e.at))}</span>` : ""}<span class="cal-chip-n">${esc(calName(e))}</span></button>`;
+}
+function calCardHtml(e){
+  return `<button type="button" class="cal-card k-${e.kind}${e.done ? " is-done" : ""}" style="--c:${calColor(e)}" data-act="calOpen" data-k="${e.kind}" data-id="${esc(e.id)}">
+    <b>${esc(calName(e))}</b>
+    <span class="small">${esc(calRange(e))}</span>
+    ${e.location ? `<span class="small cal-card-place">${CAL_PIN}<span>${esc(e.location)}</span></span>` : ""}
+    ${calWho(e) ? `<span class="small muted cal-card-who">${esc(calWho(e))}</span>` : ""}
+  </button>`;
+}
+function calWeekStart(k){ const d = calDate(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }   /* weeks start on Monday */
+function calAddDays(d, n){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12); return x; }
+const CAL_WEEKDAYS = () => [...Array(7)].map((_, i) => new Date(2026, 10, 2 + i, 12));   /* Nov 2 2026 is a Monday */
 function calendarView(){
-  if(S.calSession){ const e = calEvents().find(x => x.kind === "team" && x.id === S.calSession); if(e) return calSessionView(e); S.calSession = null; }
-  const now = new Date(), today = calKey(now), fam = !isStaff(), kids = calKids();
+  if(S.calSession){ const e = calEvents("cal").find(x => x.kind === "team" && x.id === S.calSession); if(e) return calSessionView(e); S.calSession = null; }
+  const today = calKey(new Date()), fam = !isStaff(), kids = calKids(), p = calPrefs(), view = p.view;
   if(!S.calDay) S.calDay = today;
-  if(!S.calMonth) S.calMonth = S.calDay.slice(0, 7);
+  const addBtn = fam ? (kids.length && !S.calMissing ? `<button class="btn primary" data-act="modal" data-m="homeSess" data-day="${S.calDay >= today ? S.calDay : today}">Add home session</button>` : "")
+    : `<button class="btn primary" data-act="calPlan">Add team session</button>`;
   const head = `<div class="row between"><div class="stack" style="gap:4px"><h1>Calendar</h1><p class="muted">${fam ? "Team sessions, meetings and the home sessions you plan." : "Your teams' sessions and scheduled meetings."}</p></div>
-    ${fam ? (kids.length && !S.calMissing ? `<button class="btn primary" data-act="modal" data-m="homeSess" data-day="${S.calDay >= today ? S.calDay : today}">Schedule a home session</button>` : "") : `<button class="btn" data-act="calPlan">Plan a team session</button>`}</div>`;
+    <div class="row cal-head-btns">${kids.length || !fam ? `<button class="btn" data-act="calIcs" title="Download your events as a calendar file for your phone or computer">Add to my calendar</button>` : ""}${addBtn}</div></div>`;
   if(fam && !kids.length) return head + `<div class="locked"><h2>Add your player</h2><p>Create your player's profile first. Then you can find your club and ask to join your team.</p><button class="btn primary" data-act="go" data-view="home">Go to My player</button></div>`;
   const missing = S.calMissing ? `<div class="card stack"><h2>The calendar isn't switched on yet</h2><p class="muted">${isAdmin() ? "Run database update 029 in Supabase. Then sessions show up here." : "Your club admin needs to run the latest database update. Then sessions show up here."}</p></div>` : "";
-  const filt = isStaff()
-    ? (myTeams().length > 1 ? `<label class="f cal-filter" for="cal-team">Team<select id="cal-team" data-change="calTeam"><option value="all">All teams</option>${myTeams().map(t => `<option value="${esc(t.id)}" ${S.calTeam === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>` : "")
-    : (kids.length > 1 ? `<label class="f cal-filter" for="cal-kid">Player<select id="cal-kid" data-change="calKid"><option value="all">All players</option>${kids.map(k => `<option value="${esc(k.id)}" ${S.calKid === k.id ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>` : "");
-  const evs = calEvents(), byDay = {};
+  const evs = calShown(), byDay = {};
   evs.forEach(e => (byDay[e.day] = byDay[e.day] || []).push(e));
-  /* the month grid, Sunday first */
-  const [y, mo] = S.calMonth.split("-").map(Number), first = new Date(y, mo - 1, 1), start = new Date(y, mo - 1, 1 - first.getDay());
-  const wk = [...Array(7)].map((_, i) => new Date(2026, 10, 1 + i));   /* Nov 1 2026 is a Sunday */
-  let rows = "";
-  for(let w = 0; w < 6; w++){
-    let cells = "";
-    for(let d = 0; d < 7; d++){
-      const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + d), k = calKey(day), es = byDay[k] || [], out = day.getMonth() !== mo - 1;
-      const kinds = [...new Set(es.map(e => e.kind))];
-      cells += `<td><button type="button" class="cal-d${out ? " out" : ""}${k === today ? " today" : ""}" data-act="calDay" data-id="${k}" aria-pressed="${k === S.calDay}" aria-label="${esc(calLong(k))}${es.length ? `, ${es.length} event${es.length > 1 ? "s" : ""}` : ""}">
-        <span class="cal-n">${day.getDate()}</span>
-        <span class="cal-chips" aria-hidden="true">${es.slice(0, 2).map(e => `<span class="cal-chip k-${e.kind}">${e.timed ? esc(calTime(e.at)) : esc(CAL_KIND[e.kind])}</span>`).join("")}${es.length > 2 ? `<span class="cal-more">+${es.length - 2}</span>` : ""}</span>
-        <span class="cal-dots" aria-hidden="true">${kinds.map(k2 => `<i class="k-${k2}"></i>`).join("")}</span></button></td>`;
+  /* toolbar: view switch, back / forward, today, jump to a date */
+  const ico = {month:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M9 10v11M15 10v11M3 15.5h18"/></svg>`,
+    week:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9.5 9v12M14.5 9v12"/></svg>`,
+    list:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>`};
+  const label = {month:"Month", week:"Week", list:"List"};
+  const views = `<div class="cal-views" role="group" aria-label="Calendar view">${["month", "week", "list"].map(v => `<button type="button" class="cal-vbtn" data-act="calSetView" data-id="${v}" aria-pressed="${v === view}" title="${label[v]}">${ico[v]}<span>${label[v]}</span></button>`).join("")}</div>`;
+  let range = "";
+  if(view === "month") range = calDate(S.calDay).toLocaleDateString(LOC, {month:"long", year:"numeric"});
+  else if(view === "week"){ const a = calWeekStart(S.calDay), b = calAddDays(a, 6); range = `${a.toLocaleDateString(LOC, {month:"short", day:"numeric"})} – ${b.toLocaleDateString(LOC, {month:"short", day:"numeric", year:"numeric"})}`; }
+  const nav = view === "list" ? "" : `<button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="-1" aria-label="${view === "month" ? "Previous month" : "Previous week"}">‹</button>
+      <h2 class="cal-range" id="cal-range" aria-live="polite">${esc(range)}</h2>
+      <button type="button" class="btn ghost sm cal-arrow" data-act="calNav" data-d="1" aria-label="${view === "month" ? "Next month" : "Next week"}">›</button>`;
+  const nHidden = p.teams.length + p.kinds.length + p.kids.length;
+  const bar = `<div class="card cal-bar">${views}<div class="cal-navgrp">${nav}<button type="button" class="btn sm cal-todaybtn" data-act="calToday">Today</button></div>
+      <label class="cal-jump small" for="cal-jump">Jump to<input type="date" id="cal-jump" data-change="calJump" value="${esc(S.calDay)}"></label>
+      <button type="button" class="btn sm cal-ftoggle" data-act="calFilters" aria-expanded="${!!S.calFiltersOpen}" aria-controls="cal-side">Filters${nHidden ? ` (${nHidden})` : ""}</button></div>`;
+  /* filters, like PlayMetrics' My teams and Event types */
+  const box = (g, v, name, color, on) => `<label class="cal-fbox"><input type="checkbox" data-change="calHide" data-g="${g}" value="${esc(v)}" ${on ? "checked" : ""}><span class="cal-sw" style="--c:${color}" aria-hidden="true"></span><span>${esc(name)}</span></label>`;
+  const teams = calTeamList(), kinds = ["team", fam ? "home" : null, "meet"].filter(Boolean);
+  const side = `<aside class="cal-side${S.calFiltersOpen ? " open" : ""}" id="cal-side" aria-label="Calendar filters">
+      ${fam && kids.length > 1 ? `<fieldset class="card cal-fs"><legend>My players</legend>${kids.map(k => box("kids", k.id, k.name, "var(--brand-rule)", !p.kids.includes(k.id))).join("")}</fieldset>` : ""}
+      ${teams.length ? `<fieldset class="card cal-fs"><legend>${fam ? "Teams" : "My teams"}</legend>${teams.map(t => box("teams", t.id, t.name, calTeamColor(t.id), !p.teams.includes(t.id))).join("")}</fieldset>` : ""}
+      <fieldset class="card cal-fs"><legend>Event types</legend>${kinds.map(k => box("kinds", k, CAL_KIND[k], k === "team" ? "var(--muted)" : CAL_KIND_COLOR[k], !p.kinds.includes(k))).join("")}</fieldset>
+    </aside>`;
+  let main = "";
+  if(view === "month"){
+    const d0 = calDate(S.calDay), first = new Date(d0.getFullYear(), d0.getMonth(), 1, 12), start = calWeekStart(calKey(first));
+    let rows = "";
+    for(let w = 0; w < 6; w++){
+      let cells = "";
+      for(let d = 0; d < 7; d++){
+        const day = calAddDays(start, w * 7 + d), k = calKey(day), es = byDay[k] || [], out = day.getMonth() !== first.getMonth();
+        cells += `<td class="${out ? "out" : ""}${k === today ? " today" : ""}">
+          <button type="button" class="cal-dn" data-act="calDayOpen" data-id="${k}" aria-label="${esc(calLong(k))}${es.length ? `, ${es.length} ${es.length > 1 ? "events" : "event"}` : ", nothing planned"}">${day.getDate()}</button>
+          <div class="cal-cell">${es.slice(0, 3).map(calChipHtml).join("")}${es.length > 3 ? `<button type="button" class="cal-more2" data-act="calDayOpen" data-id="${k}">+${es.length - 3} more</button>` : ""}</div>
+          ${es.length ? `<span class="cal-dots2" aria-hidden="true">${es.slice(0, 4).map(e => `<i style="--c:${calColor(e)}"></i>`).join("")}</span>` : ""}</td>`;
+      }
+      rows += `<tr>${cells}</tr>`;
+      if(calAddDays(start, (w + 1) * 7).getMonth() !== first.getMonth() && w >= 3) break;
     }
-    rows += `<tr>${cells}</tr>`;
-    const next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (w + 1) * 7);
-    if(next.getMonth() !== mo - 1 && w >= 3) break;
+    main = `<table class="cal-mgrid"><caption class="sr-only">${esc(range)}</caption><thead><tr>${CAL_WEEKDAYS().map(d => `<th scope="col"><abbr title="${esc(d.toLocaleDateString(LOC, {weekday:"long"}))}">${esc(d.toLocaleDateString(LOC, {weekday:"short"}))}</abbr></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+  } else if(view === "week"){
+    const a = calWeekStart(S.calDay);
+    main = `<div class="cal-week">${[...Array(7)].map((_, i) => { const day = calAddDays(a, i), k = calKey(day), es = byDay[k] || [];
+      return `<section class="cal-wcol${k === today ? " today" : ""}" aria-label="${esc(calLong(k))}">
+        <h3 class="cal-wh"><span>${esc(day.toLocaleDateString(LOC, {weekday:"short"}))}</span><button type="button" class="cal-dn" data-act="calDayOpen" data-id="${k}" aria-label="${esc(calLong(k))}">${day.getDate()}</button></h3>
+        <div class="cal-wbody">${es.map(calCardHtml).join("") || `<span class="cal-wnone">Nothing planned</span>`}</div></section>`; }).join("")}</div>`;
+  } else {
+    const from = S.calDay, list = evs.filter(e => e.day >= from), n = S.calListN || 40, shown = list.slice(0, n);
+    let html = "", mon = "";
+    shown.forEach(e => { const m = calDate(e.day).toLocaleDateString(LOC, {month:"long", year:"numeric"});
+      if(m !== mon){ html += `${mon ? "</ul>" : ""}<h3 class="cal-mh">${esc(m)}</h3><ul class="cal-rows">`; mon = m; }
+      html += calRowHtml(e); });
+    if(mon) html += "</ul>";
+    main = `<p class="small muted cal-from">${from === today ? "From today" : `From ${esc(calLong(from))}`}</p>`
+      + (html || `<div class="empty"><p>Nothing planned from this day on.${fam && !S.calMissing ? " Add a home session to get started." : ""}</p></div>`)
+      + (list.length > n ? `<div><button class="btn" data-act="calMoreList">Show more</button></div>` : "");
   }
-  const month = first.toLocaleDateString(LOC, {month:"long", year:"numeric"});
-  const dayList = byDay[S.calDay] || [];
-  const coming = evs.filter(e => e.day >= today && e.day !== S.calDay && !(e.kind === "home" && e.done)).slice(0, 8);
-  const legend = `<p class="cal-legend small">${["team", fam ? "home" : null, "meet"].filter(Boolean).map(k => `<span><i class="k-${k}" aria-hidden="true"></i>${CAL_KIND[k]}</span>`).join("")}</p>`;
-  return `${head}${missing}${filt ? `<div class="row cal-filters">${filt}</div>` : ""}
-  <div class="cal-wrap">
-    <section class="card cal-month" aria-labelledby="cal-m">
-      <div class="cal-nav">
-        <button type="button" class="btn ghost sm" data-act="calMonth" data-d="-1" aria-label="Previous month">‹</button>
-        <h2 id="cal-m" aria-live="polite">${esc(month)}</h2>
-        <button type="button" class="btn ghost sm" data-act="calMonth" data-d="1" aria-label="Next month">›</button>
-        <button type="button" class="btn ghost sm cal-today" data-act="calDay" data-id="${today}">Today</button>
-      </div>
-      <table class="cal-grid"><thead><tr>${wk.map(d => `<th scope="col"><abbr title="${esc(d.toLocaleDateString(LOC, {weekday:"long"}))}">${esc(d.toLocaleDateString(LOC, {weekday:"short"}))}</abbr></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
-      ${legend}
-    </section>
-    <section class="card stack cal-agenda" aria-labelledby="cal-dh">
-      <h2 id="cal-dh" tabindex="-1">${S.calDay === today ? "Today" : esc(calLong(S.calDay))}</h2>
-      ${dayList.length ? `<ul class="cal-list">${dayList.map(e => calEventHtml(e, false)).join("")}</ul>`
-        : `<p class="muted">Nothing planned for this day.</p>${fam && S.calDay >= today && !S.calMissing ? `<div><button class="btn sm" data-act="modal" data-m="homeSess" data-day="${S.calDay}">Schedule a home session</button></div>` : ""}`}
-      <h2 class="cal-h2">Coming up</h2>
-      ${coming.length ? `<ul class="cal-list">${coming.map(e => calEventHtml(e, true)).join("")}</ul>` : `<p class="muted small">Nothing else coming up yet.</p>`}
-    </section>
-  </div>`;
+  return `${head}${missing}${bar}<div class="cal-layout"><section class="card cal-main cal-v-${view}" aria-labelledby="${view === "list" ? "cal-lh" : "cal-range"}">${view === "list" ? `<h2 class="sr-only" id="cal-lh">Upcoming events</h2>` : ""}${main}</section>${side}</div>`;
 }
+/* PlayMetrics-style pop-ups: one event, or everything on a day */
+function calFind(ds){ return calEvents("cal").find(e => e.kind === ds.k && e.id === ds.id); }
+function calActsHtml(e){
+  const fam = !isStaff();
+  if(e.kind === "team") return `${(e.blocks || []).length ? `<button class="btn primary sm" data-act="calView" data-id="${esc(e.id)}">View session</button>` : ""}${isStaff() ? `<button class="btn sm" data-act="calOpenPlan" data-id="${esc(e.id)}">Open plan</button>` : ""}`;
+  if(e.kind === "home") return fam ? `<button class="btn sm${e.done ? " primary" : ""}" data-act="homeDone" data-id="${esc(e.id)}" aria-pressed="${e.done}">${e.done ? "✓ Done" : "Mark done"}</button>
+      <button class="btn ghost sm" data-act="modal" data-m="homeSess" data-id="${esc(e.id)}">Edit</button>
+      <button class="btn ghost sm" data-act="homeDel" data-id="${esc(e.id)}">Delete</button>` : "";
+  return `<button class="btn sm" data-act="calMeet" data-id="${esc(e.id)}">Open meeting room</button>`;
+}
+MODALS.calEvent = ds => {
+  const e = calFind(ds);
+  if(!e) return `<h2>Event not found</h2><p class="muted">It may have been moved or deleted.</p>`;
+  const acts = calActsHtml(e);
+  return `<div class="cal-pop" style="--c:${calColor(e)}">
+    <div class="cal-pop-h">${calDateBlock(e.day)}<div class="stack" style="gap:2px;min-width:0"><span class="cal-row-who"><i aria-hidden="true"></i>${esc(calWho(e) || CAL_KIND[e.kind])}</span>
+      <h2>${esc(calName(e))}</h2><span class="small">${esc(CAL_KIND[e.kind])} ${calDrills(e)}</span></div></div>
+    <div class="cal-pop-box">
+      <span><b>${esc(calLong(e.day))}</b> · ${esc(calRange(e))}</span>
+      ${e.location ? `<span class="cal-place">${CAL_PIN}${esc(e.location)}</span>` : ""}
+    </div>
+    ${e.kind === "home" ? `<p class="small"><b>Drills:</b> ${esc(calTitle(e))}</p>` : ""}
+    ${(e.focus || []).length ? `<div class="chips"><span class="small muted">Focus:</span>${e.focus.map(k => `<span class="chip">${esc(SKILL_LABEL[k] || k)}</span>`).join("")}</div>` : ""}
+    ${e.note ? `<p class="small muted">${esc(e.note)}</p>` : ""}
+    ${e.hidden ? `<p class="small muted">Only coaches see this session. Families don't.</p>` : ""}
+    ${acts ? `<div class="row cal-ev-acts">${acts}</div>` : ""}
+  </div>`;
+};
+MODALS.calDay = ds => {
+  const k = ds.id, es = calShown().filter(e => e.day === k), today = calKey(new Date()), fam = !isStaff();
+  return `<h2>${esc(calLong(k))}</h2>
+    ${es.length ? `<ul class="cal-rows">${es.map(calRowHtml).join("")}</ul>` : `<p class="muted">Nothing planned for this day.</p>`}
+    <div class="row">${fam && calKids().length && k >= today && !S.calMissing ? `<button class="btn sm primary" data-act="modal" data-m="homeSess" data-day="${k}">Add home session</button>` : ""}${!fam && k >= today ? `<button class="btn sm" data-act="calPlanDay" data-id="${k}">Add team session</button>` : ""}<button class="btn sm ghost" data-act="close">Close</button></div>`;
+};
+ACTS.calOpen = ds => openModal(MODALS.calEvent(ds));
+ACTS.calDayOpen = ds => openModal(MODALS.calDay(ds));
+ACTS.calSetView = ds => { calPrefs().view = ds.id; S.calListN = 40; calSavePrefs(); render(); const b = document.querySelector(`[data-act="calSetView"][data-id="${ds.id}"]`); if(b) b.focus(); };
+ACTS.calNav = ds => { const d = calDate(S.calDay), n = Number(ds.d);
+  if(calPrefs().view === "month") S.calDay = calKey(new Date(d.getFullYear(), d.getMonth() + n, 1, 12)); else S.calDay = calKey(calAddDays(d, 7 * n));
+  render(); const b = document.querySelector(`[data-act="calNav"][data-d="${ds.d}"]`); if(b) b.focus(); };
+ACTS.calToday = () => { S.calDay = calKey(new Date()); render(); const b = document.querySelector('[data-act="calToday"]'); if(b) b.focus(); };
+ACTS.calFilters = () => { S.calFiltersOpen = !S.calFiltersOpen; render(); const b = document.querySelector('[data-act="calFilters"]'); if(b) b.focus(); };
+ACTS.calMoreList = () => { S.calListN = (S.calListN || 40) + 40; render(); };
+ACTS.calMeet = ds => { closeModal(); ACTS.notifOpen(ds); };
+ACTS.calPlanDay = ds => { closeModal(); S.calDay = ds.id; ACTS.calPlan(); };
+/* "Add to my calendar": a calendar file (.ics) with the events shown, for a phone or computer calendar */
+ACTS.calIcs = () => {
+  const from = calKey(calAddDays(new Date(), -30)), z = n => calPad(n);
+  const stamp = d => `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`;
+  const txt = s => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const now = new Date(), utc = `${now.getUTCFullYear()}${z(now.getUTCMonth() + 1)}${z(now.getUTCDate())}T${z(now.getUTCHours())}${z(now.getUTCMinutes())}00Z`;
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NextPass//Calendar//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:NextPass"];
+  calShown().filter(e => e.day >= from).forEach(e => {
+    lines.push("BEGIN:VEVENT", `UID:${e.kind}-${e.id}@nextpasssoccer.com`, `DTSTAMP:${utc}`);
+    if(e.timed){ lines.push(`DTSTART:${stamp(new Date(e.at))}`, `DTEND:${stamp(new Date(calEnd(e) > e.at ? calEnd(e) : e.at + 3600000))}`); }
+    else { const n = calAddDays(calDate(e.day), 1); lines.push(`DTSTART;VALUE=DATE:${e.day.replace(/-/g, "")}`, `DTEND;VALUE=DATE:${calKey(n).replace(/-/g, "")}`); }
+    const who = calWho(e);
+    lines.push(`SUMMARY:${txt(calName(e) + (e.kind === "home" ? ": " + calTitle(e) : "") + (who ? ` (${who})` : ""))}`);
+    if(e.location) lines.push(`LOCATION:${txt(e.location)}`);
+    if(e.kind === "team" && (e.blocks || []).length) lines.push(`DESCRIPTION:${txt(e.blocks.map((b, i) => `${i + 1}. ${blockTitle(b)} (${Number(b.minutes) || 0} min)`).join("\n"))}`);
+    lines.push("END:VEVENT");
+  });
+  lines.push("END:VCALENDAR");
+  const blob = new Blob([lines.join("\r\n")], {type:"text/calendar"}), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "nextpass-calendar.ics"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Calendar file downloaded. Open it to add the events to your calendar.");
+};
 /* a team session's plan, read-only: what players will do at practice */
 function calSessionView(e, back){
   const when = [calLong(e.day), e.timed ? calTime(e.at) : "", e.minutes ? e.minutes + " min" : ""].filter(Boolean).join(" · ");
@@ -5602,7 +5741,7 @@ function calSessionView(e, back){
   <ol class="vs-blocks" aria-label="Session plan">${blocks}</ol>
   ${isStaff() ? `<div><button class="btn" data-act="calOpenPlan" data-id="${esc(e.id)}">Open plan</button></div>` : ""}`;
 }
-ACTS.calView = ds => { S.view = "calendar"; S.calSession = ds.id; render(); window.scrollTo(0, 0); const h = document.querySelector("main h1"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } };
+ACTS.calView = ds => { closeModal(); S.view = "calendar"; S.calSession = ds.id; render(); window.scrollTo(0, 0); const h = document.querySelector("main h1"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } };
 /* families: Team Training, the practices the coach has planned for the team and put on the calendar */
 function trainSessCard(e, next){
   const d = new Date(e.day + "T12:00:00"), kids = calKids(), multi = new Set(kids.map(k => k.teamId)).size > 1;
@@ -5643,20 +5782,15 @@ function trainingView(){
 }
 ACTS.trainView = ds => { S.trainSession = ds.id; render(); window.scrollTo(0, 0); const h = document.querySelector("main h1"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } };
 ACTS.trainBack = () => { const id = S.trainSession; S.trainSession = null; render(); const b = document.querySelector(`[data-act="trainView"][data-id="${CSS.escape(id || "")}"]`); if(b) b.focus(); };
-ACTS.calBack = () => { const id = S.calSession; S.calSession = null; render(); const b = document.querySelector(`[data-act="calView"][data-id="${CSS.escape(id || "")}"]`); if(b) b.focus(); };
-ACTS.calDay = ds => { S.calDay = ds.id; S.calMonth = ds.id.slice(0, 7); render();
-  if(window.matchMedia("(max-width:900px)").matches){ const h = document.getElementById("cal-dh"); if(h){ h.focus({preventScroll:true}); h.scrollIntoView({block:"start", behavior:"smooth"}); } }
-  else { const b = document.querySelector(`[data-act="calDay"][data-id="${ds.id}"].cal-d`); if(b) b.focus(); } };
-ACTS.calMonth = ds => { const [y, m] = S.calMonth.split("-").map(Number), d = new Date(y, m - 1 + Number(ds.d), 1);
-  S.calMonth = d.getFullYear() + "-" + calPad(d.getMonth() + 1); render();
-  const b = document.querySelector(`[data-act="calMonth"][data-d="${ds.d}"]`); if(b) b.focus(); };
+ACTS.calBack = () => { const id = S.calSession; S.calSession = null; render(); const b = document.querySelector(`[data-act="calOpen"][data-k="team"][data-id="${CSS.escape(id || "")}"]`) || document.querySelector("main h1"); if(b){ if(b.tagName === "H1") b.tabIndex = -1; b.focus(); } };
+ACTS.calDay = ds => { S.calDay = ds.id; render(); };
 ACTS.calPlan = () => { S.draft = newDraft(S.calTeam && S.calTeam !== "all" ? S.calTeam : sessTeamId()); const t = calKey(new Date()); S.draft.date = S.calDay && S.calDay >= t ? S.calDay : ""; keepDraft(); S.sessTab = "plan"; ACTS.go({view:"sessions"}); };
-ACTS.calOpenPlan = ds => { ACTS.go({view:"sessions"}); ACTS.sessOpen({id:ds.id}); };
-ACTS.homeDone = async ds => { const h = (S.homeSessions || []).find(x => x.id === ds.id); if(!h) return;
+ACTS.calOpenPlan = ds => { closeModal(); ACTS.go({view:"sessions"}); ACTS.sessOpen({id:ds.id}); };
+ACTS.homeDone = async ds => { const h = (S.homeSessions || []).find(x => x.id === ds.id); if(!h) return; const pop = !!document.querySelector("#modal .cal-pop");
   const ok = await save(() => S.db.collection("homeSessions").doc(h.id).update({done:!h.done, updatedAt:Date.now()}), h.done ? "Marked as not done" : "Nice work. Marked as done.");
-  if(ok){ h.done = !h.done; render(); const b = document.querySelector(`[data-act="homeDone"][data-id="${CSS.escape(ds.id)}"]`); if(b) b.focus(); } };
+  if(ok){ h.done = !h.done; render(); if(pop) openModal(MODALS.calEvent({k:"home", id:h.id})); const b = document.querySelector(`[data-act="homeDone"][data-id="${CSS.escape(ds.id)}"]`); if(b) b.focus(); } };
 ACTS.homeDel = async ds => { const ok = await save(() => S.db.collection("homeSessions").doc(ds.id).delete(), "Home session deleted");
-  if(ok){ S.homeSessions = (S.homeSessions || []).filter(x => x.id !== ds.id); render(); const h = document.getElementById("cal-dh"); if(h) h.focus(); } };
+  if(ok){ S.homeSessions = (S.homeSessions || []).filter(x => x.id !== ds.id); closeModal(); render(); const h = document.querySelector("main h1"); if(h){ h.tabIndex = -1; h.focus(); } } };
 CONFIRM.homeDel = ["Delete this home session?", "It's removed from your calendar.", "Delete"];
 MODALS.homeSess = ds => {
   const kids = calKids(), h = ds.id ? (S.homeSessions || []).find(x => x.id === ds.id) : null;
