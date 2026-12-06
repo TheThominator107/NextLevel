@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="58">
+<html lang="en" data-i18nv="59">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2047,6 +2047,25 @@ html .toast.err{background:var(--bad);color:#1a0b08;border-color:transparent}
 .tr-past .tr-sess{background:transparent;border:0;box-shadow:none;padding:0}
 .tr-past .tr-list{gap:18px}
 @media (max-width:560px){ .tr-sess{grid-template-columns:58px minmax(0,1fr);gap:12px} .tr-date b{font-size:1.9rem} }
+/* Home Drills: every drill in its own box; boxes in a row are the same height */
+.dgrid:not(.tdgrid){grid-auto-rows:1fr;align-items:stretch}
+.drill.hdrill{box-sizing:border-box;height:100%;min-height:250px;display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid #2a3a58;border-radius:14px;background:#0e1727;box-shadow:0 6px 18px -10px rgba(0,0,0,.6)}
+.drill.hdrill:hover{border-color:#41557a}
+.d-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.d-top h3{margin:0;font-size:1.1rem;line-height:1.25}
+.d-lvl{display:inline-flex;align-items:center;gap:6px;flex:none;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--ink);font-size:.74rem;font-weight:700;white-space:nowrap}
+.hdrill .dmeta{font-size:.82rem;color:var(--muted)}
+.hdrill .dgoal, .hdrill .trains{margin:0}
+.d-clamp2, .d-clamp3{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.d-clamp2{-webkit-line-clamp:2}
+.d-clamp3{-webkit-line-clamp:3}
+.d-tags{display:flex;flex-wrap:wrap;gap:6px}
+.d-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid #22304a}
+.d-btns{gap:8px;flex-wrap:wrap}
+.d-prog .progress{flex:1}
+.drill-how-m details > summary{display:none}
+.drill-how-m .drill-how{border:0;padding:0;background:none}
+@media (max-width:640px){ .drill.hdrill{min-height:0} }
 /* printing (session plans, tactics, references): back to dark ink on white paper */
 @media print{
   :root:root, html.club-bg:root:root{--ink:#14213a;--paper:#ffffff;--surface:#ffffff;--line:#d3dbe6;--muted:#475467;--card-muted:#475467;--chip:#eef2f7;--c-surface:#ffffff;--c-ink:#14213a;--c-muted:#475467;--c-line:#d3dbe6;--on-paper:#14213a;--on-paper-muted:#475467;color-scheme:light}

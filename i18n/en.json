@@ -102,7 +102,6 @@
 "569": "Add your teams first. Families then find {0} by name and ask to join one.",
 "570": "Add {0} to your session",
 "571": "Added by your coaches",
-"572": "Added from recommendations",
 "573": "Added to this week's drills. Your coach can see it too.",
 "574": "Added to your shortlist",
 "575": "Added {0}{1}",
@@ -283,7 +282,6 @@
 "769": "Club coaches",
 "770": "Club code",
 "772": "Club director",
-"773": "Club drill",
 "774": "Club drills",
 "775": "Club history",
 "776": "Club league",
@@ -6197,5 +6195,14 @@
 "8186": "Home sessions",
 "8187": "Meetings",
 "8188": "No drills yet",
-"8189": "Team sessions"
+"8189": "Team sessions",
+"8190": "Added by you",
+"8191": "Both sides",
+"8192": "Do every set with your strong foot, then repeat it with your weak foot.",
+"8193": "How to do it: {0}",
+"8194": "Loading steps…",
+"8195": "Steps couldn't load",
+"8196": "Unlock the steps for {0}",
+"8197": "Work to your left and your right equally, and kick with both feet.",
+"8198": "🔒 Unlock steps"
 }

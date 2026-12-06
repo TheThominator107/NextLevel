@@ -367,7 +367,7 @@ function recommendCard(p, opts = {}){
   return `<div class="card stack rec-card">${head}
     <p class="small muted">From ${esc(R.last.coachName || "the coach")}'s review on ${fmtDate(R.last.date)}.${R.focus.length ? " Focus areas:" : ""}</p>
     ${R.focus.length ? `<div class="chips">${R.focus.map(f => `<span class="chip imp" title="${esc(f.why.join(", "))}">${esc(f.label)} · ${esc(f.why[0])}</span>`).join("")}</div>` : ""}
-    ${R.picks.length ? `<div class="stack">${R.picks.map(x => drillCard(x.drill, {rec:x, recFor:p, staff:opts.staff, family:opts.family, preview:opts.preview})).join("")}</div>`
+    ${R.picks.length ? `<div class="dgrid">${R.picks.map(x => drillCard(x.drill, {rec:x, recFor:p, staff:opts.staff, family:opts.family, preview:opts.preview})).join("")}</div>`
       : `<p class="muted small">Every matching drill is already in this week's plan.</p>`}
   </div>`;
 }
@@ -1085,33 +1085,44 @@ function drillStepsHtml(d, opts){
   return `<div class="paywall-line"><span>🔒 Step-by-step instructions come with your club or Full Access</span><${tag} class="btn sm" ${target}>Unlock</${tag}></div>`;
 }
 const byFamily = a => !!a.assignedBy && S.members.some(m => m.id === a.assignedBy && m.role === "family") || (a.assignedBy === S.uid && S.me && S.me.role === "family");
+/* one home drill as a box. Every box has the same parts in the same order, so boxes in a grid line up;
+   the full steps open in a pop-up instead of stretching one box */
+function drillHowBtn(d){
+  const st = drillInfo(d);
+  if(st) return `<button type="button" class="btn sm" data-act="modal" data-m="drillHow" data-id="${esc(d.id)}" aria-label="How to do it: ${esc(d.title)}">How to do it</button>`;
+  if(S.uid && isStaff() && S.stepsError) return `<span class="small muted">Steps couldn't load</span>`;
+  if(S.uid && !S.stepsLoaded) return `<span class="small muted">Loading steps…</span>`;
+  return S.uid ? `<button type="button" class="btn sm" data-act="buyHome" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</button>` : `<a class="btn sm" href="#pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
+}
 function drillCard(d, opts={}){
   const a = opts.assignment;
-  let foot = "";
+  let extra = "", btns = "";
   if(a){
     const n = doneThisWeek(a), t = a.perWeek || 3, doneToday = (a.done||[]).includes(today());
-    foot = `<div class="row small"><span class="num"><b>${n} of ${t}</b> this week</span><div class="progress" aria-hidden="true"><i style="width:${Math.min(100,n/t*100)}%"></i></div></div>
-      ${a.note ? `<p class="small"><b>${byFamily(a) ? "Note" : "Coach"}:</b> ${esc(a.note)}</p>` : ""}
-      <div class="row">${opts.family ? `<button class="btn ${doneToday?"":"primary"} sm" data-act="done" data-id="${esc(a.id)}" ${opts.preview?"disabled":""}>${doneToday?"Done today ✓ (undo)":"Mark done today"}</button>` : ""}
-      ${opts.staff || (opts.family && a.assignedBy === S.uid && !opts.preview) ? `<button class="btn ghost sm" data-act="unassign" data-id="${esc(a.id)}">Remove</button>` : ""}</div>`;
+    extra = `<div class="row small d-prog"><span class="num"><b>${n} of ${t}</b> this week</span><div class="progress" aria-hidden="true"><i style="width:${Math.min(100,n/t*100)}%"></i></div></div>
+      ${a.note ? `<p class="small d-clamp2"><b>${byFamily(a) ? "Note" : "Coach"}:</b> ${esc(a.note)}</p>` : ""}`;
+    btns = `${opts.family ? `<button class="btn ${doneToday?"":"primary"} sm" data-act="done" data-id="${esc(a.id)}" ${opts.preview?"disabled":""}>${doneToday?"Done today ✓ (undo)":"Mark done today"}</button>` : ""}
+      ${opts.staff || (opts.family && a.assignedBy === S.uid && !opts.preview) ? `<button class="btn ghost sm" data-act="unassign" data-id="${esc(a.id)}">Remove</button>` : ""}`;
   } else if(opts.rec){
     const pid = opts.recFor.id;
-    foot = `<p class="small rec-why"><b>Why:</b> works on ${esc(opts.rec.reasons.join("; "))}</p>
-      <div class="row">${opts.staff ? `<button class="btn sm primary" data-act="modal" data-m="assign" data-player="${esc(pid)}" data-drill="${esc(d.id)}">Assign</button>`
-        : opts.family ? `<button class="btn sm primary" data-act="selfAssign" data-player="${esc(pid)}" data-drill="${esc(d.id)}" ${opts.preview?"disabled":""}>Add to my week</button>` : ""}</div>`;
+    extra = `<p class="small rec-why d-clamp2"><b>Why:</b> works on ${esc(opts.rec.reasons.join("; "))}</p>`;
+    btns = opts.staff ? `<button class="btn sm primary" data-act="modal" data-m="assign" data-player="${esc(pid)}" data-drill="${esc(d.id)}">Assign</button>`
+      : opts.family ? `<button class="btn sm primary" data-act="selfAssign" data-player="${esc(pid)}" data-drill="${esc(d.id)}" ${opts.preview?"disabled":""}>Add to my week</button>` : "";
   } else if(opts.assignable){
-    foot = `<div class="row"><button class="btn sm" data-act="modal" data-m="assign" data-drill="${esc(d.id)}">Assign to a player</button>${d.custom?`<button class="btn ghost sm" data-act="delDrill" data-id="${esc(d.id)}">Delete</button>`:""}</div>`;
+    btns = `<button class="btn sm" data-act="modal" data-m="assign" data-drill="${esc(d.id)}">Assign to a player</button>${d.custom?`<button class="btn ghost sm" data-act="delDrill" data-id="${esc(d.id)}">Delete</button>`:""}`;
   }
-  return `<div class="drill">
-    <div class="row between"><h3>${esc(d.title)}</h3><span class="row" style="gap:6px">${d.free && !stepsLocked() ? "" : d.free ? '<span class="pill good">Free sample</span>' : ""}${a && byFamily(a) ? '<span class="pill good">Added from recommendations</span>' : ""}${d.gk?'<span class="pill warn">Goalkeeper</span>':""}${d.custom?'<span class="pill plain">Club drill</span>':""}</span></div>
-    <div class="dmeta"><span>${esc(d.category)}</span><span>· ${esc(d.minutes)} min</span><span>· ${esc(d.equipment)}</span><span>· ${esc(levelOf(d))}</span></div>
-    ${d.goal ? `<p class="dgoal">${esc(d.goal)}</p>` : ""}
-    ${(d.improves||[]).length ? `<div class="trains small"><span class="muted">Helps improve:</span> ${d.improves.map(x => `<span>${esc(x)}</span>`).join(" · ")}</div>`
-      : (d.skills||[]).length ? `<div class="trains small"><span class="muted">Trains:</span> ${(d.skills).map(k => esc(SKILL_LABEL[k] || k)).join(" · ")}</div>` : ""}
-    ${d.feet ? `<p class="feet-line small">${d.feet === "sides" ? "<b>Both sides:</b> work to your left and your right equally, and kick with both feet." : "<b>Both feet:</b> do every set with your strong foot, then repeat it with your weak foot."}</p>` : ""}
-    ${drillStepsHtml(d, opts)}
-    ${foot}
-  </div>`;
+  const improves = (d.improves||[]).length ? d.improves.map(x => esc(x)).join(" · ") : (d.skills||[]).map(k => esc(SKILL_LABEL[k] || k)).join(" · ");
+  const lv = levelOf(d);
+  const tags = [d.free && stepsLocked() ? '<span class="pill good">Free sample</span>' : "", a && byFamily(a) ? '<span class="pill good">Added by you</span>' : "",
+    d.feet ? `<span class="pill plain" title="${d.feet === "sides" ? "Work to your left and your right equally, and kick with both feet." : "Do every set with your strong foot, then repeat it with your weak foot."}">${d.feet === "sides" ? "Both sides" : "Both feet"}</span>` : ""].filter(Boolean).join("");
+  return `<article class="drill hdrill">
+    <div class="d-top"><h3 class="d-clamp2">${esc(d.title)}</h3>${lv ? `<span class="d-lvl"><i class="lvl-dot lvl-${esc(String(lv).toLowerCase())}" aria-hidden="true"></i>${esc(lv)}</span>` : ""}</div>
+    <div class="dmeta">${[d.category, d.minutes ? d.minutes + " min" : "", d.equipment].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("<span aria-hidden=\"true\"> · </span>")}</div>
+    ${d.goal ? `<p class="dgoal d-clamp3">${esc(d.goal)}</p>` : ""}
+    ${improves ? `<p class="trains small d-clamp2"><span class="muted">${(d.improves||[]).length ? "Helps improve:" : "Trains:"}</span> ${improves}</p>` : ""}
+    ${tags ? `<div class="d-tags">${tags}</div>` : ""}
+    <div class="d-foot">${extra}<div class="row d-btns">${drillHowBtn(d)}${btns}</div></div>
+  </article>`;
 }
 
 /* shared player detail used by coach view, family view and preview */
@@ -1192,7 +1203,7 @@ function playerDetail(p, mode){
   if(home){
     drillsCard = `<div class="card stack">
       <div class="row between"><h2>${fam ? "Home drills" : "Assign drills"}</h2>${!fam?`<button class="btn sm primary" data-act="modal" data-m="assign" data-player="${esc(p.id)}">Assign a drill</button>`:""}</div>
-      ${as.length ? `<div class="stack">${as.map(a=>{const d=drillById(a.drillId)||{title:a.drillTitle||"Drill",category:"",minutes:"",equipment:"",level:"",steps:[]};return drillCard(d,{assignment:a,family:fam,staff:!fam,preview});}).join("")}</div>`
+      ${as.length ? `<div class="dgrid">${as.map(a=>{const d=drillById(a.drillId)||{title:a.drillTitle||"Drill",category:"",minutes:"",equipment:"",level:"",steps:[]};return drillCard(d,{assignment:a,family:fam,staff:!fam,preview});}).join("")}</div>`
         : `<p class="muted">${fam?"No drills assigned yet. Browse the library under Home Drills.":"No drills assigned yet. Pick one for home practice, or use the suggestions below."}</p>`}
     </div>`;
   } else {
@@ -3694,7 +3705,7 @@ function demoHomeDrills(){
   return demoIntro("Try it before you sign up", "Two free drills with full instructions, and how drills are picked for a player after a review.")
   + `<div class="grid2 demo-pair">
     ${demoBox("free", "Home Drills", "Two free drills", "Open How to do it for the steps, coaching points and how to make it easier or harder.",
-      `<div class="stack" style="gap:12px">${free.map((d, i) => drillCard(d, {open: i === 0})).join("")}</div>`)}
+      `<div class="dgrid">${free.map(d => drillCard(d)).join("")}</div>`)}
     ${demoBox("picked", "Home Drills › Recommended for you", "Picked from the coach's review", "After each review, the drills that train what the coach flagged come first.",
       `<div class="stack" style="gap:12px">${recs.map(([d, sk, why]) => { const on = added.has(d.id); return `<div class="drill">
         <div class="row between"><h3>${esc(d.title)}</h3><span class="pill plain">${esc(sk)}</span></div>
@@ -5794,6 +5805,17 @@ ACTS.homeDone = async ds => { const h = (S.homeSessions || []).find(x => x.id ==
 ACTS.homeDel = async ds => { const ok = await save(() => S.db.collection("homeSessions").doc(ds.id).delete(), "Home session deleted");
   if(ok){ S.homeSessions = (S.homeSessions || []).filter(x => x.id !== ds.id); closeModal(); render(); const h = document.querySelector("main h1"); if(h){ h.tabIndex = -1; h.focus(); } } };
 CONFIRM.homeDel = ["Delete this home session?", "It's removed from your calendar.", "Delete"];
+/* a home drill's full steps (opened from "How to do it" on its box) */
+MODALS.drillHow = ds => {
+  const d = drillById(ds.id) || (BUILTIN_DRILLS || []).find(x => x.id === ds.id);
+  if(!d) return `<h2>Drill not found</h2>`;
+  return `<h2>${esc(d.title)}</h2>
+    <div class="dmeta">${[d.category, d.minutes ? d.minutes + " min" : "", d.equipment, levelOf(d)].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("<span aria-hidden=\"true\"> · </span>")}</div>
+    ${d.goal ? `<p>${esc(d.goal)}</p>` : ""}
+    ${d.feet ? `<p class="feet-line small">${d.feet === "sides" ? "<b>Both sides:</b> work to your left and your right equally, and kick with both feet." : "<b>Both feet:</b> do every set with your strong foot, then repeat it with your weak foot."}</p>` : ""}
+    <div class="drill-how-m">${drillStepsHtml(d, {open:true})}</div>
+    <div class="row"><button class="btn" data-act="close">Close</button></div>`;
+};
 MODALS.homeSess = ds => {
   const kids = calKids(), h = ds.id ? (S.homeSessions || []).find(x => x.id === ds.id) : null;
   const today = calKey(new Date());
