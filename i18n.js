@@ -10,7 +10,7 @@
 const KEY = "np-lang";
 export const LANG = (() => { try { return localStorage.getItem(KEY) === "es" ? "es" : "en"; } catch(_){ return "en"; } })();
 /* locale for dates and times */
-export const LOC = LANG === "es" ? "es" : undefined;
+export const LOC = LANG === "es" ? "es" : "en-US";   /* always name the language, or the browser uses the device's own (e.g. Dutch) */
 
 let DICT = null, PATS = [], INDEX = new Map(), LEAD = [];
 const cache = new Map();
