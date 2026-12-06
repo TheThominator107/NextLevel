@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="55">
+<html lang="en" data-i18nv="56">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1965,6 +1965,28 @@ html.club-bg main :is(.avatar,.photo.ph){background:#1b2740 !important;color:#ff
 /* messages that pop up at the bottom */
 html .toast, html.club-bg .toast{background:#1b2740;color:#e8edf5;border:1px solid #33425f;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 html .toast.err{background:var(--bad);color:#1a0b08;border-color:transparent}
+/* Team Training (players and parents): upcoming practices as cards with a date block */
+.tr-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.tr-sess{display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;align-items:start}
+.tr-date{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:8px;background:#0e1727;border:1px solid var(--line);border-top:4px solid var(--brand-rule)}
+.tr-date b{font-family:var(--headline);font-size:2.4rem;line-height:.9;color:#fff}
+.tr-date span{font-size:.78rem;font-weight:600;color:var(--muted)}
+.tr-next{border-top:4px solid var(--brand-rule)}
+.tr-next .tr-date b{text-shadow:0 0 22px var(--nm-glow)}
+.tr-body{gap:8px;min-width:0}
+.tr-body h2{margin:0}
+.tr-blocks{list-style:none;margin:4px 0 0;padding:0;counter-reset:trb}
+.tr-blocks li{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.tr-blocks li::before{counter-increment:trb;content:counter(trb);min-width:18px;font-family:var(--headline);font-weight:700;color:var(--accent-fill)}
+.tr-blocks li.muted::before{content:"";counter-increment:none}
+.tr-blocks li > span:first-child{flex:1;min-width:0}
+.tr-h{margin:22px 0 10px;font-size:1.3rem}
+.tr-past{margin-top:22px}
+.tr-past summary{cursor:pointer;padding:2px 0}
+.tr-past[open] summary{margin-bottom:14px}
+.tr-past .tr-sess{background:transparent;border:0;box-shadow:none;padding:0}
+.tr-past .tr-list{gap:18px}
+@media (max-width:560px){ .tr-sess{grid-template-columns:58px minmax(0,1fr);gap:12px} .tr-date b{font-size:1.9rem} }
 /* printing (session plans, tactics, references): back to dark ink on white paper */
 @media print{
   :root:root, html.club-bg:root:root{--ink:#14213a;--paper:#ffffff;--surface:#ffffff;--line:#d3dbe6;--muted:#475467;--card-muted:#475467;--chip:#eef2f7;--c-surface:#ffffff;--c-ink:#14213a;--c-muted:#475467;--c-line:#d3dbe6;--on-paper:#14213a;--on-paper-muted:#475467;color-scheme:light}
