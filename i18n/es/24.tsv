@@ -565,3 +565,134 @@
 8764|y la
 8772|1 persona se suscribió al boletín.
 8773|{0} personas se suscribieron al boletín.
+# Tactics -> Set pieces
+8775|) en Supabase para poder guardar jugadas a balón parado.
+8779|Pide al administrador de tu club que te asigne a un equipo para guardar jugadas a balón parado.
+8784|Haz clic en una camiseta naranja para ver la función de ese jugador.
+8786|Eliminar jugada
+8787|¿Eliminar esta jugada a balón parado?
+8788|Arrastra en el campo para añadir un pase o el centro.
+8789|Arrastra en el campo para añadir una carrera del rival.
+8790|Arrastra en el campo para añadir una carrera de tu equipo.
+8791|Arrastra los jugadores y el balón para moverlos. Haz clic en una camiseta naranja para ver y editar la función de ese jugador.
+8793|Sistemas
+8794|Se elimina para los entrenadores, jugadores y padres del equipo. No se puede deshacer.
+8795|Función
+8797|Nueva jugada a balón parado
+8798|Todavía no hay jugadas a balón parado
+8799|Todavía no hay nada guardado para este equipo. Prepara la pizarra y haz clic en Guardar jugada.
+8801|Solo los entrenadores de este equipo y el administrador de tu club ven una jugada guardada hasta que la compartas con el equipo.
+8802|Carrera del rival
+8803|Pase / centro
+8805|Planifica córneres, tiros libres, saques de banda y penaltis. Arrastra los jugadores y el balón, dibuja carreras y pases, da a cada jugador una función y guárdalo para tu equipo.
+8807|Guardar jugada
+8808|Guardar jugada para
+8809|Jugadas guardadas
+8810|Jugadas guardadas{0}
+8811|Jugada a balón parado
+8812|La jugada vuelve a la posición inicial
+8813|Jugada eliminada
+8814|Jugada guardada para
+8815|Jugada guardada para {0} y compartida con el equipo
+8816|Ajustes de la jugada
+8817|Jugada actualizada
+8818|Jugada actualizada y compartida con el equipo
+8819|Texto de la camiseta
+8820|Secciones de tácticas
+8821|Carrera rival
+8822|Cuando tu entrenador guarde una jugada a balón parado y la comparta con tu equipo, aparecerá aquí: dónde se coloca cada uno y hacia dónde corre en córneres, tiros libres, saques de banda y penaltis.
+8823|Quién hace qué
+8824|Las jugadas a balón parado de tu entrenador: dónde se coloca cada uno en córneres, tiros libres, saques de banda y penaltis, y qué hace cada jugador.
+8825|Tus instrucciones para este jugador
+8826|Tu portero no aparece: se queda en la portería.
+8827|ataca la portería de arriba
+8829|defiende la portería de abajo
+8830|p. ej., una mano arriba: primer palo. Dos manos arriba: segundo palo.
+8846|{0}, {1}. Tu equipo es naranja y {2}. El rival es azul.
+8852|Llega tarde desde atrás. Los defensas vigilan a los primeros corredores y te pierden.
+8853|Ataca el primer palo. Adelántate a tu marcador y prolonga el balón o marca.
+8856|Línea defensiva
+8858|Ven hacia el que saca, y luego descarga o prolonga el balón por la banda.
+8859|Sal a por los balones que puedas ganar y grita "¡Mía!". Si no puedes ganarlo, hazte grande en tu línea y organiza a todos.
+8860|Córner
+8861|Lanzador del córner
+8862|Pon el balón donde acordaron: primer palo, punto de penalti o segundo palo. Usa una señal para que los rematadores lo sepan.
+8863|Amago
+8866|Corredor al segundo palo
+8867|Sigue cada tiro. Los porteros a menudo sueltan o rechazan los tiros libres.
+8868|Tiro libre cerca del área
+8869|Lanzador del tiro libre
+8870|Entra en el área para un centro o una prolongación.
+8871|Protege el primer palo. Despeja todo lo que llegue bajo y rápido.
+8872|Espera y ataca el segundo palo tarde. Los balones que pasan el primer palo te llegan a ti.
+8873|Mantén la línea junta y sube a la vez, para que los que llegan tarde queden en fuera de juego.
+8874|Mantén tu zona en el área chica y ataca cualquier balón que llegue a tu zona.
+8875|En el área
+8876|En su barrera
+8877|Opción por dentro
+8878|Bloqueo al portero
+8881|Llegador
+8882|Colócate en el borde del área. Cuando se patee el balón, entra corriendo y despeja cualquier rechace.
+8885|Marcador
+8887|Primer palo
+8888|Corredor al primer palo
+8890|Ofrece un pase corto. Si un defensa sale hacia ti, queda más espacio en el área.
+8891|Salida
+8895|Penalti
+8896|Lanzador del penalti
+8897|Corredor al punto de penalti
+8898|Elige tu lado antes de tomar carrera y no cambies de idea. Colócalo bajo y fuerte.
+8902|Corredor al rechace
+8903|Corre a la espalda por la banda para la prolongación.
+8904|Pasa por encima del balón como si fueras a tirar, para que la barrera y el portero se muevan antes de tiempo.
+8905|Corredor a la espalda
+8909|Segundo balón
+8910|Coloca la barrera y ponte donde veas el balón y cubras el lado que la barrera no tapa.
+8911|Tira por encima o alrededor de la barrera. Pon el balón entre los tres palos para que el portero tenga que intervenir.
+8912|Lanzador
+8913|Opción corta
+8914|Ponte al final de su barrera y apártate cuando se patee el balón para abrir un hueco.
+8915|Ponte delante del portero y mantén tu sitio de forma legal, para que no pueda salir con facilidad.
+8916|Hombro con hombro, salta solo cuando se golpee el balón y nunca des la espalda.
+8917|Empieza atrás y ataca el punto de penalti cuando se golpee el balón. Cabecea hacia abajo, a portería.
+8918|Quédate atrás
+8919|Quédate atrás cerca de su atacante más rápido para que un contraataque no te haga daño.
+8920|Quédate entre tu atacante y la portería, lo bastante cerca para tocarlo. No le dejes correr libre.
+8921|Quédate cerca, detrás del que saca, como opción segura para devolverle el balón.
+8922|Quédate por dentro, listo para cambiar el juego o tirar si el balón vuelve a salir.
+8923|Quédate en tu línea hasta que se patee el balón. Mira la cadera y el pie de apoyo del lanzador, y hazte grande.
+8924|Quédate arriba para que haya alguien a quien despejar y empezar un contraataque.
+8925|Apoyo
+8929|Referencia
+8930|Saca rápido a los pies de un compañero o al espacio hacia donde corre, y vuelve al campo para la devolución.
+8931|Saque de banda cerca de su área
+8932|El que saca
+8935|Espera en el borde del área los despejes. Tira, o quédate con el balón y vuelve a meterlo.
+8936|Barrera
+8937|Mete el balón con rosca al espacio entre los defensas y el portero, para que un toque de cualquiera pueda entrar.
+8938|Tiro libre lateral
+8939|Gana el despeje en el borde del área y aléjalo del peligro.
+8941|Zona
+8953|Balón. Arrástralo o usa las flechas para moverlo.
+8954|Córner (atacando)
+8955|Córner (defendiendo)
+8956|Tiro libre cerca del área (atacando)
+8957|Tiro libre cerca del área (defendiendo)
+8958|Penalti (en contra)
+8959|Penalti (a favor)
+8960|Saque de banda cerca de nuestra área (defendiendo)
+8961|Saque de banda cerca de su área (atacando)
+8962|Tiro libre lateral (atacando)
+8963|Tiro libre lateral (defendiendo)
+# Team highlights (were missing)
+8774|(hasta 10 archivos, 50 MB cada uno)
+8777|Agregar momentos destacados
+8778|Agrega hasta 10 archivos a la vez.
+8782|Pie de foto
+8783|Elige un archivo o pega un enlace.
+8792|Para {0}. Solo contenido de fútbol: fotos de partidos y entrenamientos, goles y vídeos destacados, grabaciones de partidos y documentos del equipo. Los jugadores y padres del equipo lo verán.
+8796|Enlace (YouTube, Vimeo, Hudl, Veo, un artículo…)
+8800|Solo los entrenadores de este equipo y el administrador del club pueden publicar momentos destacados.
+8804|Fotos, vídeos o PDF
+8806|Publicar en el equipo
+8845|{0} no es un archivo compatible. Usa fotos JPG, PNG, WebP o GIF, vídeos MP4, WebM o MOV, o PDF. (Fotos HEIC de iPhone: expórtalas primero como JPG.)

@@ -306,7 +306,7 @@ export function boardSvg(b, sel, opts = {}){
     [a.x1, a.y1] = trimAtJersey(everyone, a0.x1, a0.y1, c ? c.x : a0.x2, c ? c.y : a0.y2); [a.x2, a.y2] = trimAtJersey(everyone, a0.x2, a0.y2, c ? c.x : a0.x1, c ? c.y : a0.y1, JGAP + 1.1);
     const col = a.kind === "pass" ? "#fff" : a.kind === "opp" ? "#9cc0ff" : "#ffb38a";
     const geo = c ? `d="M${px(a.x1)} ${py(a.y1)} Q${px(c.x)} ${py(c.y)} ${px(a.x2)} ${py(a.y2)}" fill="none"` : `x1="${px(a.x1)}" y1="${py(a.y1)}" x2="${px(a.x2)}" y2="${py(a.y2)}"`;
-    const erase = opts.tool === "erase", name = (a.kind === "pass" ? "Pass" : "Run") + " " + (i + 1);
+    const erase = opts.tool === "erase", name = (a.kind === "pass" ? "Pass" : a.kind === "opp" ? "Opposition run" : "Run") + " " + (i + 1);
     const hit = `<${c ? "path" : "line"} class="tac-hit" data-arrow="${i}" ${geo} stroke="transparent" stroke-width="3.2"${erase ? ` tabindex="0" role="button" aria-label="${name}. Press Enter to remove it."` : ` aria-hidden="true"`}/>`;
     return hit + `<${c ? "path" : "line"} class="tac-line" data-arrow="${i}" ${geo} stroke="${col}" stroke-width=".8" stroke-linecap="round"${a.kind === "pass" ? ` stroke-dasharray=".05 1.4"` : ""} marker-end="url(#${u}-${a.kind === "pass" ? "pass" : a.kind === "opp" ? "opp" : "run"})"/>`;
   }).join("")}</g><line class="tac-draft" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-width=".7" stroke-linecap="round" visibility="hidden"/>`;
@@ -315,7 +315,7 @@ export function boardSvg(b, sel, opts = {}){
     const who = side === "home" ? "Orange" : "Blue";
     const label = `${who} ${p.pos}${p.name ? `, ${p.name}` : ""}`;
     /* opts.still: a picture (slide thumbnails and the slideshow), so the jerseys aren't buttons */
-    return `<g class="tac-p${on ? " on" : ""}${dimmed ? " dim" : ""}" data-side="${side}" data-i="${i}" transform="translate(${px(p.x)} ${py(p.y)})"${opts.still ? "" : ` tabindex="0" role="button" aria-pressed="${on}" aria-label="${escX(label)}"`}>
+    return `<g class="tac-p${on ? " on" : ""}${dimmed ? " dim" : ""}" data-side="${side}" data-i="${i}" transform="translate(${px(p.x)} ${py(p.y)})${opts.scale ? ` scale(${opts.scale})` : ""}"${opts.still ? "" : ` tabindex="0" role="button" aria-pressed="${on}" aria-label="${escX(label)}"`}>
       <circle r="5.2" fill="transparent"/>
       <path d="${SHIRT}" fill="${fill}" stroke="${on ? "#000" : "#fff"}" stroke-width="${on ? ".85" : ".35"}" stroke-linejoin="round"/>
       <text y=".75" text-anchor="middle" font-size="${p.pos.length > 2 ? 1.65 : 2}" font-weight="800" fill="#fff">${escX(p.pos)}</text>
@@ -329,8 +329,8 @@ export function boardSvg(b, sel, opts = {}){
   s += (b.away || []).map((p, i) => shirt("away", p, i, dim("away", i))).join("");
   s += (b.home || []).map((p, i) => shirt("home", p, i, dim("home", i))).join("");
   if(demo) s += demoSvg(demo.d, "over");
-  if(b.ball && !demo) s += `<g class="tac-p tac-ball" data-side="ball" data-i="0" transform="translate(${px(b.ball.x)} ${py(b.ball.y)})" tabindex="0" role="button" aria-label="Ball"><circle r="3.2" fill="transparent"/><circle r="1.4" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
-  return `<svg class="tac-svg${opts.tool === "erase" ? " erasing" : opts.tool && opts.tool !== "move" ? " drawing" : ""}" id="${u}" viewBox="-4 -4 ${PW + 8} 108" ${opts.still && !opts.label ? `aria-hidden="true"` : `role="${opts.still ? "img" : "group"}" aria-label="${escX(opts.label || "Tactical board")}"`}>${s}</svg>`;
+  if(b.ball && !demo) s += `<g class="tac-p tac-ball" data-side="ball" data-i="0" transform="translate(${px(b.ball.x)} ${py(b.ball.y)})" ${opts.still || opts.fixedBall ? `aria-hidden="true"` : `tabindex="0" role="button" aria-label="Ball. Drag it, or use the arrow keys to move it."`}><circle r="3.2" fill="transparent"/><circle r="1.4" fill="#fff" stroke="#123" stroke-width=".3"/><path d="M0 -.6 L.57 -.18 L.35 .49 L-.35 .49 L-.57 -.18Z" fill="#123"/></g>`;
+  return `<svg class="tac-svg${opts.tool === "erase" ? " erasing" : opts.tool && opts.tool !== "move" ? " drawing" : ""}" id="${u}" viewBox="${opts.view === "top" ? `-4 -4 ${PW + 8} 62` : opts.view === "bottom" ? `-4 42 ${PW + 8} 62` : `-4 -4 ${PW + 8} 108`}" ${opts.still && !opts.label ? `aria-hidden="true"` : `role="${opts.still ? "img" : "group"}" aria-label="${escX(opts.label || "Tactical board")}"`}>${s}</svg>`;
 }
 const demoMarker = (id, col) => `<marker id="${id}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${col}"/></marker>`;
 const demoDefs = `<defs>${demoMarker("tac-demo-run", "#ff9a5c")}${demoMarker("tac-demo-move", "#ffc9a8")}${demoMarker("tac-demo-pass", "#fff")}${demoMarker("tac-demo-opp", "#9cc0ff")}</defs>`;

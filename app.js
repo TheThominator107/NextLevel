@@ -2,6 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { LANG, LOC, langToggle, setLang } from "./i18n.js";
 import { introHtml, introMount } from "./intro.js";
 import { FORMATS, FORMATIONS, DEFAULT_FORMATION, LEVELS as TAC_LEVELS, ROLE_OF, roleTasks, formationPlayers, boardSvg, boardPoint, toPx } from "./tactics.js";
+import { SET_JOBS, SET_TYPES, SET_NAMES, setLabel, setIsAtt, setPieceBoard } from "./setpieces.js";
 import { TEAM_DRILLS, teamDrillById, METHODS, PHASES, PHASE_NOTE, TIPS_LABEL, diagramSvg, DIAGRAM_KEY, playersText, LEVELS as TD_LEVELS, LEVEL_NOTE as TD_LEVEL_NOTE } from "./teamdrills.js";
 "use strict";
 const APP_NAME = "NextPass";
@@ -666,7 +667,7 @@ function subscribeClub(cid){
   S.subClubId = cid; S.clubLoaded = false;
   S.club = null; S.teams = []; S.players = []; S.reviews = []; S.assignments = []; S.drills = []; S.members = []; S.links = [];
   S.homeSessions = []; S.teamCal = []; S.highlights = []; S.hlAll = null;
-  S.tac = null; S.tacSel = null; S.tacEdit = false; S.tacView = null;
+  S.tac = null; S.tacSel = null; S.tacEdit = false; S.tacView = null; S.sp = null; S.spSel = null; S.spView = null;
   S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
   if(!cid) return;
   ALL_KEYS.forEach(k => loadKey(k));
@@ -3071,6 +3072,7 @@ const FORMS = {
 /* actions that delete something: ask first, in plain words */
 const CONFIRM = {
   tacStdDel: ["Remove the team's standard instructions?", "This position goes back to the built-in instructions on every board for this team, for coaches, players and parents.", "Remove"],
+  spDel: ["Delete this set piece?", "It's removed for the team's coaches, players and parents. This can't be undone.", "Delete set piece"],
   tacDel: ["Delete these tactics?", "They're removed for the team's coaches, players and parents. This can't be undone.", "Delete tactics"],
   delReview: ["Delete this review?", "It disappears from the player's review history for the family and every coach. This can't be undone.", "Delete review"],
   removeFromClub: ["Remove this player from your club?", "The family keeps the profile; your coaches lose access to it. They can ask to join again.", "Remove player"],
@@ -6319,7 +6321,7 @@ function tacPickHtml(t){
   const list = tacFamilyList(), mine = tacMine();
   return `<label class="f small" for="tac-pick">Board<select id="tac-pick" data-tac="view"><option value="mine" ${mine ? "selected" : ""}>My board (only you see it)</option>${list.length ? `<optgroup label="${LANG === "es" ? "De tu entrenador" : "From your coach"}">${list.map(x => `<option value="${esc(x.id)}" ${!mine && x.id === t.id ? "selected" : ""}>${esc(x.title)} (${esc(teamName(x.teamId))})</option>`).join("")}</optgroup>` : ""}</select></label>`;
 }
-function tacFamilyList(){ return (S.tactics || []).filter(x => x.teamId && x.shared === true).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); }
+function tacFamilyList(){ return (S.tactics || []).filter(x => !isSetRow(x) && x.teamId && x.shared === true).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); }
 function tacRefocus(i, side = "home"){ const el = document.querySelector(`#tac-board .tac-p[data-side="${side}"][data-i="${i}"]`); if(el) el.focus({preventScroll:true}); }
 function tacOppEdited(t){ if(t.opp && FORMATIONS[t.format][t.opp]) t.opp = t.oppBase + " (edited)"; }
 
@@ -6336,17 +6338,23 @@ function tacShown(t){
 }
 
 function tacticsView(){
-  const staff = isStaff(), t = tacNow();
+  const staff = isStaff(), tab = S.tacTab === "set" ? "set" : "board";
+  const tabBtn = (k, l) => `<button type="button" data-act="tacTab" data-id="${k}" class="${tab === k ? "on" : ""}" aria-pressed="${tab === k}">${l}</button>`;
+  const tabs = `<div class="seg tac-tabs" role="group" aria-label="Tactics sections">${tabBtn("board", "Formations")}${tabBtn("set", "Set pieces")}</div>`;
+  if(tab === "set") return `<div class="stack" style="gap:4px"><h1>Tactics</h1>
+    <p class="muted small">${staff ? "Plan corners, free kicks, throw-ins and penalties. Drag players and the ball, draw runs and passes, give each player a job and save it for your team." : "Your coach's set pieces: where everyone stands at corners, free kicks, throw-ins and penalties, and what each player does."}</p></div>
+    ${S.tacticsMissing ? `<div class="banner" role="status"><b>One step left:</b> run database updates 032 to 037 (or <code>supabase/all_updates.sql</code>) in Supabase so set pieces can be saved.</div>` : ""}` + tabs + setPiecesView(staff);
+  const t = tacNow();
   const head = `<div class="stack" style="gap:4px"><h1>Tactics</h1>
     <p class="muted small">${staff ? "Pick a formation and your squad's level. Click a jersey to see that position's tasks, objectives and movements. Move jerseys to make your own formation, add and remove runs and passes, and save it as a tactic for your team." : "Your own board to try formations, runs and passes, and the tactics your coach shares with your team. Click a jersey to see what that position does."}</p></div>
     ${S.tacticsMissing ? `<div class="banner" role="status"><b>One step left:</b> run database updates 032 to 037 (or <code>supabase/all_updates.sql</code>) in Supabase so tactics can be saved.</div>` : ""}`;
   const edit = tacEditable();
-  return head + (staff ? tacTopBar(t) : edit ? tacTopBar(t, true) : tacFamilyBar(t)) + `<div class="tac-grid">${tacBoardCard(t, edit)}<div class="stack">${S.tacSel != null && t.home[S.tacSel] ? tacPanelHtml(t, staff) : tacSidebar(t, staff)}</div></div>`;
+  return head + tabs + (staff ? tacTopBar(t) : edit ? tacTopBar(t, true) : tacFamilyBar(t)) + `<div class="tac-grid">${tacBoardCard(t, edit)}<div class="stack">${S.tacSel != null && t.home[S.tacSel] ? tacPanelHtml(t, staff) : tacSidebar(t, staff)}</div></div>`;
 }
 function tacTopBar(t, fam){
   const teams = fam ? [] : tacTeams();
   const built = Object.keys(FORMATIONS[t.format]);
-  const own = fam ? [] : [...new Map((S.tactics || []).filter(x => x.teamId === t.teamId && x.format === t.format && !built.includes(x.formation)).map(x => [x.formation, x])).values()];
+  const own = fam ? [] : [...new Map((S.tactics || []).filter(x => !isSetRow(x) && x.teamId === t.teamId && x.format === t.format && !built.includes(x.formation)).map(x => [x.formation, x])).values()];
   const cur = built.includes(t.formation) || own.some(x => x.formation === t.formation) ? "" : `<option value="" selected>${esc(t.formation)}</option>`;
   return `<section class="card tac-top" aria-label="Board settings">
     ${fam ? tacPickHtml(t) : `<label class="f small" for="tac-team">Team${teams.length ? `<select id="tac-team" data-tac="teamId">${teams.map(x => `<option value="${esc(x.id)}" ${x.id === t.teamId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : `<span class="muted">Ask your club admin to assign you to a team to save tactics.</span>`}</label>`}
@@ -6678,7 +6686,7 @@ function tacSidebar(t, staff){
     return hint + (mine ? `<section class="card stack"><h2 class="h3">My board</h2><p class="small muted">Try formations, move players and draw runs and passes. Your board stays on this device, and only you see it.</p></section>` : "")
       + tacSlidesCard(t, false) + (!mine && t.notes ? `<section class="card stack"><h2 class="h3">Coach's notes</h2><p class="small">${esc(t.notes)}</p></section>` : "") + coach;
   }
-  const list = (S.tactics || []).filter(x => x.teamId && x.teamId === t.teamId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const list = (S.tactics || []).filter(x => !isSetRow(x) && x.teamId && x.teamId === t.teamId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   return hint + tacRecsCard(t) + tacTrainCard(t) + tacSlidesCard(t, true) + `<section class="card stack" aria-labelledby="tac-saved-h"><h2 id="tac-saved-h" class="h3">Saved tactics${t.teamId ? ` <span class="muted">· ${esc(teamName(t.teamId))}</span>` : ""}</h2>
     <p class="small muted">Only this team's coaches and your club admin see a saved tactic. Click <b>Share with team</b> to put it on the Tactics page for this team's players and parents.</p>
     ${list.length ? `<div class="list">${list.map(x => `<div class="tac-saved-row${x.id === t.id ? " on" : ""}"><div class="stack" style="gap:2px"><b>${esc(x.title)} <span class="pill ${x.shared ? "good" : "plain"} tac-share-pill">${x.shared ? "Shared" : "Not shared"}</span></b><span class="small muted">${esc(x.format)} · ${esc(x.formation)}${x.oppFormation ? ` vs ${esc(x.oppFormation)}` : ""} · ${esc(tacLevel((x.board || {}).level).label)}</span></div>
@@ -6920,4 +6928,241 @@ document.addEventListener("keydown", ev => {
   const it = tac().home[i]; it.x = Math.max(2, Math.min(98, it.x + d[0])); it.y = Math.max(1, Math.min(99, it.y + d[1]));
   const tt = tac(); if(FORMATIONS[tt.format][tt.formation]) tt.formation = tt.base + " (edited)";
   keepTac(); render(); tacRefocus(i);
+});
+
+/* ---------- Training -> Tactics -> Set pieces ----------
+   Corners, free kicks, throw-ins and penalties, attacking and defending (layouts in setpieces.js).
+   The field shows the half where it happens; your team is orange. Coaches drag players and the ball,
+   draw runs and passes, give a player a name and a note, and save it to the team like tactics
+   (a team_tactics row with board.kind = "set"). Shared ones show for the team's players and parents. */
+const isSetRow = x => !!(x && x.board && x.board.kind === "set");
+const SP_SCALE = .75;   /* smaller jerseys: the set-piece field shows half the pitch */
+function spKey(){ return "np-setpiece-draft-" + (S.uid || ""); }
+function spNewBoard(type, format, teamId){
+  const teams = tacTeams(); type = SET_TYPES.some(x => x.k === type) ? type : SET_TYPES[0].k; format = FORMATS.includes(format) ? format : "11v11";
+  return {id:null, title:"", notes:"", teamId:teamId ?? (teams[0] ? teams[0].id : ""), format, type, ...setPieceBoard(type, format)};
+}
+function spFix(j){
+  return {id:null, title:"", notes:"", teamId:"", format:"11v11", ...j, type:SET_TYPES.some(x => x.k === j.type) ? j.type : SET_TYPES[0].k,
+    home:(j.home || []).map(p => ({...p})), away:(j.away || []).map(p => ({pos:p.pos, x:p.x, y:p.y})), arrows:(j.arrows || []).map(a => ({...a})),
+    ball:j.ball && isFinite(j.ball.x) && isFinite(j.ball.y) ? {x:+j.ball.x, y:+j.ball.y} : null};
+}
+function sp(){
+  if(!S.sp){
+    try { const j = JSON.parse(localStorage.getItem(spKey()) || "null"); if(j && Array.isArray(j.home) && FORMATS.includes(j.format)) S.sp = spFix(j); } catch(_){}
+    if(!S.sp) S.sp = spNewBoard();
+  }
+  return S.sp;
+}
+function keepSp(){ try { localStorage.setItem(spKey(), JSON.stringify(S.sp)); } catch(_){} }
+function spFromRow(x){ const b = x.board || {};
+  return spFix({id:x.id, title:x.title, notes:x.notes || "", teamId:x.teamId || "", format:FORMATS.includes(x.format) ? x.format : "11v11", type:b.set, home:b.home, away:b.away, arrows:b.arrows, ball:b.ball}); }
+function spFamilyList(){ return (S.tactics || []).filter(x => isSetRow(x) && x.teamId && x.shared === true).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); }
+function spNow(){ if(isStaff()) return sp(); const list = spFamilyList(), x = list.find(y => y.id === S.spView) || list[0]; return x ? spFromRow(x) : null; }
+function spRefocus(i, side = "home"){ const el = document.querySelector(`#sp-board .tac-p[data-side="${side}"][data-i="${i}"]`); if(el) el.focus({preventScroll:true}); }
+function spSelect(i){ S.spSel = i; }
+
+function setPiecesView(staff){
+  const t = spNow();
+  if(!t) return `<section class="card stack" style="margin-top:16px"><h2 class="h3">No set pieces yet</h2>
+    <p class="small muted">When your coach saves a set piece and shares it with your team, it shows up here: where everyone stands and where they run at corners, free kicks, throw-ins and penalties.</p></section>`;
+  if(S.spSel != null && !t.home[S.spSel]) S.spSel = null;
+  return (staff ? spTopBar(t) : spFamilyBar(t)) + `<div class="tac-grid">${spBoardCard(t, staff)}<div class="stack">${S.spSel != null ? spPanel(t, staff) : spSidebar(t, staff)}</div></div>`;
+}
+function spTypeSelect(t){
+  const opt = x => `<option value="${x.k}" ${x.k === t.type ? "selected" : ""}>${esc(setLabel(x.k))}</option>`;
+  return `<label class="f small" for="sp-type">Set piece<select id="sp-type" data-sp="type"><optgroup label="${LANG === "es" ? "Atacando" : "Attacking"}">${SET_TYPES.filter(x => x.att).map(opt).join("")}</optgroup><optgroup label="${LANG === "es" ? "Defendiendo" : "Defending"}">${SET_TYPES.filter(x => !x.att).map(opt).join("")}</optgroup></select></label>`;
+}
+function spTopBar(t){
+  const teams = tacTeams();
+  return `<section class="card tac-top" aria-label="Set piece settings">
+    <label class="f small" for="sp-team">Team${teams.length ? `<select id="sp-team" data-sp="teamId">${teams.map(x => `<option value="${esc(x.id)}" ${x.id === t.teamId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : `<span class="muted">Ask your club admin to assign you to a team to save set pieces.</span>`}</label>
+    <div class="f small"><span id="sp-fmt-l">Format</span><div class="seg" role="group" aria-labelledby="sp-fmt-l">${FORMATS.map(f => `<button type="button" data-act="spFormat" data-id="${f}" class="${t.format === f ? "on" : ""}" aria-pressed="${t.format === f}">${f}</button>`).join("")}</div></div>
+    ${spTypeSelect(t)}
+    <div class="tac-top-btns">
+      <button type="button" class="btn sm" data-act="spReset">Reset</button>
+      <button type="button" class="btn sm" data-act="spNew">New</button>
+      <button type="button" class="btn sm primary" data-act="spSaveOpen" ${teams.length ? "" : "disabled"}>${t.id ? "Save" : "Save set piece"}</button>
+    </div>
+  </section>`;
+}
+function spFamilyBar(t){
+  const list = spFamilyList(), x = list.find(y => y.id === t.id), at = x && (x.sharedAt || x.updatedAt);
+  return `<section class="card tac-top" aria-label="Saved set pieces">
+    <label class="f small" for="sp-pick">Set piece<select id="sp-pick" data-sp="view">${list.map(y => `<option value="${esc(y.id)}" ${y.id === t.id ? "selected" : ""}>${esc(y.title)}</option>`).join("")}</select></label>
+    <div class="f small"><span>Type</span><b>${esc(setLabel(t.type))} · ${esc(t.format)}</b></div>
+    ${at ? `<div class="f small"><span>Shared by your coach</span><b>${esc(new Date(at).toLocaleDateString(LOC, {month:"short", day:"numeric"}))}</b></div>` : ""}
+  </section>`;
+}
+function spBoardCard(t, staff){
+  const tool = staff ? (S.spTool || "move") : "move", att = setIsAtt(t.type);
+  const sel = S.spSel != null ? {side:"home", i:S.spSel} : null, full = sel ? new Set(["home:" + S.spSel]) : null;
+  const help = !staff ? "Click an orange jersey to see that player's job."
+    : tool === "run" ? "Drag on the field to add a run for your team." : tool === "pass" ? "Drag on the field to add a pass or the delivery." : tool === "opp" ? "Drag on the field to add a run for the opposition."
+    : tool === "erase" ? (t.arrows.length ? "Click an arrow to remove it. With the keyboard: Tab to an arrow, then Enter." : "There are no arrows to remove.")
+    : "Drag players and the ball to move them. Click an orange jersey to see and edit that player's job.";
+  const shared = staff && t.id ? tacRowShared(t.id) : false;
+  const toolBtn = (k, l) => `<button type="button" data-act="spTool" data-id="${k}" class="${tool === k ? "on" : ""}" aria-pressed="${tool === k}">${l}</button>`;
+  const kinds = new Set(t.arrows.map(a => a.kind));
+  return `<section class="card stack tac-board-card" aria-labelledby="sp-board-h">
+    <div class="row between"><h2 id="sp-board-h" class="h3">${esc(t.title || setLabel(t.type))}${staff && t.id ? ` <span class="pill ${shared ? "good" : "plain"} tac-share-pill">${shared ? "Shared with team" : "Not shared"}</span>` : ""}</h2><span class="small muted">${t.title ? esc(setLabel(t.type)) + " · " : ""}${esc(t.format)}</span></div>
+    ${staff ? `<div class="row tac-tools" role="group" aria-label="Arrows">
+      <div class="seg" role="group" aria-label="Arrow tool">${toolBtn("move", "Move")}${toolBtn("run", "Run")}${toolBtn("pass", "Pass")}${toolBtn("opp", "Their run")}${toolBtn("erase", "Erase")}</div>
+      <button type="button" class="btn sm" data-act="spUndo" ${t.arrows.length ? "" : "disabled"}>Undo line</button>
+      <button type="button" class="btn sm" data-act="spClearLines" ${t.arrows.length ? "" : "disabled"}>Clear lines</button></div>` : ""}
+    <p class="small muted">${help}</p>
+    <div class="tac-wrap sp-wrap${staff ? "" : " view"}">${boardSvg({home:t.home, away:t.away, arrows:t.arrows, ball:t.ball}, sel, {id:"sp-board", tool, full, view:att ? "top" : "bottom", fixedBall:!staff, scale:SP_SCALE,
+      label:`${setLabel(t.type)}, ${t.format}. Your team is orange and ${att ? "attacks the goal at the top" : "defends the goal at the bottom"}. The opposition is blue.`})}</div>
+    <p class="tac-key small muted"><span><span class="tac-dot home" aria-hidden="true"></span>Your team</span><span><span class="tac-dot away" aria-hidden="true"></span>Opposition</span>${kinds.has("run") ? `<span><span class="tac-line run" aria-hidden="true"></span>Run</span>` : ""}${kinds.has("pass") ? `<span><span class="tac-line pass" aria-hidden="true"></span>Pass / delivery</span>` : ""}${kinds.has("opp") ? `<span><span class="tac-line sp-opp" aria-hidden="true"></span>Opposition run</span>` : ""}</p>
+  </section>`;
+}
+function spPanel(t, staff){
+  const i = S.spSel, p = t.home[i], J = SET_JOBS[p.job] || [p.pos, ""];
+  const team = t.teamId ? S.players.filter(x => x.teamId === t.teamId).sort((a, b) => String(a.name).localeCompare(String(b.name))) : [];
+  return `<section class="card stack tac-pos" aria-labelledby="sp-pos-h">
+    <div class="row between"><h2 id="sp-pos-h" class="h3"><span>${esc(J[0])}</span> <span class="muted">(${esc(p.pos)})</span></h2><button type="button" class="btn ghost sm" data-act="spDeselect">Close</button></div>
+    ${staff ? `<div class="tac-fields"><label class="f small" for="sp-player">Player<select id="sp-player" data-sp="player"><option value="">No name</option>${team.map(x => `<option value="${esc(x.id)}" ${x.id === p.playerId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+      <label class="f small" for="sp-label">Shirt label<input type="text" id="sp-label" data-sp="label" maxlength="4" value="${esc(p.pos)}"></label></div>` : (p.name ? `<p class="small"><b>${esc(p.name)}</b></p>` : "")}
+    <div class="tac-tasks"><p class="tac-goal"><b>Job</b> <span>${esc(J[1])}</span></p></div>
+    ${staff ? `<label class="f small" for="sp-note">Your instructions for this player <span class="muted">(optional)</span><textarea id="sp-note" data-sp="note" rows="3" maxlength="300">${esc(p.note || "")}</textarea></label>`
+      : p.note ? `<p class="small"><b>Coach's note:</b> ${esc(p.note)}</p>` : ""}
+  </section>`;
+}
+function spSidebar(t, staff){
+  const att = setIsAtt(t.type);
+  const jobs = `<section class="card stack" aria-labelledby="sp-jobs-h"><h2 id="sp-jobs-h" class="h3">Who does what</h2>
+    <div class="list sp-jobs">${t.home.map((p, i) => { const J = SET_JOBS[p.job] || [p.pos, ""]; return `<button type="button" class="tac-saved-row" data-act="spPick" data-i="${i}"><b>${esc(p.pos)} · ${esc(J[0])}${p.name ? ` <span class="muted">· ${esc(p.name)}</span>` : ""}</b><span class="small muted">${esc(J[1])}</span></button>`; }).join("")}</div>
+    ${att ? `<p class="small muted">Your keeper isn't shown: they stay in goal.</p>` : ""}</section>`;
+  if(!staff){
+    const list = spFamilyList();
+    return jobs + (t.notes ? `<section class="card stack"><h2 class="h3">Coach's notes</h2><p class="small">${esc(t.notes)}</p></section>` : "")
+      + (list.length > 1 ? `<section class="card stack" aria-labelledby="sp-coach-h"><h2 id="sp-coach-h" class="h3">From your coach</h2><div class="list">${list.map(x => `<button type="button" class="tac-saved-row${x.id === t.id ? " on" : ""}" data-act="spView" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><span class="small muted">${esc(teamName(x.teamId))} · ${esc(setLabel((x.board || {}).set))}</span></button>`).join("")}</div></section>` : "");
+  }
+  const list = (S.tactics || []).filter(x => isSetRow(x) && x.teamId && x.teamId === t.teamId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return jobs + `<section class="card stack" aria-labelledby="sp-saved-h"><h2 id="sp-saved-h" class="h3">Saved set pieces${t.teamId ? ` <span class="muted">· ${esc(teamName(t.teamId))}</span>` : ""}</h2>
+    <p class="small muted">Only this team's coaches and your club admin see a saved set piece until you share it with the team.</p>
+    ${list.length ? `<div class="list">${list.map(x => `<div class="tac-saved-row${x.id === t.id ? " on" : ""}"><div class="stack" style="gap:2px"><b>${esc(x.title)} <span class="pill ${x.shared ? "good" : "plain"} tac-share-pill">${x.shared ? "Shared" : "Not shared"}</span></b><span class="small muted">${esc(setLabel((x.board || {}).set))} · ${esc(x.format)}</span></div>
+      <div class="row"><button type="button" class="btn sm" data-act="spOpen" data-id="${esc(x.id)}" aria-label="Open ${esc(x.title)}">Open</button><button type="button" class="btn sm${x.shared ? "" : " primary"}" data-act="tacShare" data-id="${esc(x.id)}" data-on="${x.shared ? "" : "1"}" aria-label="${x.shared ? `Stop sharing ${esc(x.title)}` : `Share ${esc(x.title)} with the team`}">${x.shared ? "Stop sharing" : "Share with team"}</button><button type="button" class="btn ghost sm" data-act="spDel" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button></div></div>`).join("")}</div>`
+      : `<p class="small">Nothing saved for this team yet. Set up the board and click Save set piece.</p>`}
+  </section>`;
+}
+
+ACTS.tacTab = ds => { S.tacTab = ds.id; S.spSel = null; render(); const b = document.querySelector(`[data-act="tacTab"][data-id="${ds.id}"]`); if(b) b.focus(); };
+ACTS.spFormat = ds => { const t = sp(); if(t.format === ds.id) return; Object.assign(t, setPieceBoard(t.type, ds.id), {format:ds.id}); spSelect(null); keepSp(); render();
+  const b = document.querySelector(`[data-act="spFormat"][data-id="${ds.id}"]`); if(b) b.focus(); };
+ACTS.spReset = () => { const t = sp(); Object.assign(t, setPieceBoard(t.type, t.format)); spSelect(null); keepSp(); render(); toast("Set piece back to the starting layout"); };
+ACTS.spNew = () => { const t = sp(); S.sp = spNewBoard(t.type, t.format, t.teamId); spSelect(null); keepSp(); render(); toast("New set piece"); };
+ACTS.spTool = ds => { S.spTool = ds.id; render(); const b = document.querySelector(`[data-act="spTool"][data-id="${ds.id}"]`); if(b) b.focus(); };
+ACTS.spUndo = () => { const t = sp(); t.arrows.pop(); keepSp(); render(); };
+ACTS.spClearLines = () => { const t = sp(); t.arrows = []; keepSp(); render(); toast("All arrows removed"); };
+ACTS.spDeselect = () => { const i = S.spSel; spSelect(null); render(); if(i != null){ const b = document.querySelector(`[data-act="spPick"][data-i="${i}"]`); if(b) b.focus(); else spRefocus(i); } };
+ACTS.spPick = ds => { spSelect(+ds.i); render(); const h = document.getElementById("sp-pos-h"); if(h){ h.setAttribute("tabindex", "-1"); h.focus(); } };
+ACTS.spView = ds => { S.spView = ds.id; spSelect(null); render(); };
+ACTS.spOpen = ds => { const x = (S.tactics || []).find(y => y.id === ds.id); if(!x) return; S.sp = spFromRow(x); spSelect(null); keepSp(); render(); window.scrollTo(0, 0); };
+ACTS.spDel = async ds => { const ok = await save(() => S.db.doc("tactics/" + ds.id).delete(), "Set piece deleted");
+  if(ok){ S.tactics = (S.tactics || []).filter(x => x.id !== ds.id); if(S.sp && S.sp.id === ds.id){ S.sp.id = null; keepSp(); } render(); } };
+function spErase(n){ const t = sp(); if(!t.arrows[n]) return; t.arrows.splice(n, 1); keepSp(); render(); toast("Arrow removed");
+  const next = document.querySelector(`#sp-board .tac-hit[data-arrow="${Math.min(n, t.arrows.length - 1)}"][tabindex]`); if(next) next.focus({preventScroll:true}); }
+ACTS.spSaveOpen = () => {
+  const t = sp();
+  openModal(`<h2>${t.id ? "Save set piece" : "Save set piece for " + esc(teamName(t.teamId))}</h2>
+    <p class="small muted">Only ${esc(teamName(t.teamId))}'s coaches and your club admin see it until you share it with the team.</p>
+    <label class="f" for="sp-sv-title">Name<input type="text" id="sp-sv-title" maxlength="100" value="${esc(t.title)}" placeholder="${esc(setLabel(t.type))}"></label>
+    <label class="f" for="sp-sv-notes">Notes for the team <span class="muted">(optional)</span><textarea id="sp-sv-notes" rows="3" maxlength="2000" placeholder="e.g. One hand up: near post. Two hands up: far post.">${esc(t.notes)}</textarea></label>
+    <label class="check"><input type="checkbox" id="sp-sv-share" ${t.id && tacRowShared(t.id) ? "checked" : ""}> Share with team <span class="small muted">(shows on the Tactics page for ${esc(teamName(t.teamId))}'s players and parents)</span></label>
+    <div class="row"><button type="button" class="btn primary" data-act="spSaveGo" data-mode="${t.id ? "update" : "new"}">${t.id ? "Save changes" : "Save set piece"}</button>${t.id ? `<button type="button" class="btn" data-act="spSaveGo" data-mode="new">Save as new</button>` : ""}<button type="button" class="btn" data-act="close">Cancel</button></div>`);
+  const n = document.getElementById("sp-sv-title"); if(n) n.focus();
+};
+ACTS.spSaveGo = async ds => {
+  const t = sp(), v = id => String((document.getElementById(id) || {}).value || "").trim();
+  if(!t.teamId) return toast("Pick a team first.", true);
+  const shareEl = document.getElementById("sp-sv-share"), shared = !!(shareEl && shareEl.checked), asNew = ds.mode === "new" || !t.id, wasShared = !asNew && tacRowShared(t.id);
+  const title = (v("sp-sv-title") || setLabel(t.type)).slice(0, 100), notes = v("sp-sv-notes").slice(0, 2000), id = asNew ? crypto.randomUUID() : t.id;
+  const r1 = n => Math.round(n * 10) / 10;
+  const row = {clubId:S.me.clubId, teamId:t.teamId, title, format:t.format, formation:setLabel(t.type).slice(0, 40), oppFormation:null, shared, ...(shared && !wasShared ? {sharedAt:Date.now()} : {}),
+    attackStyle:"build", defendStyle:"mid", notes, updatedAt:Date.now(),
+    board:{kind:"set", set:t.type,
+      home:t.home.slice(0, 11).map(p => ({pos:String(p.pos).slice(0, 4), job:String(p.job || "").slice(0, 8), x:r1(p.x), y:r1(p.y), ...(p.name ? {name:String(p.name).slice(0, 30), playerId:p.playerId || null} : {}), ...(p.note ? {note:String(p.note).slice(0, 300)} : {})})),
+      away:t.away.slice(0, 11).map(p => ({pos:String(p.pos).slice(0, 4), x:r1(p.x), y:r1(p.y)})),
+      arrows:t.arrows.slice(0, 40).map(a => ({kind:["pass", "opp"].includes(a.kind) ? a.kind : "run", x1:r1(a.x1), y1:r1(a.y1), x2:r1(a.x2), y2:r1(a.y2)})),
+      ...(t.ball ? {ball:{x:r1(t.ball.x), y:r1(t.ball.y)}} : {})}};
+  if(asNew){ row.createdBy = S.uid; row.createdAt = Date.now(); }
+  const ok = await save(() => S.db.collection("tactics").doc(id).set(row), asNew ? (shared ? `Set piece saved for ${teamName(t.teamId)} and shared with the team` : "Set piece saved for " + teamName(t.teamId)) : (shared ? "Set piece updated and shared with the team" : "Set piece updated"));
+  if(ok){ closeModal(); t.id = id; t.title = title; t.notes = notes;
+    S.tactics = (S.tactics || []).filter(x => x.id !== id).concat([{...((S.tactics || []).find(x => x.id === id) || {}), ...row, id}]); keepSp(); render(); }
+};
+document.addEventListener("change", ev => {
+  const el = ev.target, k = el.dataset && el.dataset.sp; if(!k) return;
+  if(k === "view"){ S.spView = el.value; spSelect(null); render(); const s2 = document.getElementById("sp-pick"); if(s2) s2.focus(); return; }
+  const t = sp(), p = S.spSel != null ? t.home[S.spSel] : null;
+  if(k === "type"){ if(el.value === t.type) return; Object.assign(t, setPieceBoard(el.value, t.format), {type:el.value}); spSelect(null); }
+  else if(k === "teamId"){ t.teamId = el.value; t.home = t.home.map(({name, playerId, ...rest}) => rest); t.id = null; }
+  else if(k === "player" && p){ const pl = S.players.find(x => x.id === el.value); if(pl){ p.playerId = pl.id; p.name = shortName(pl.name); } else { delete p.playerId; delete p.name; } }
+  else if(k === "label" && p){ const v = String(el.value || "").trim().toUpperCase().slice(0, 4); if(v) p.pos = v; }
+  else if(k === "note" && p){ const v = String(el.value || "").trim().slice(0, 300); if(v) p.note = v; else delete p.note; keepSp(); return; }
+  else return;
+  keepSp(); render();
+  const again = document.querySelector(`[data-sp="${k}"]`); if(again) again.focus();
+});
+/* dragging players and the ball, drawing lines, clicking a jersey to open its job */
+let spDrag = null;
+document.addEventListener("pointerdown", ev => {
+  const svg = ev.target.closest && ev.target.closest("#sp-board"); if(!svg || ev.button > 0) return;
+  const staff = isStaff(), t = spNow(); if(!t) return;
+  const tool = staff ? (S.spTool || "move") : "move", pt = boardPoint(svg, ev), g = ev.target.closest(".tac-p");
+  const side = g ? g.dataset.side : null, i = g ? +g.dataset.i : null;
+  if(tool === "erase"){ const a = ev.target.closest("[data-arrow]"); ev.preventDefault(); if(a) spErase(+a.dataset.arrow); return; }
+  if(tool === "move"){
+    const it = side === "ball" ? t.ball : side === "away" ? t.away[i] : side === "home" ? t.home[i] : null;
+    spDrag = {mode:"move", side, i, start:pt, moved:false, svg, g, canDrag:staff && !!it};
+    if(spDrag.canDrag) spDrag.off = {x:it.x - pt.x, y:it.y - pt.y};
+  } else {
+    const line = svg.querySelector(".tac-draft"), [x, y] = toPx(pt.x, pt.y), col = tool === "pass" ? "#fff" : tool === "opp" ? "#9cc0ff" : "#ffb38a";
+    line.setAttribute("x1", x); line.setAttribute("y1", y); line.setAttribute("x2", x); line.setAttribute("y2", y); line.setAttribute("visibility", "visible");
+    line.setAttribute("stroke", col); line.setAttribute("stroke-dasharray", tool === "pass" ? ".05 1.4" : "");
+    spDrag = {mode:"draw", start:pt, end:pt, line, svg, kind:tool};
+  }
+  try { svg.setPointerCapture(ev.pointerId); } catch(_){}
+  ev.preventDefault();
+});
+document.addEventListener("pointermove", ev => {
+  if(!spDrag) return;
+  const pt = boardPoint(spDrag.svg, ev);
+  if(spDrag.mode === "move"){
+    if(!spDrag.canDrag) return;
+    if(!spDrag.moved && Math.hypot(pt.x - spDrag.start.x, pt.y - spDrag.start.y) < 1.2) return;
+    spDrag.moved = true;
+    const x = Math.max(0, Math.min(100, pt.x + spDrag.off.x)), y = Math.max(0, Math.min(100, pt.y + spDrag.off.y));
+    spDrag.pos = {x, y}; const [sx, sy] = toPx(x, y); spDrag.g.setAttribute("transform", `translate(${sx} ${sy})${spDrag.side === "ball" ? "" : ` scale(${SP_SCALE})`}`);
+  } else { spDrag.end = pt; const [x, y] = toPx(pt.x, pt.y); spDrag.line.setAttribute("x2", x); spDrag.line.setAttribute("y2", y); }
+});
+function spDragEnd(ev){
+  const d = spDrag; if(!d) return; spDrag = null;
+  if(ev.type === "pointercancel"){ render(); return; }
+  if(d.mode === "move"){
+    if(d.moved && d.pos){ const t = sp(), it = d.side === "ball" ? t.ball : d.side === "away" ? t.away[d.i] : t.home[d.i];
+      if(it){ it.x = d.pos.x; it.y = d.pos.y; } if(d.side === "home") spSelect(d.i); keepSp(); render(); spRefocus(d.i, d.side); return; }
+    if(d.side !== "home"){ spSelect(null); render(); if(d.side) spRefocus(d.i, d.side); return; }
+    spSelect(S.spSel === d.i ? null : d.i); render(); spRefocus(d.i); return;
+  }
+  const t = sp();
+  if(Math.hypot(d.end.x - d.start.x, d.end.y - d.start.y) > 3){
+    if(t.arrows.length >= 40){ toast("A board can have up to 40 lines.", true); render(); return; }
+    t.arrows.push({kind:d.kind, x1:d.start.x, y1:d.start.y, x2:d.end.x, y2:d.end.y}); keepSp();
+  }
+  render();
+}
+document.addEventListener("pointerup", spDragEnd);
+document.addEventListener("pointercancel", spDragEnd);
+document.addEventListener("keydown", ev => {
+  const hit = ev.target.closest && ev.target.closest("#sp-board .tac-hit[tabindex]");
+  if(hit && (ev.key === "Enter" || ev.key === " " || ev.key === "Delete" || ev.key === "Backspace")){ ev.preventDefault(); spErase(+hit.dataset.arrow); return; }
+  const g = ev.target.closest && ev.target.closest("#sp-board .tac-p"); if(!g) return;
+  const side = g.dataset.side, i = +g.dataset.i, t = spNow(); if(!t) return;
+  if(side === "home" && (ev.key === "Enter" || ev.key === " ")){ ev.preventDefault(); spSelect(S.spSel === i ? null : i); render(); spRefocus(i); return; }
+  const step = ev.shiftKey ? 5 : 1.5, d = {ArrowLeft:[-step, 0], ArrowRight:[step, 0], ArrowUp:[0, -step], ArrowDown:[0, step]}[ev.key];
+  if(!d || !isStaff()) return;
+  const it = side === "ball" ? t.ball : side === "away" ? t.away[i] : t.home[i]; if(!it) return;
+  ev.preventDefault(); it.x = Math.max(0, Math.min(100, it.x + d[0])); it.y = Math.max(0, Math.min(100, it.y + d[1]));
+  keepSp(); render(); spRefocus(i, side);
 });
