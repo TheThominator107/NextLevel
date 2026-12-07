@@ -746,7 +746,7 @@ function subnavHtml(){
 }
 function topbar(){
   let tabs = "";
-  if(S.me && (S.club || !isStaff())){
+  if(S.me && !S.needTerms && (S.club || !isStaff())){
     const items = navItems();
     const menuN = items.reduce((n, it) => n + (it.n || 0), 0);
     tabs = `<div class="top-icons">${calHtml()}${mailHtml()}${bellHtml()}${gearHtml()}</div><button type="button" class="menu-btn app-menu-btn" data-act="menu" aria-expanded="${!!S.menuOpen}" aria-controls="app-nav">${S.menuOpen ? "Close" : "Menu"}${!S.menuOpen && menuN ? `<span class="badge">${menuN>99?"99+":menuN}</span>` : ""}</button>
@@ -769,6 +769,7 @@ function render(){
   else if(S.publicSlug) body = publicView();
   else if(S.publicPage && !(S.uid && S.loading)) body = publicPage();
   else if(S.recovery && S.uid) body = newPasswordView();
+  else if(S.uid && S.needTerms) body = termsGateView();
   else if(!S.uid) body = authView();
   else if(S.me === null && S.owner) body = staffHome();
   else if(S.me === null) body = onboarding();
@@ -2722,7 +2723,7 @@ const ACTS = {
   delDrill: async ds => { await save(() => S.db.doc("drills/" + ds.id).delete(), "Drill deleted"); },
   newsCsv: () => {
     const rows = [["email","subscribed"]].concat((S.newsList || []).map(r => [r.email, r.since ? String(r.since).slice(0,10) : ""]));
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const csv = rows.map(r => r.map(v => `"${String(v).split('"').join('""')}"`).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = "nextpass-newsletter.csv"; document.body.appendChild(a); a.click(); a.remove();
   },
   delTeam: async (ds, el, ev, msg) => { if(S.teamFilter === ds.id) S.teamFilter = "all"; if(S.homeTeam === ds.id) S.homeTeam = null; if(await save(() => S.db.doc("teams/" + ds.id).delete(), msg || "Team deleted")){ S.teams = S.teams.filter(t => t.id !== ds.id); render(); billSync(); } },
@@ -2894,7 +2895,9 @@ const FORMS = {
       /* the database records these answers with the new account (update 042) */
       const {data, error} = await sb.auth.signUp({email, password, options:{emailRedirectTo: APP_URL, data:{terms_version: LEGAL_UPDATED, newsletter: !!fd.get("newsletter")}}});
       if(error){ msg.textContent = error.message; return; }
-      if(!data.session) msg.textContent = "Check your email for a link to confirm your account, then sign in.";
+      /* an email that already has an account: Supabase sends nothing and gives no error (so no one can test addresses) */
+      if(data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0){ msg.textContent = "That email already has an account. Sign in instead, or use Forgot password if you don't remember it."; return; }
+      if(!data.session) msg.textContent = "Check your email for a link to confirm your account, then sign in. It can take a minute; check your spam folder too.";
     } else if(S.authMode === "reset"){
       const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: APP_URL});
       msg.textContent = error ? error.message : "If that email has an account, a reset link is on its way.";
@@ -2902,6 +2905,14 @@ const FORMS = {
       const {error} = await sb.auth.signInWithPassword({email, password});
       if(error) msg.textContent = error.message === "Invalid login credentials" ? "That email and password don't match. Try again or reset your password." : error.message;
     }
+  },
+  acceptTerms: async (fd, form) => {
+    const msg = form.querySelector("#tg-msg");
+    if(!fd.get("terms")){ msg.textContent = `To keep using ${APP_NAME}, agree to the Terms of Use and the Privacy Policy.`; const t = form.querySelector("#tg-terms"); if(t) t.focus(); return; }
+    const now = new Date().toISOString(), news = !!fd.get("newsletter");
+    const {error} = await sb.from("account_consents").upsert({user_id:S.uid, terms_version:LEGAL_UPDATED, terms_accepted_at:now, newsletter:news, newsletter_updated_at:now}, {onConflict:"user_id"});
+    if(error){ msg.textContent = "Couldn't save that. Try again."; return; }
+    S.needTerms = false; S.consent = {newsletter:news}; toast(news ? "Thanks! You're signed up for the newsletter too." : "Thanks! You're all set."); render();
   },
   changePass: async (fd, form) => {
     const password = String(fd.get("password")||""), msg = form.querySelector("#cp-msg");
@@ -5516,6 +5527,26 @@ ACTS.pickPortal = ds => {
   render(); const e = document.getElementById("au-email"); if(e) e.focus();
 };
 ACTS.setPortal = ds => { savePortal(ds.id); render(); };
+/* accounts made before sign-up asked for it agree to the Terms and Privacy Policy once, at their next sign-in */
+async function checkTerms(uid){
+  const {data, error} = await sb.from("account_consents").select("terms_version, newsletter").eq("user_id", uid);
+  if(error || S.uid !== uid) return;   /* not set up yet (update 042): never lock anyone out */
+  const row = (data || [])[0];
+  S.consent = {newsletter:!!(row && row.newsletter)};
+  if(!row || !row.terms_version){ S.needTerms = true; render(); }
+}
+function termsGateView(){
+  return `<form class="card stack terms-gate" data-form="acceptTerms" style="max-width:560px;margin:24px auto">
+    <h1 class="h2">Before you continue</h1>
+    <p>We've added our Terms of Use and Privacy Policy to sign-up. Please read them and agree to keep using ${APP_NAME}.</p>
+    <fieldset class="consent stack"><legend class="sr-only">Agreements</legend>
+      <label class="check consent-row" for="tg-terms"><input type="checkbox" id="tg-terms" name="terms" required> <span>I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
+      <label class="check consent-row" for="tg-news"><input type="checkbox" id="tg-news" name="newsletter" ${S.consent && S.consent.newsletter ? "checked" : ""}> <span>Send me the ${APP_NAME} newsletter with news and training tips. <span class="muted">(optional, unsubscribe any time)</span></span></label>
+    </fieldset>
+    <p class="small" id="tg-msg" role="status" style="color:var(--accent);font-weight:600"></p>
+    <div class="row"><button class="btn primary" type="submit">Agree and continue</button><button type="button" class="btn ghost" data-act="signOut">Sign out</button></div>
+  </form>`;
+}
 function newPasswordView(){
   return `<form class="card stack" data-form="newPassword" style="max-width:480px">
     <h2>Choose a new password</h2>
@@ -5535,7 +5566,8 @@ async function onSession(session, event){
   S.meta = session && session.user ? (session.user.user_metadata || {}) : {};
   S.pendingEmail = session && session.user ? (session.user.new_email || "") : "";
   if(S.authChecked && uid === S.uid){ render(); return; }
-  S.uid = uid; S.authChecked = true; S.consent = undefined; S.newsList = undefined;
+  S.uid = uid; S.authChecked = true; S.consent = undefined; S.newsList = undefined; S.needTerms = false;
+  if(uid) checkTerms(uid);
   if(!uid){
     subscribeClub(null); S.drillSteps = {}; S.stepsLoaded = false;
     S.me = undefined; S.loading = false; S.view = null; S.menuOpen = false; S.find = null; S.childId = null; S.authMode = "signin"; S.ptab = "dev"; S.playerId = null; S.chatTeam = null; S.pub = S.publicSlug ? S.pub : null;

@@ -706,3 +706,165 @@
 8970|Hasta el 1 de enero: tus primeros 3 meses son gratis.
 8971|gratis hasta el {0}
 8972|gratis hasta el {0}, luego {1}
+# One-time agreement for older accounts; taken email at sign-up
+8974|Aceptar y continuar
+8975|Antes de continuar
+8977|Revisa tu correo: te enviamos un enlace para confirmar tu cuenta. Después, inicia sesión. Puede tardar un minuto; revisa también la carpeta de spam.
+8985|Ese correo ya tiene una cuenta. Inicia sesión, o usa ¿Olvidaste tu contraseña? si no la recuerdas.
+8993|Agregamos nuestros Términos de uso y nuestra Política de privacidad al registro. Léelos y acéptalos para seguir usando {0}.
+# Privacy Policy and Accessibility pages (were not translated)
+8973|Contraste de color AA en modo claro y oscuro.
+8976|Hecho para lectores de pantalla, con botones y campos etiquetados.
+8978|Cómo la usamos
+8979|Límites conocidos
+8980|Última revisión: {0}.
+8981|Supervisión de los chats
+8982|Informar de un problema de accesibilidad
+8983|Cuéntanos qué intentabas hacer y lo arreglaremos o te ayudaremos de otra forma.
+8984|Cuéntanos qué no funciona
+8987|Para proteger a los jugadores, los chats de equipo, los mensajes privados y las salas de reuniones los supervisa el club al que pertenece el equipo y {0}. Los mensajes que incumplan nuestros
+8988|Para prestar el servicio: mostrar evaluaciones y ejercicios a las personas adecuadas, recomendar ejercicios, entregar mensajes, mostrar los Perfiles de Reclutamiento en las secciones que la familia activó, verificar cuentas de entrenadores universitarios y ojeadores, responder tus preguntas y mantener seguro el servicio. Si eliges recibir nuestro boletín, también usamos tu correo electrónico para enviarlo. Nunca está activado por defecto, y puedes desactivarlo cuando quieras en Ajustes de la cuenta o con el enlace para darte de baja que incluye cada boletín.
+8989|Los vídeos que enlazan las familias (YouTube, Hudl, Veo) pueden no tener subtítulos.
+8990|No vendemos ni alquilamos la información de nadie.
+8991|No mostramos anuncios.
+8992|No usamos tu información para crear perfiles publicitarios.
+8994|Qué recopilamos
+8995|Lo que no hacemos
+8996|Lo que hemos incorporado
+8997|Quiénes somos
+8998|Funciona solo con el teclado, con un enlace "Saltar al contenido".
+8999|Funciona con zoom al 400% y en teléfonos estrechos.
+9000|pueden eliminarse, y las preocupaciones sobre la seguridad de un menor pueden comunicarse a las autoridades.
+9001|nombre, cargo, escuela u organización, y cómo confirmar tu función.
+9002|evaluaciones, calificaciones, notas, comentarios, referencias y ejercicios asignados; tácticas y presentaciones que comparten con un equipo; y fotos, vídeos, documentos y enlaces que publican en los momentos destacados de un equipo.
+9003|chat del equipo, mensajes privados, solicitudes de reunión y mensajes de entrenadores universitarios y ojeadores.
+9005|el nombre del jugador, fecha de nacimiento, posiciones, foto, biografía, historial de clubes, momentos destacados, estadísticas, vídeos y datos de reclutamiento como escuela, promedio académico y resultados de exámenes.
+9006|nos envías.
+9007|tu correo electrónico, una contraseña (guardada cifrada por nuestro proveedor de inicio de sesión, nunca en texto plano) y tu nombre.
+9008|{0} para todos
+9009|{0} es un sitio web de desarrollo de fútbol juvenil para clubes, entrenadores, familias, entrenadores universitarios y ojeadores. Esta política explica qué información recopilamos, por qué, quién puede verla y qué opciones tienes. Preguntas:
+9010|{0} debe funcionar para todos, en cualquier dispositivo. Nuestro objetivo es cumplir con WCAG 2.2 nivel AA.
+# Recovered: strings the extractor skipped (a regex with a quote in it) and that got new ids
+9013|Elige un archivo de video o pega un enlace.
+9014|Club agregado
+9015|Club actualizado
+9016|Eliminar ejercicio
+9017|Eliminar evaluación
+9018|Eliminar jugada
+9019|Eliminar tácticas
+9020|¿Eliminar estas tácticas?
+9021|¿Eliminar este ejercicio del club?
+9022|¿Eliminar este comentario?
+9023|¿Eliminar este mensaje?
+9025|¿Eliminar esta evaluación?
+9026|¿Eliminar esta jugada a balón parado?
+9027|Ejercicio agregado a
+9028|Ejercicio asignado
+9030|Logro agregado
+9031|Si ese correo tiene una cuenta, te enviamos un enlace para restablecer la contraseña.
+9032|Credenciales de inicio de sesión no válidas
+9033|Desaparece del historial de evaluaciones del jugador para la familia y todos los entrenadores. No se puede deshacer.
+9034|Se elimina para la familia y los demás entrenadores.
+9035|Se elimina para los entrenadores, jugadores y padres del equipo. No se puede deshacer.
+9036|Se elimina de la conversación para todos.
+9037|Se elimina del perfil. Los archivos subidos se borran.
+9038|Se elimina del chat del equipo para todos.
+9039|Se elimina de tu biblioteca y de cualquier jugador al que estuviera asignado.
+9041|Contraseña cambiada
+9042|Contraseña actualizada
+9043|Elige con qué se comparan las calificaciones: categoría, liga, equipo o nivel superior.
+9044|Publicado
+9045|Datos profesionales guardados
+9046|Perfil guardado
+9047|Datos de reclutamiento guardados
+9048|Quitar ejercicio
+9049|Quitar jugador
+9050|¿Quitar la foto de perfil?
+9051|¿Quitar las instrucciones estándar del equipo?
+9052|¿Quitar este club del historial?
+9053|¿Quitar este ejercicio de la semana del jugador?
+9054|¿Quitar este logro?
+9055|¿Quitar a este jugador de tu club?
+9056|¿Quitar las estadísticas de esta temporada?
+9057|¿Quitar este video?
+9058|Quitar video
+9059|Evaluación guardada. La anterior se queda en el historial de evaluaciones.
+9060|Se guardó sin la opción «calificar en comparación con». Pide a tu administrador que ejecute la actualización 019 de la base de datos.
+9061|Guardado. Pide a tu administrador que ejecute la actualización 002 de la base de datos para que las notas de actualización tengan su propio campo.
+9062|Temporada agregada
+9064|Equipo agregado. Eres su entrenador.
+9067|Ese correo y esa contraseña no coinciden. Inténtalo de nuevo o restablece tu contraseña.
+9068|Ese archivo pesa más de 50 MB. Recórtalo o pega un enlace.
+9069|La familia conserva el perfil; tus entrenadores pierden el acceso. Pueden volver a pedir unirse.
+9070|Su progreso de esta semana en este ejercicio se borra.
+9071|Se eliminan para los entrenadores, jugadores y padres del equipo. No se puede deshacer.
+9072|Esta posición vuelve a las instrucciones de la app en todas las pizarras de este equipo, para entrenadores, jugadores y padres.
+9074|Actualización:
+9075|Video agregado
+9076|Puedes agregar uno nuevo cuando quieras.
+9078|Datos para clubes juveniles guardados
+9087|de
+9122|. El entrenador recibe una solicitud cuando guardas.
+9123|Contraste de color AA en modo claro y oscuro.
+9124|Agregado a los ejercicios de esta semana. Tu entrenador también puede verlo.
+9125|Agregado a tu lista de seguimiento
+9126|Para agregar ejercicios tú mismo hace falta una actualización rápida de la base de datos (003). Pídesela al administrador de tu club, o pide a tu entrenador que te lo asigne.
+9128|Hecho para lectores de pantalla, con botones y campos etiquetados.
+9129|Haz clic otra vez para rechazar
+9130|Haz clic otra vez para quitar
+9132|Eliminado
+9134|Listo. Ya no pueden buscar jugadores.
+9135|Logro eliminado
+9136|Cómo lo usamos
+9137|Límites conocidos
+9139|Dejó el equipo
+9140|Supervisión de los chats
+9141|Foto eliminada
+9142|Perfil de Reclutamiento creado. Es privado y no está publicado hasta que lo cambies.
+9143|Perfil de Reclutamiento creado. Nadie puede encontrarlo hasta que actives la búsqueda de clubes juveniles.
+9144|Quitado
+9145|Quitado de la lista de seguimiento
+9146|Quitado de tu club
+9147|Reportar un problema de accesibilidad
+9148|Solicitud cancelada
+9149|Solicitud rechazada
+9150|Evaluación eliminada
+9151|Temporada eliminada
+9152|Equipo eliminado
+9153|Cuéntanos qué intentabas hacer y lo arreglaremos o te ayudaremos de otra forma.
+9154|Cuéntanos qué no funciona
+9155|Ese enlace de invitación ya no funciona. Pide uno nuevo a tu entrenador.
+9157|Este perfil no se puede abrir ahora.
+9159|Para prestar el servicio: mostrar evaluaciones y ejercicios a las personas adecuadas, recomendar ejercicios, entregar mensajes, mostrar los Perfiles de Reclutamiento en las secciones que la familia activó, verificar cuentas de entrenadores universitarios y ojeadores, responder tus preguntas y mantener seguro el servicio. Si eliges recibir nuestro boletín, también usamos tu correo electrónico para enviarlo. Nunca está activado por defecto, y puedes desactivarlo cuando quieras en Ajustes de la cuenta o con el enlace para darte de baja que incluye cada boletín.
+9160|Video eliminado
+9161|Los videos que enlazan las familias (YouTube, Hudl, Veo) pueden no tener subtítulos.
+9162|No vendemos ni alquilamos la información de nadie.
+9163|No mostramos anuncios.
+9164|No usamos tu información para crear perfiles publicitarios.
+9165|Qué recopilamos
+9166|Lo que no hacemos
+9167|Lo que incorporamos
+9168|Quiénes somos
+9169|Funciona solo con teclado, con un enlace «Saltar al contenido».
+9170|Funciona con zoom al 400 % y en teléfonos angostos.
+9171|Saliste del club
+9173|se pueden eliminar, y las preocupaciones sobre la seguridad de un niño se pueden reportar a las autoridades.
+9174|nombre, cargo, escuela u organización, y cómo confirmar tu cargo.
+9176|evaluaciones, puntuaciones, notas, comentarios, referencias y ejercicios asignados; tácticas y presentaciones que comparten con un equipo; y fotos, vídeos, documentos y enlaces que publican en los momentos destacados de un equipo.
+9177|chat del equipo, mensajes privados, solicitudes de reunión y mensajes de entrenadores universitarios y ojeadores.
+9178|el nombre del jugador, fecha de nacimiento, posiciones, foto, biografía, historial de clubes, logros, estadísticas, videos y datos de reclutamiento como escuela, GPA y resultados de exámenes.
+9179|nos envías.
+9180|tu correo electrónico, una contraseña (guardada cifrada por nuestro proveedor de inicio de sesión, nunca en texto plano) y tu nombre.
+8993|Agregamos nuestros Términos de uso y nuestra Política de privacidad al registro. Léelos y acéptalos para seguir usando {0}.
+9184|Para seguir usando {0}, acepta los Términos de uso y la Política de privacidad.
+9065|¡Gracias! Ya está todo listo.
+9066|¡Gracias! También te suscribiste al boletín.
+9117|{0} eliminado
+9118|{0} eliminado. Su jugador pasó a {1}.
+9119|{0} eliminado. Sus {1} jugadores pasaron a {2}.
+9138|Última revisión: {0}.
+9158|Para proteger a los jugadores, los chats de equipo, los mensajes privados y las salas de reuniones los supervisa el club al que pertenece el equipo y {0}. Los mensajes que incumplan nuestros
+9172|Ya estás en {0}. Para unirte a otro club, primero sal de este en Club.
+9181|{0} para todos
+9182|{0} es un sitio web de desarrollo de fútbol juvenil para clubes, entrenadores, familias, entrenadores universitarios y ojeadores. Esta política explica qué información recopilamos, por qué, quién puede verla y qué opciones tienes. Preguntas:
+9183|{0} debe funcionar para todos, en cualquier dispositivo. Nuestro objetivo es cumplir con WCAG 2.2 nivel AA.
