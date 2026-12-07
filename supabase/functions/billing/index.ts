@@ -120,14 +120,20 @@ async function who(req: Request, want: "club" | "family" | "any"): Promise<Who &
   return { kind: "family", member, email: user.email ?? "" };
 }
 
+// a saved customer id only counts if it exists in the Stripe mode in use now: ids made with the
+// test key don't exist in live mode (and the other way round), so those are replaced with a new customer
+async function usable(id: string | null): Promise<boolean> {
+  if (!id) return false;
+  try { const c = await stripe.customers.retrieve(id); return !(c as { deleted?: boolean }).deleted; } catch { return false; }
+}
 async function customerFor(w: Who & { email: string }): Promise<string> {
   if (w.kind === "club") {
-    if (w.club.stripe_customer_id) return w.club.stripe_customer_id;
+    if (await usable(w.club.stripe_customer_id)) return w.club.stripe_customer_id;
     const c = await stripe.customers.create({ email: w.email || undefined, name: w.club.name, metadata: { club_id: w.club.id } });
     await db.from("clubs").update({ stripe_customer_id: c.id }).eq("id", w.club.id);
     return c.id;
   }
-  if (w.member.stripe_customer_id) return w.member.stripe_customer_id;
+  if (await usable(w.member.stripe_customer_id)) return w.member.stripe_customer_id;
   const c = await stripe.customers.create({ email: w.email || undefined, name: w.member.name || undefined, metadata: { member_id: w.member.id } });
   await db.from("members").update({ stripe_customer_id: c.id }).eq("id", w.member.id);
   return c.id;
@@ -228,7 +234,7 @@ Deno.serve(async (req) => {
     if (action === "portal") {
       const w = await who(req, "any");
       const customer = w.kind === "club" ? w.club.stripe_customer_id : w.member.stripe_customer_id;
-      if (!customer) throw new Oops("There's no payment set up yet.");
+      if (!(await usable(customer))) throw new Oops("There's no payment set up yet.");
       const s = await stripe.billingPortal.sessions.create({ customer, configuration: await portalConfig(), return_url: `${site}/#billing=back` });
       return reply({ url: s.url });
     }
