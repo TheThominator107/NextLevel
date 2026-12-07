@@ -4889,6 +4889,15 @@ ACTS.skillsAll = ds => {
   S.openSkills = ds.open === "1" ? new Set(keys) : new Set();
   render();
 };
+/* opening a skill section closes the one that was open before (not while searching, and "Open all" still opens every one) */
+document.addEventListener("click", ev => {
+  const sm = ev.target.closest && ev.target.closest("details.skill-dd > summary"); if(!sm || (S.drillSearch||"").trim()) return;
+  const d = sm.parentElement; if(d.open) return;
+  const top = sm.getBoundingClientRect().top;
+  document.querySelectorAll("details.skill-dd[open]").forEach(o => { if(o !== d){ o.open = false; S.openSkills.delete(o.dataset.skill); } });
+  /* keep the section that is opening where the click was, even if a section above it just closed */
+  requestAnimationFrame(() => { const shift = sm.getBoundingClientRect().top - top; if(Math.abs(shift) > 1) window.scrollBy(0, shift); });
+}, true);
 document.addEventListener("toggle", ev => {
   const d = ev.target; if(!d.classList || !d.classList.contains("skill-dd") || (S.drillSearch||"").trim()) return;
   if(d.open) S.openSkills.add(d.dataset.skill); else S.openSkills.delete(d.dataset.skill);
