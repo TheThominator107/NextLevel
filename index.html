@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="63">
+<html lang="en" data-i18nv="64">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -754,6 +754,8 @@ summary{min-height:28px;display:flex;align-items:center;gap:6px;cursor:pointer}
 .modal > h2:first-of-type{padding-right:44px}
 .confirm-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .btn.danger.solid{background:var(--bad);border-color:var(--bad);color:#fff}
+html .btn.danger.solid{background:#b42318;border-color:#b42318;color:#fff}
+html .btn.danger.solid:hover{background:#912018;border-color:#912018}
 /* getting started */
 .setup-card{border-left:5px solid var(--accent-edge)}
 .setup-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -785,7 +787,7 @@ summary{min-height:28px;display:flex;align-items:center;gap:6px;cursor:pointer}
 .notif-perm{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 @media (max-width:980px){ .notif-panel{position:fixed;top:64px;right:12px;left:12px;width:auto} }
 #for-parents-sec{scroll-margin-top:84px} #for-parents-sec:focus{outline:none}
-@media (min-width:981px){ .top-in .notif-wrap{order:3;margin-left:4px} .top-in nav.app-tabs{order:2} }
+@media (min-width:981px){ .top-in .notif-wrap{order:3;margin-left:4px} .top-in nav.app-tabs{order:2} .top-icons .gear-btn{order:4} }
 /* drill video locked without a club plan or Full Access */
 .chat-monitor{margin:6px 0 0}
 /* invite links */
@@ -1460,14 +1462,15 @@ tbody td{padding-top:14px;padding-bottom:14px}
 
 /* header icons: Messages (envelope) and the bell, side by side */
 .top-icons{display:flex;align-items:center;gap:2px;margin-left:auto}
-@media (max-width:520px){ .top-in{gap:8px;padding-left:14px;padding-right:14px} .top-icons{gap:0} .top-icons .mail-btn,.top-icons .cal-btn,.top-icons .bell-btn{width:36px;height:36px} .top-in .top-icons + .app-menu-btn{margin-left:4px} }
+@media (max-width:520px){ .top-in{gap:8px;padding-left:14px;padding-right:14px} .top-icons{gap:0} .top-icons .mail-btn,.top-icons .cal-btn,.top-icons .bell-btn,.top-icons .gear-btn{width:36px;height:36px} .top-in .top-icons + .app-menu-btn{margin-left:4px} }
 .top-icons .notif-wrap{margin-left:0}
 .top-in .top-icons + .app-menu-btn{margin-left:6px}
 @media (min-width:981px){ .top-in .top-icons{order:3;margin-left:4px} }
-.mail-btn,.cal-btn{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:transparent;border:0;color:inherit;cursor:pointer}
-.mail-btn:hover,.cal-btn:hover{background:rgba(255,255,255,.12)}
-.mail-btn[aria-current="page"],.cal-btn[aria-current="page"]{background:rgba(255,255,255,.16);box-shadow:inset 0 -2px 0 var(--accent-fill)}
-.top .mail-btn:focus-visible,.top .cal-btn:focus-visible{outline:2px solid #ffffff;outline-offset:2px}
+.settings-grid{align-items:start}
+.mail-btn,.cal-btn,.gear-btn{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:transparent;border:0;color:inherit;cursor:pointer}
+.mail-btn:hover,.cal-btn:hover,.gear-btn:hover{background:rgba(255,255,255,.12)}
+.mail-btn[aria-current="page"],.cal-btn[aria-current="page"],.gear-btn[aria-current="page"]{background:rgba(255,255,255,.16);box-shadow:inset 0 -2px 0 var(--accent-fill)}
+.top .mail-btn:focus-visible,.top .cal-btn:focus-visible,.top .gear-btn:focus-visible{outline:2px solid #ffffff;outline-offset:2px}
 
 /* Messages list: team chats pinned on top, then private chats newest first */
 .inbox-side .conv-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

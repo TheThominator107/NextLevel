@@ -686,9 +686,10 @@ function subscribeClub(cid){
 const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions","highlights"];
 function refreshAll(){ ALL_KEYS.forEach(schedule); }
 function fixView(){
-  const staffViews = ["dash","roster","player","sessions","tactics","chat","messages","calendar","drills","recruit","plans","club"], famViews = ["dash","home","chat","messages","calendar","training","drills","tactics","recruit","plans","account"];
+  const staffViews = ["dash","roster","player","sessions","tactics","chat","messages","calendar","drills","recruit","plans","club","settings"], famViews = ["dash","home","chat","messages","calendar","training","drills","tactics","recruit","plans","settings"];
   if(!S.me) { S.view = null; return; }
-  if(isScout()){ if(!["dash","scout","shortlist","opps","account"].includes(S.view)) S.view = "dash"; return; }
+  if(S.view === "account") S.view = "settings";   /* the old Account tab */
+  if(isScout()){ if(!["dash","scout","shortlist","opps","settings"].includes(S.view)) S.view = "dash"; return; }
   const ok = isStaff() ? staffViews : famViews;
   if(!ok.includes(S.view)) S.view = "dash";
 }
@@ -701,7 +702,7 @@ const brandSvg = "";
 /* the signed-in menu: plain links and dropdown groups ({g, l, items}) */
 const curSec = () => SECTION_KEYS.includes(S.rsec) ? S.rsec : isStaff() ? "youth" : "college";
 function navItems(){
-  if(isScout()) return [{v:"dash", l:"Home"}, {v:"scout", l:"Find players"}, {v:"shortlist", l:"Shortlist"}].concat(S.me && S.me.role === "college" ? [{v:"opps", l:"Opportunities"}] : []).concat([{v:"account", l:"Account"}]);
+  if(isScout()) return [{v:"dash", l:"Home"}, {v:"scout", l:"Find players"}, {v:"shortlist", l:"Shortlist"}].concat(S.me && S.me.role === "college" ? [{v:"opps", l:"Opportunities"}] : []);
   const recruit = {g:"recruit", l:"Recruiting", n:newInterest().length, items:[["pro","Pro"],["college","College"],["youth","Youth"]].map(([k,l]) => ({v:"recruit", sec:k, l, n:newInterest(k).length})).concat([{v:"opps", l:"Opportunities"}])};
   if(isStaff() && clubWaiting()) return [];
   if(isStaff()){
@@ -716,7 +717,7 @@ function navItems(){
     return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit, {v:"plans", l:"Pricing"}];
   }
   /* families: Recruiting is one page, with a "what are you looking for" filter on it */
-  return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {g:"training", l:"Training", items:[{v:"training", l:"Team Training"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, {v:"recruit", l:"Recruiting", n:newInterest().length}, {v:"account", l:"Account", n:pendingScouts().length}];
+  return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {g:"training", l:"Training", items:[{v:"training", l:"Team Training"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, {v:"recruit", l:"Recruiting", n:newInterest().length}];
 }
 function navCurrent(it){
   if(S.publicPage) return false;
@@ -747,7 +748,7 @@ function topbar(){
   if(S.me && (S.club || !isStaff())){
     const items = navItems();
     const menuN = items.reduce((n, it) => n + (it.n || 0), 0);
-    tabs = `<div class="top-icons">${calHtml()}${mailHtml()}${bellHtml()}</div><button type="button" class="menu-btn app-menu-btn" data-act="menu" aria-expanded="${!!S.menuOpen}" aria-controls="app-nav">${S.menuOpen ? "Close" : "Menu"}${!S.menuOpen && menuN ? `<span class="badge">${menuN>99?"99+":menuN}</span>` : ""}</button>
+    tabs = `<div class="top-icons">${calHtml()}${mailHtml()}${bellHtml()}${gearHtml()}</div><button type="button" class="menu-btn app-menu-btn" data-act="menu" aria-expanded="${!!S.menuOpen}" aria-controls="app-nav">${S.menuOpen ? "Close" : "Menu"}${!S.menuOpen && menuN ? `<span class="badge">${menuN>99?"99+":menuN}</span>` : ""}</button>
     <nav id="app-nav" class="tabs app-tabs${S.menuOpen ? " open" : ""}${S.navQuiet ? " dd-quiet" : ""}" aria-label="Main">${items.map(it => it.g ? navGroup(it) : navBtn(it)).join("")}<a href="#contact" class="signout-link" ${S.publicPage==="contact"?'aria-current="page"':""}>Contact</a>${langToggle("nav-lang")}<button class="signout-link" data-act="signOut">Sign out</button></nav>`;
   }
   return `<header class="top"><div class="top-in">
@@ -814,6 +815,7 @@ function viewBody(){
       case "chat": case "messages": return inboxView();
       case "calendar": return calendarView();
       case "dash": return dashView();
+      case "settings": return settingsView();
       default: return rosterView();
     }
   }
@@ -821,7 +823,7 @@ function viewBody(){
     case "drills": return drillsView();
     case "tactics": return tacticsView();
     case "plans": return plansView();
-    case "account": return accountView();
+    case "settings": return settingsView();
     case "recruit": return recruitView();
     case "opps": return oppsView();
     case "plans": return drillsView();   /* families buy Home Drills access on the Home Drills tab */
@@ -901,7 +903,7 @@ function onboarding(){
       <span class="pill good" style="align-self:flex-start">Parent / Player</span>
       <h1>Set up your player</h1>
       <p style="max-width:52ch">Create your player's profile and find your club. Pick your team and the coach gets a request to add you. Once they approve, you'll see their reviews, home drills and team chat.</p>
-      <p class="small muted">The profile belongs to your family. It stays with you if you change teams or clubs. Have more than one child? Add the others later under Account.</p>
+      <p class="small muted">The profile belongs to your family. It stays with you if you change teams or clubs. Have more than one child? Add the others later in Account settings (the gear at the top).</p>
     </div>
     <div class="stack">
       <form class="card stack auth-family" data-form="familyStart">
@@ -1582,7 +1584,7 @@ function recruitHtml(p, opts){
   if(!pub && sec !== "youth" && !adult){
     const d16 = p.birthDate ? new Date(new Date(p.birthDate + "T00:00:00").setFullYear(new Date(p.birthDate + "T00:00:00").getFullYear() + RECRUIT_AGE)) : null;
     const when = d16 ? d16.toLocaleDateString(LOC, {year:"numeric", month:"long", day:"numeric"}) : "";
-    const msg = age == null ? (ed ? "Add the date of birth under Account → Edit first." : "The family hasn't added a date of birth yet.")
+    const msg = age == null ? (ed ? "Add the date of birth in Account settings (the gear at the top) → Edit first." : "The family hasn't added a date of birth yet.")
       : ed ? `${esc(p.name)} can be listed here from ${esc(when || "their 16th birthday")}. Until then, keep building the player profile and collecting coach references.`
       : `${esc(p.name)} turns ${RECRUIT_AGE} on ${esc(when || "their 16th birthday")}. References you write now will be ready for it.`;
     return `<div class="card stack recruit-intro"><h2>${SECTIONS[sec].label} recruiting opens at ${RECRUIT_AGE}</h2><p>${msg}</p>
@@ -1683,16 +1685,16 @@ function scoutBody(){
   if(isCollege() && !S.college && !S.collegeLoaded){ S.collegeLoaded = true; schedule("college"); }
   if(isPro()){
     if(!S.pro) return S.proLoaded ? proMissing() : `<div class="card"><p>Loading your account…</p></div>`;
-    if(S.view === "account") return proAccount();
+    if(S.view === "settings") return settingsView();
     if(S.pro.status !== "approved") return proPending();
   }
   if(isCollege() && S.college && S.college.status && S.college.status !== "approved"){   /* waiting for NextPass staff */
-    if(S.view === "account") return collegeAccount();
+    if(S.view === "settings") return settingsView();
     return collegePending();
   }
   if(S.view === "dash") return scoutHome();
-  if(S.view === "shortlist") return shortlistHtml();
-  if(S.view === "account") return collegeAccount();
+  if(S.view === "shortlist") return shortlistHtml() + `<div class="card stack"><h2>Messages you've sent</h2>${sentList(isPro() ? "None yet. Families reply to your email." : "None yet. Families reply to your school email.")}</div>`;
+  if(S.view === "settings") return settingsView();
   if(S.view === "opps") return oppsView();
   return scoutView();
 }
@@ -1701,10 +1703,10 @@ function collegePending(){
   return `<div class="card stack" style="max-width:640px">
     <span class="pill ${dec ? "bad" : "warn"}" style="align-self:flex-start">${dec ? "Not approved" : "Waiting for approval"}</span>
     <h1>${dec ? "Your college coach account wasn't approved" : "Thanks, " + esc((c.name || "").split(" ")[0] || "coach") + ". We're checking your details"}</h1>
-    <p>${dec ? `We couldn't confirm your role at <b>${esc(c.school)}</b>. If something on your account is wrong, fix it under Account and it goes back for another look.`
+    <p>${dec ? `We couldn't confirm your role at <b>${esc(c.school)}</b>. If something on your account is wrong, fix it in Account settings (the gear at the top) and it goes back for another look.`
       : `${APP_NAME} staff approve every college coach before they can see players, because players listed are 16 and 17 as well as adults. We'll check your role at <b>${esc(c.school)}</b> and may email you at <b>${esc(c.email)}</b>.`}</p>
     <p class="small muted">Until then you can't search for players, message families or list opportunities. This page updates by itself once you're approved.</p>
-    <div class="row"><button class="btn" data-act="go" data-view="account">Check my details</button><a class="btn ghost" href="#contact">Contact us</a></div>
+    <div class="row"><button class="btn" data-act="go" data-view="settings">Check my details</button><a class="btn ghost" href="#contact">Contact us</a></div>
   </div>`;
 }
 function proMissing(){ return `<div class="card stack"><h2>Your scout details can't be found</h2><p class="muted">Sign out and back in. If that doesn't help, contact us.</p><div><button class="btn" data-act="signOut">Sign out</button></div></div>`; }
@@ -1713,10 +1715,10 @@ function proPending(){
   return `<div class="card stack" style="max-width:640px">
     <span class="pill ${dec ? "bad" : "warn"}" style="align-self:flex-start">${dec ? "Not approved" : "Waiting for approval"}</span>
     <h1>${dec ? "Your scout account wasn't approved" : "Thanks, " + esc(s.name.split(" ")[0] || "scout") + ". We're checking your details"}</h1>
-    <p>${dec ? `We couldn't confirm your role at <b>${esc(s.org)}</b>. If something on your account is wrong, fix it under Account and it goes back for another look.`
+    <p>${dec ? `We couldn't confirm your role at <b>${esc(s.org)}</b>. If something on your account is wrong, fix it in Account settings (the gear at the top) and it goes back for another look.`
       : `${APP_NAME} approves every pro scout by hand before they can see players, because the players listed are 16 and 17 as well as adults. We'll check your role at <b>${esc(s.org)}</b> and may email you at <b>${esc(s.email)}</b>.`}</p>
     <p class="small muted">Until then you can't search for players or message families. This page updates by itself once you're approved.</p>
-    <div class="row"><button class="btn" data-act="go" data-view="account">Check my details</button><a class="btn ghost" href="#contact">Contact us</a></div>
+    <div class="row"><button class="btn" data-act="go" data-view="settings">Check my details</button><a class="btn ghost" href="#contact">Contact us</a></div>
   </div>`;
 }
 function markScout(pid, ch){ if(S.scout && S.scout.res){ S.scout.res = S.scout.res.map(r => r.playerId === pid ? {...r, ...ch} : r); render(); } }
@@ -1831,19 +1833,12 @@ function shortlistHtml(){
 const sentList = empty => { const sent = (S.interest || []).filter(i => i.coachId === S.uid);
   return sent.length ? `<div class="list">${sent.map(i => `<div class="req"><div class="stack" style="gap:4px"><span><b>${esc(mySection() === "youth" ? shortName(i.playerName) : i.playerName)}</b> <span class="small muted">${esc(relDays(new Date(i.createdAt).toLocaleDateString("en-CA")))}</span></span><span class="small">“${esc(i.message)}”</span><span class="small muted">${i.status === "new" ? "Not read yet" : "Read by the family"}</span></div></div>`).join("")}</div>` : `<p class="muted">${empty}</p>`; };
 const shortName = n => { const w = String(n || "").trim().split(/\s+/); return w.length > 1 ? w[0] + " " + w[w.length - 1][0] + "." : w[0] || ""; };
-function collegeAccount(){
-  const c = S.college || {};
-  const st = c.status || "approved";
-  return `<div class="stack" style="gap:4px"><h1>Account</h1></div>
-  <div class="grid2">
-    <form class="card stack" data-form="collegeEdit"><div class="row between"><h2>Your program</h2><span class="pill ${st === "approved" ? "good" : st === "declined" ? "bad" : "warn"}">${st === "approved" ? "Approved" : st === "declined" ? "Not approved" : "Waiting for approval"}</span></div>
+/* the college coach's program details, on Account settings */
+const collegeForm = () => { const c = S.college || {}, st = c.status || "approved";
+  return `<form class="card stack" data-form="collegeEdit"><div class="row between"><h2>Your program</h2><span class="pill ${st === "approved" ? "good" : st === "declined" ? "bad" : "warn"}">${st === "approved" ? "Approved" : st === "declined" ? "Not approved" : "Waiting for approval"}</span></div>
       ${collegeFields(c)}
       <p class="small muted">Families see your name, title, school, program, division and school email (${esc(c.email || "")}) when you message them.</p>
-      <div><button class="btn primary" type="submit">Save</button></div></form>
-    ${detailsCard(false)}
-    <div class="card stack"><h2>Messages you've sent</h2>${sentList("None yet. Families reply to your school email.")}</div>
-  </div>`;
-}
+      <div><button class="btn primary" type="submit">Save</button></div></form>`; };
 const collegeFields = (c = {}) => `<label class="f" for="cl-name">Your name<input type="text" id="cl-name" name="name" required maxlength="60" autocomplete="name" value="${esc(c.name || "")}"></label>
       <label class="f" for="cl-title">Title<input type="text" id="cl-title" name="title" maxlength="80" value="${esc(c.title || "")}" placeholder="e.g. Assistant Coach"></label>
       <label class="f" for="cl-school">College or university<input type="text" id="cl-school" name="school" required maxlength="100" value="${esc(c.school || "")}" placeholder="e.g. State University"></label>
@@ -1851,18 +1846,12 @@ const collegeFields = (c = {}) => `<label class="f" for="cl-name">Your name<inpu
         <label class="f" for="cl-program">Program<select id="cl-program" name="program">${["Men's Soccer","Women's Soccer","Men's & Women's Soccer"].map(x => `<option ${c.program===x?"selected":""}>${x}</option>`).join("")}</select></label>
         <label class="f" for="cl-div">Division<select id="cl-div" name="division" required><option value="">Choose…</option>${[...DIVISIONS, "Other"].map(d => `<option ${c.division===d?"selected":""}>${d}</option>`).join("")}</select></label>
       </div>`;
-function proAccount(){
-  const s = S.pro || {}, st = s.status;
-  return `<div class="stack" style="gap:4px"><h1>Account</h1></div>
-  <div class="grid2">
-    <form class="card stack" data-form="proEdit"><div class="row between"><h2>Your details</h2><span class="pill ${st === "approved" ? "good" : st === "declined" ? "bad" : "warn"}">${st === "approved" ? "Approved" : st === "declined" ? "Not approved" : "Waiting for approval"}</span></div>
+/* the pro scout's details, on Account settings */
+const proForm = () => { const s = S.pro || {}, st = s.status;
+  return `<form class="card stack" data-form="proEdit"><div class="row between"><h2>Your details</h2><span class="pill ${st === "approved" ? "good" : st === "declined" ? "bad" : "warn"}">${st === "approved" ? "Approved" : st === "declined" ? "Not approved" : "Waiting for approval"}</span></div>
       ${proFields(s)}
       <p class="small muted">Families see your name, title, organization and email (${esc(s.email || "")}) when you message them.${st === "approved" ? " If you change your organization, your account goes back for approval." : ""}</p>
-      <div><button class="btn primary" type="submit">Save</button></div></form>
-    ${detailsCard(false)}
-    <div class="card stack"><h2>Messages you've sent</h2>${sentList("None yet. Families reply to your email.")}</div>
-  </div>`;
-}
+      <div><button class="btn primary" type="submit">Save</button></div></form>`; };
 const proFields = (s = {}) => `<label class="f" for="ps-name">Your name<input type="text" id="ps-name" name="name" required maxlength="60" autocomplete="name" value="${esc(s.name || "")}"></label>
       <label class="f" for="ps-title">Title<input type="text" id="ps-title" name="title" maxlength="80" value="${esc(s.title || "")}" placeholder="e.g. Head of Recruitment"></label>
       <label class="f" for="ps-org">Club or organization<input type="text" id="ps-org" name="org" required maxlength="100" value="${esc(s.org || "")}" placeholder="e.g. FC Cincinnati Academy"></label>
@@ -2301,12 +2290,6 @@ function clubView(){
       <div class="list">${S.teams.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(t=>{const n=S.players.filter(p=>p.teamId===t.id).length;const tcs = coachesOfTeam(t.id), mine = tcs.some(m => m.id === S.uid);
 return `<div class="row between"><span><b>${esc(t.name)}</b> <span class="muted small">${esc(t.ageGroup||"")}</span><br><span class="small muted">Coaches: ${tcs.length ? esc(tcs.map(m=>m.name||"Coach").join(", ")) : "none yet"}</span></span><span class="row">${isAdmin() ? `<button class="btn ghost sm" data-act="modal" data-m="teamCoaches" data-id="${esc(t.id)}">Assign coaches</button>` : `<button class="btn ghost sm" data-act="selfCoach" data-id="${esc(t.id)}" data-on="${mine?"0":"1"}">${mine ? "Leave team" : "I coach this team"}</button>`}<span class="muted small num">${n} player${n===1?"":"s"}</span><button class="btn ghost sm" data-act="modal" data-m="delTeam" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.name)}">Delete</button></span></div>`;}).join("") || '<p class="muted">No teams yet.</p>'}</div>
     </div>
-    ${detailsCard(true)}
-    <div class="card stack">
-      <h2>Your account</h2>
-      <p>${esc(S.me.name||"")} · ${admin?"Club admin":"Coach"}</p>
-      <div><button class="btn danger" data-act="modal" data-m="leave">Leave this club</button></div>
-    </div>
     ${scoutApprovals()}
   </div>`;
 }
@@ -2328,24 +2311,34 @@ function detailsCard(withName){
     <div><button class="btn primary" type="submit">Save details</button></div>
   </form>`;
 }
-function accountView(){
-  const kids = S.players.filter(p => (S.me.playerIds||[]).includes(p.id));
-  return `<h1>Account</h1>
-  <div class="grid2">
-    <div class="card stack"><h2>Your players</h2>
+/* Account settings: one page for every role, opened from the gear at the top */
+function settingsView(){
+  const scout = isScout(), fam = !isStaff() && !scout;
+  const role = isStaff() ? (isAdmin() ? "Club admin" : "Coach") + (S.club ? " · " + S.club.name : "") : isPro() ? "Pro scout" : isCollege() ? "College coach" : "Parent / player account";
+  const kids = fam ? S.players.filter(p => (S.me.playerIds||[]).includes(p.id)) : [];
+  return `<h1>Account settings</h1>
+  <div class="grid2 settings-grid">
+    ${isPro() ? proForm() : isCollege() ? collegeForm() : ""}
+    ${fam ? `<div class="card stack"><h2>Your players</h2>
       <div class="list">${kids.map(k=>{ const pend = pendingFor(k.id);
         const where = k.clubId ? `${esc(teamName(k.teamId))} · ${esc(clubNameOf(k))}` : pend ? `Waiting to join ${esc(pend.teamName)} · ${esc(pend.clubName)}` : "Not on a team yet";
         return `<div class="row between"><span><b>${esc(k.name)}</b>${k.birthDate ? ` <span class="muted small">born ${esc(fmtDob(k.birthDate))}</span>` : k.birthYear ? ` <span class="muted small">born ${esc(k.birthYear)}</span>` : ""}<br><span class="small muted">${where}</span></span>
         <span class="row"><button class="btn ghost sm" data-act="modal" data-m="editMine" data-player="${esc(k.id)}">Edit</button>${k.clubId ? `<button class="btn ghost sm" data-act="modal" data-m="leaveTeam" data-player="${esc(k.id)}">Leave team</button>` : pend ? "" : `<button class="btn sm" data-act="findTeam" data-player="${esc(k.id)}">Find team</button>`}</span></div>`; }).join("") || '<p class="muted">None yet.</p>'}</div>
       <div><button class="btn" data-act="modal" data-m="addChild">Add another player</button></div>
-    </div>
-    ${detailsCard(true)}
-    <div class="card stack"><h2>You</h2><p>${esc(S.me.name||"")} · Parent / player account</p>
-      <p class="small muted">Your players' profiles, reviews and messages belong to your account. If a player leaves a club, you keep everything; that club's coaches lose access.</p></div>
-    ${scoutApprovals()}
+    </div>` : ""}
+    ${detailsCard(!scout)}
+    <form class="card stack" data-form="changePass"><h2>Password</h2>
+      <label class="f" for="cp-pass">New password<input type="password" id="cp-pass" name="password" required minlength="8" autocomplete="new-password"></label>
+      <label class="f" for="cp-pass2">Confirm new password<input type="password" id="cp-pass2" name="password2" required minlength="8" autocomplete="new-password"></label>
+      <p class="small" id="cp-msg" role="status"></p>
+      <div><button class="btn primary" type="submit">Change password</button></div></form>
+    <div class="card stack"><h2>Language</h2><p class="small muted">Choose the language for ${APP_NAME} on this device.</p><div>${langToggle("btn")}</div></div>
+    <div class="card stack"><h2>Your account</h2><p><b>${esc(S.me.name || "")}</b> · ${esc(role)}</p>
+      ${fam ? `<p class="small muted">Your players' profiles, reviews and messages belong to your account. If a player leaves a club, you keep everything; that club's coaches lose access.</p>` : ""}
+      <div class="row">${isStaff() && S.club ? `<button class="btn danger" data-act="modal" data-m="leave">Leave this club</button>` : ""}<button class="btn" data-act="signOut">Sign out</button></div></div>
+    ${fam ? scoutApprovals() : ""}
   </div>`;
 }
-
 /* ---------- modals ---------- */
 let modalReturn = null;
 function openModal(html){
@@ -2883,6 +2876,13 @@ const FORMS = {
       const {error} = await sb.auth.signInWithPassword({email, password});
       if(error) msg.textContent = error.message === "Invalid login credentials" ? "That email and password don't match. Try again or reset your password." : error.message;
     }
+  },
+  changePass: async (fd, form) => {
+    const password = String(fd.get("password")||""), msg = form.querySelector("#cp-msg");
+    if(password !== String(fd.get("password2")||"")){ msg.textContent = "The passwords don't match. Type them again."; const c = form.querySelector("#cp-pass2"); if(c){ c.value = ""; c.focus(); } return; }
+    const {error} = await sb.auth.updateUser({password});
+    if(error){ msg.textContent = error.message; return; }
+    form.reset(); msg.textContent = ""; toast("Password changed");
   },
   newPassword: async (fd, form) => {
     const password = String(fd.get("password")||"");
@@ -4349,6 +4349,12 @@ function mailHtml(){
   return `<button type="button" class="mail-btn" data-act="openInbox" title="Messages" aria-label="${n ? `Messages, ${n} new` : "Messages"}"${cur ? ' aria-current="page"' : ""}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>
       ${n ? `<span class="badge mail-badge">${n > 9 ? "9+" : n}</span>` : ""}</button>`;
+}
+function gearHtml(){
+  if(!S.me) return "";
+  const cur = S.view === "settings" && !S.publicPage;
+  return `<button type="button" class="gear-btn" data-act="go" data-view="settings" title="Account settings" aria-label="Account settings"${cur ? ' aria-current="page"' : ""}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>`;
 }
 function bellHtml(){
   if(!S.me || isScout() || isCollege()) return "";
@@ -6081,7 +6087,7 @@ function scoutHome(){
       : `<p class="muted">Your shortlist is empty. Use ☆ Shortlist on any player in Find players.</p>`,
       `<button class="btn" data-act="go" data-view="shortlist">Open shortlist</button>`, "turf")}
     ${sec === "college" ? homeCard("opps", "flag", "Opportunities", `<p>Post camps, ID days and open spots for players to see.</p>`, `<button class="btn" data-act="go" data-view="opps">Open Opportunities</button>`, "rust") : ""}
-    ${homeCard("acct", "user", "Account", `<p>${esc(who || (S.me.name || ""))}</p>`, `<button class="btn" data-act="go" data-view="account">Open Account</button>`)}
+    ${homeCard("acct", "user", "Account settings", `<p>${esc(who || (S.me.name || ""))}</p>`, `<button class="btn" data-act="go" data-view="settings">Open settings</button>`)}
   </div>`;
 }
 ACTS.homeReview = () => { S.ptab = "dev"; ACTS.go({view:"home"}); };
