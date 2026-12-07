@@ -541,3 +541,27 @@
 8739|Cuenta de padre / jugador
 8740|Contraseña cambiada
 8741|El perfil es de tu familia. Se queda contigo si cambias de equipo o de club. ¿Tienes más de un hijo? Agrega a los demás después en Ajustes de la cuenta (el engranaje de arriba).
+# Sign-up agreement and newsletter
+8743|(opcional, puedes darte de baja cuando quieras)
+8744|. Al crear una cuenta te pedimos que lo confirmes, y guardamos la fecha en que aceptaste y la versión que aceptaste. Si usas {0} en nombre de un club u organización, aceptas en su nombre.
+8746|Acuerdos
+8747|Al crear una cuenta o usar {0} aceptas estos términos y nuestra
+8748|No se pudo cargar la lista. Primero ejecuta la actualización 042 en Supabase.
+8749|No se pudo guardar. Inténtalo de nuevo.
+8750|7 de diciembre de 2026
+8751|Descargar la lista (CSV)
+8752|Acepto los
+8753|Cargando…
+8754|Boletín
+8755|Suscripciones al boletín
+8756|Envíenme el boletín de {0} con novedades y consejos de entrenamiento
+8757|Envíenme el boletín de {0} con novedades y consejos de entrenamiento.
+8758|Te suscribiste al boletín
+8759|Para crear una cuenta, acepta los Términos de uso y la Política de privacidad.
+8760|Para prestar el servicio: mostrar evaluaciones y ejercicios a las personas adecuadas, recomendar ejercicios, entregar mensajes, mostrar los Perfiles de Reclutamiento en las secciones que la familia activó, verificar cuentas de entrenadores universitarios y ojeadores, responder tus preguntas y mantener seguro el servicio. Si eliges recibir nuestro boletín, también usamos tu correo electrónico para enviarlo. Nunca está activado por defecto, y puedes desactivarlo cuando quieras en Ajustes de la cuenta o con el enlace para darte de baja que incluye cada boletín.
+8761|Activa o desactiva el boletín cuando quieras en Ajustes de la cuenta (el engranaje de arriba).
+8762|Te diste de baja del boletín
+8763|Puedes desactivarlo cuando quieras. Lee cómo usamos tu correo en la
+8764|y la
+8772|1 persona se suscribió al boletín.
+8773|{0} personas se suscribieron al boletín.

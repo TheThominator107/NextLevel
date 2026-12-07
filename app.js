@@ -868,7 +868,7 @@ function clubMissing(){
 /* a NextPass staff login that has no club or family account of its own */
 function staffHome(){
   return `<div class="row between"><div class="stack" style="gap:4px"><h1>${APP_NAME} staff</h1><p class="muted small">Approve new clubs, college coaches and pro scouts.</p></div></div>
-  <div class="grid2">${scoutApprovals()}</div>`;
+  <div class="grid2">${scoutApprovals()}${newsletterCard()}</div>`;
 }
 function onboarding(){
   const portal = S.portal;
@@ -2291,6 +2291,7 @@ function clubView(){
 return `<div class="row between"><span><b>${esc(t.name)}</b> <span class="muted small">${esc(t.ageGroup||"")}</span><br><span class="small muted">Coaches: ${tcs.length ? esc(tcs.map(m=>m.name||"Coach").join(", ")) : "none yet"}</span></span><span class="row">${isAdmin() ? `<button class="btn ghost sm" data-act="modal" data-m="teamCoaches" data-id="${esc(t.id)}">Assign coaches</button>` : `<button class="btn ghost sm" data-act="selfCoach" data-id="${esc(t.id)}" data-on="${mine?"0":"1"}">${mine ? "Leave team" : "I coach this team"}</button>`}<span class="muted small num">${n} player${n===1?"":"s"}</span><button class="btn ghost sm" data-act="modal" data-m="delTeam" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.name)}">Delete</button></span></div>`;}).join("") || '<p class="muted">No teams yet.</p>'}</div>
     </div>
     ${scoutApprovals()}
+    ${newsletterCard()}
   </div>`;
 }
 
@@ -2311,8 +2312,20 @@ function detailsCard(withName){
     <div><button class="btn primary" type="submit">Save details</button></div>
   </form>`;
 }
+/* NextPass staff: who signed up for the newsletter, as a list to download */
+function newsletterCard(){
+  if(!S.owner) return "";
+  if(S.newsList === undefined && !S.newsLoading){ S.newsLoading = true;
+    sb.rpc("newsletter_subscribers").then(({data, error}) => { S.newsLoading = false; S.newsList = error ? null : (data || []); render(); }); }
+  const n = S.newsList ? S.newsList.length : 0;
+  return `<div class="card stack"><h2>Newsletter sign-ups</h2>
+    ${S.newsList === undefined ? `<p class="small muted">Loading…</p>` : S.newsList === null ? `<p class="small">Couldn't load the list. Run update 042 in Supabase first.</p>`
+      : `<p>${n === 1 ? "1 person has signed up for the newsletter." : `${n} people have signed up for the newsletter.`}</p>${n ? `<div><button class="btn" data-act="newsCsv">Download the list (CSV)</button></div>` : ""}`}</div>`;
+}
 /* Account settings: one page for every role, opened from the gear at the top */
 function settingsView(){
+  if(S.consent === undefined && !S.consentLoading){ S.consentLoading = true;
+    sb.from("account_consents").select("newsletter").eq("user_id", S.uid).then(({data}) => { S.consentLoading = false; S.consent = (data && data[0]) || {newsletter:false}; if(S.view === "settings") render(); }); }
   const scout = isScout(), fam = !isStaff() && !scout;
   const role = isStaff() ? (isAdmin() ? "Club admin" : "Coach") + (S.club ? " · " + S.club.name : "") : isPro() ? "Pro scout" : isCollege() ? "College coach" : "Parent / player account";
   const kids = fam ? S.players.filter(p => (S.me.playerIds||[]).includes(p.id)) : [];
@@ -2332,6 +2345,9 @@ function settingsView(){
       <label class="f" for="cp-pass2">Confirm new password<input type="password" id="cp-pass2" name="password2" required minlength="8" autocomplete="new-password"></label>
       <p class="small" id="cp-msg" role="status"></p>
       <div><button class="btn primary" type="submit">Change password</button></div></form>
+    <div class="card stack"><h2>Newsletter</h2>
+      <label class="check" for="set-news"><input type="checkbox" id="set-news" data-change="newsletter" ${S.consent && S.consent.newsletter ? "checked" : ""} ${S.consent === undefined ? "disabled" : ""}> Send me the ${APP_NAME} newsletter with news and training tips</label>
+      <p class="small muted">You can turn this off any time. Read how we use your email in the <a href="#privacy">Privacy Policy</a>.</p></div>
     <div class="card stack"><h2>Language</h2><p class="small muted">Choose the language for ${APP_NAME} on this device.</p><div>${langToggle("btn")}</div></div>
     <div class="card stack"><h2>Your account</h2><p><b>${esc(S.me.name || "")}</b> · ${esc(role)}</p>
       ${fam ? `<p class="small muted">Your players' profiles, reviews and messages belong to your account. If a player leaves a club, you keep everything; that club's coaches lose access.</p>` : ""}
@@ -2701,6 +2717,11 @@ const ACTS = {
   },
   unassign: async ds => { await save(() => S.db.doc("assignments/" + ds.id).delete(), "Drill removed"); },
   delDrill: async ds => { await save(() => S.db.doc("drills/" + ds.id).delete(), "Drill deleted"); },
+  newsCsv: () => {
+    const rows = [["email","subscribed"]].concat((S.newsList || []).map(r => [r.email, r.since ? String(r.since).slice(0,10) : ""]));
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = "nextpass-newsletter.csv"; document.body.appendChild(a); a.click(); a.remove();
+  },
   delTeam: async (ds, el, ev, msg) => { if(S.teamFilter === ds.id) S.teamFilter = "all"; if(S.homeTeam === ds.id) S.homeTeam = null; if(await save(() => S.db.doc("teams/" + ds.id).delete(), msg || "Team deleted")){ S.teams = S.teams.filter(t => t.id !== ds.id); render(); billSync(); } },
   delReview: async (ds, el) => {
     await save(() => S.db.doc("reviews/" + ds.id).delete(), "Review deleted");
@@ -2866,7 +2887,9 @@ const FORMS = {
     msg.textContent = "";
     if(S.authMode === "signup"){
       if(password !== String(fd.get("password2")||"")){ msg.textContent = "The passwords don't match. Type them again."; const c = form.querySelector("#au-pass2"); if(c){ c.value = ""; c.focus(); } return; }
-      const {data, error} = await sb.auth.signUp({email, password, options:{emailRedirectTo: APP_URL}});
+      if(!fd.get("terms")){ msg.textContent = "To create an account, agree to the Terms of Use and the Privacy Policy."; const t = form.querySelector("#au-terms"); if(t) t.focus(); return; }
+      /* the database records these answers with the new account (update 042) */
+      const {data, error} = await sb.auth.signUp({email, password, options:{emailRedirectTo: APP_URL, data:{terms_version: LEGAL_UPDATED, newsletter: !!fd.get("newsletter")}}});
       if(error){ msg.textContent = error.message; return; }
       if(!data.session) msg.textContent = "Check your email for a link to confirm your account, then sign in.";
     } else if(S.authMode === "reset"){
@@ -3386,6 +3409,13 @@ document.addEventListener("change", ev => {
   if(ev.target.dataset && ev.target.dataset.change === "homeTeam"){ S.homeTeam = ev.target.value; render(); const el = document.getElementById("home-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calTeam"){ S.calTeam = ev.target.value; render(); const el = document.getElementById("cal-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calJump"){ if(/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)){ S.calDay = ev.target.value; render(); const el = document.getElementById("cal-jump"); if(el) el.focus(); } return; }
+  if(ev.target.dataset && ev.target.dataset.change === "newsletter"){
+    const on = ev.target.checked, el = ev.target; el.disabled = true;
+    sb.from("account_consents").upsert({user_id:S.uid, newsletter:on, newsletter_updated_at:new Date().toISOString()}, {onConflict:"user_id"}).then(({error}) => {
+      el.disabled = false;
+      if(error){ el.checked = !on; toast("Couldn't save that. Try again."); return; }
+      S.consent = {...(S.consent || {}), newsletter:on}; toast(on ? "Subscribed to the newsletter" : "Unsubscribed from the newsletter"); });
+    return; }
   if(ev.target.dataset && ev.target.dataset.change === "recKid"){ S.childId = ev.target.value; render(); const el = document.getElementById("rec-kid"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calKid"){ S.calKid = ev.target.value; render(); const el = document.getElementById("cal-kid"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "hsKid"){ const f = ev.target.form, fd = new FormData(f);
@@ -4037,7 +4067,7 @@ function pageClubs(){
 ACTS.progJump = (ds, el, ev) => { if(ev) ev.preventDefault(); const t = document.getElementById("prog-" + ds.id); if(t){ t.scrollIntoView({behavior:"smooth", block:"start"}); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1200); } };
 
 /* ---------- safety and the legal pages ---------- */
-const LEGAL_UPDATED = "December 2, 2026";
+const LEGAL_UPDATED = "December 7, 2026";
 function pageSafety(){
   const row = (what, who) => `<tr><th scope="row">${what}</th><td>${who}</td></tr>`;
   return `<section class="page-hero stack"><span class="eyebrow">Safety</span>
@@ -4110,16 +4140,16 @@ function legalPage(kind){
       "<b>College coach and scout details:</b> name, title, school or organization, and how to confirm your role.",
       "<b>Contact form messages</b> you send us.")),
     P("What we don't do", L("We don't show ads.", "We don't sell or rent anyone's information.", "We don't use your information to build advertising profiles.")),
-    P("How we use it", "To run the service: show reviews and drills to the right people, recommend drills, deliver messages, show Recruitment Profiles in the sections a family has turned on, check college coach and scout accounts, answer your questions, and keep the service secure."),
+    P("How we use it", "To run the service: show reviews and drills to the right people, recommend drills, deliver messages, show Recruitment Profiles in the sections a family has turned on, check college coach and scout accounts, answer your questions, and keep the service secure. If you choose to get our newsletter, we also use your email address to send it. It is never on by default, and you can turn it off at any time in Account settings or with the unsubscribe link in any newsletter."),
     P("Monitoring of chats", `To keep players safe, team chats, private messages and meeting rooms are monitored by the club the team belongs to and by ${APP_NAME}. Messages that break our <a href="#terms">Terms of Use</a> can be removed, and concerns about a child's safety can be reported to the authorities.`),
     P("Who can see it", `Each part of a player's information is only shown to the people listed on our <a href="#safety">Safety page</a>. Recruiting listings are off until a parent turns them on. We share information with the companies that host and run ${APP_NAME} for us (database and file storage, and website hosting) only so they can provide that service, and we'd share it if the law required us to.`),
     P("Children", `Many players are under 13. Accounts for players under 13 must be created and managed by a parent or guardian, who gives consent for the information they add. Players under ${RECRUIT_AGE} never have a public profile link, and youth club coaches only see their first name, last initial and birth year. A parent can review, change or delete their child's information at any time from their account, or by contacting us.`),
-    P("Your choices", L("Edit your player's profile and recruiting details at any time.", "Turn each recruiting section on or off at any time.", "Make a profile private.", "Leave a team or club; the club loses access to your player's information.", "Ask your team's coach to take down a team photo or video of your child, or contact us and we will.", `Ask us to delete your account and your players' information: <a href="#contact">contact us</a> and choose <b>Privacy request</b>.`)),
+    P("Your choices", L("Turn the newsletter on or off at any time in Account settings (the gear at the top).", "Edit your player's profile and recruiting details at any time.", "Turn each recruiting section on or off at any time.", "Make a profile private.", "Leave a team or club; the club loses access to your player's information.", "Ask your team's coach to take down a team photo or video of your child, or contact us and we will.", `Ask us to delete your account and your players' information: <a href="#contact">contact us</a> and choose <b>Privacy request</b>.`)),
     P("Cookies and storage", "We use your browser's storage to keep you signed in and to remember small preferences. We don't use advertising or tracking cookies."),
     P("Security", "Information is sent over encrypted connections, and the database only lets each person read what this policy says they can see. No system is perfectly secure, so please use a strong password and don't share it."),
     P("Changes", "If we change this policy in a way that matters, we'll tell you on the site before the change takes effect.")
   ] : [
-    P("Agreeing to these terms", `By creating an account or using ${APP_NAME} you agree to these terms. If you're using ${APP_NAME} for a club or organization, you agree on its behalf.`),
+    P("Agreeing to these terms", `By creating an account or using ${APP_NAME} you agree to these terms and our <a href="#privacy">Privacy Policy</a>. When you create an account we ask you to confirm this, and we keep a record of the date you agreed and which version you agreed to. If you're using ${APP_NAME} for a club or organization, you agree on its behalf.`),
     P("Accounts", L("Give accurate information and keep your password safe.", "Accounts for players under 13 must be created and run by a parent or guardian. Players aged 13 to 17 need a parent or guardian's permission.", "College coach accounts need a current school email address. Pro scout accounts are only active after we approve them, and we can remove that approval.", "You're responsible for what happens under your account.")),
     P("Your content", `Families own their players' profiles and the content they add. Coaches and clubs keep responsibility for the reviews, notes and references they write. You give ${APP_NAME} permission to store and show your content to the people allowed to see it, only to run the service.`),
     P("Acceptable use", "Don't use NextPass to:", L("harass, bully or embarrass anyone, especially a child;", "contact a player other than through their family, or ask a minor to move a conversation elsewhere;", "pretend to be someone you're not, or claim a role or organization you don't have;", "copy, scrape or collect other people's information;", "upload anything you don't have the right to share, or anything unlawful or sexual;", "try to break, overload or get around the security of the service."), "We can remove content or suspend accounts that break these rules, and report concerns about a child's safety to the authorities."),
@@ -5344,7 +5374,11 @@ function authView(){
       <label class="f" for="au-email">Email<input type="email" id="au-email" name="email" required autocomplete="email"></label>
       ${mode !== "reset" ? `<label class="f" for="au-pass">Password<input type="password" id="au-pass" name="password" required minlength="8" autocomplete="${mode==="signup"?"new-password":"current-password"}"></label>` : ""}
       ${mode === "signup" ? `<label class="f" for="au-pass2">Confirm password<input type="password" id="au-pass2" name="password2" required minlength="8" autocomplete="new-password"></label>
-      <p class="small muted">At least 8 characters. Type it twice so we know it's right.</p>` : ""}
+      <p class="small muted">At least 8 characters. Type it twice so we know it's right.</p>
+      <fieldset class="consent stack"><legend class="sr-only">Agreements</legend>
+        <label class="check consent-row" for="au-terms"><input type="checkbox" id="au-terms" name="terms" required aria-describedby="auth-msg"> <span>I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
+        <label class="check consent-row" for="au-news"><input type="checkbox" id="au-news" name="newsletter"> <span>Send me the ${APP_NAME} newsletter with news and training tips. <span class="muted">(optional, unsubscribe any time)</span></span></label>
+      </fieldset>` : ""}
       <p class="small" id="auth-msg" role="status" style="color:var(--accent);font-weight:600"></p>
       <div><button class="btn primary" type="submit">${mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in"}</button></div>
       <div class="row small">
@@ -5496,7 +5530,7 @@ async function onSession(session, event){
   S.meta = session && session.user ? (session.user.user_metadata || {}) : {};
   S.pendingEmail = session && session.user ? (session.user.new_email || "") : "";
   if(S.authChecked && uid === S.uid){ render(); return; }
-  S.uid = uid; S.authChecked = true;
+  S.uid = uid; S.authChecked = true; S.consent = undefined; S.newsList = undefined;
   if(!uid){
     subscribeClub(null); S.drillSteps = {}; S.stepsLoaded = false;
     S.me = undefined; S.loading = false; S.view = null; S.menuOpen = false; S.find = null; S.childId = null; S.authMode = "signin"; S.ptab = "dev"; S.playerId = null; S.chatTeam = null; S.pub = S.publicSlug ? S.pub : null;
