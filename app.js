@@ -2299,7 +2299,7 @@ function clubView(){
     <div class="card stack">
       <div class="row between"><h2>Teams</h2><button class="btn sm" data-act="modal" data-m="team">Add team</button></div>
       <div class="list">${S.teams.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(t=>{const n=S.players.filter(p=>p.teamId===t.id).length;const tcs = coachesOfTeam(t.id), mine = tcs.some(m => m.id === S.uid);
-return `<div class="row between"><span><b>${esc(t.name)}</b> <span class="muted small">${esc(t.ageGroup||"")}</span><br><span class="small muted">Coaches: ${tcs.length ? esc(tcs.map(m=>m.name||"Coach").join(", ")) : "none yet"}</span></span><span class="row">${isAdmin() ? `<button class="btn ghost sm" data-act="modal" data-m="teamCoaches" data-id="${esc(t.id)}">Assign coaches</button>` : `<button class="btn ghost sm" data-act="selfCoach" data-id="${esc(t.id)}" data-on="${mine?"0":"1"}">${mine ? "Leave team" : "I coach this team"}</button>`}<span class="muted small num">${n} player${n===1?"":"s"}</span>${n===0?`<button class="btn ghost sm" data-act="delTeam" data-id="${esc(t.id)}">Delete</button>`:""}</span></div>`;}).join("") || '<p class="muted">No teams yet.</p>'}</div>
+return `<div class="row between"><span><b>${esc(t.name)}</b> <span class="muted small">${esc(t.ageGroup||"")}</span><br><span class="small muted">Coaches: ${tcs.length ? esc(tcs.map(m=>m.name||"Coach").join(", ")) : "none yet"}</span></span><span class="row">${isAdmin() ? `<button class="btn ghost sm" data-act="modal" data-m="teamCoaches" data-id="${esc(t.id)}">Assign coaches</button>` : `<button class="btn ghost sm" data-act="selfCoach" data-id="${esc(t.id)}" data-on="${mine?"0":"1"}">${mine ? "Leave team" : "I coach this team"}</button>`}<span class="muted small num">${n} player${n===1?"":"s"}</span><button class="btn ghost sm" data-act="modal" data-m="delTeam" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.name)}">Delete</button></span></div>`;}).join("") || '<p class="muted">No teams yet.</p>'}</div>
     </div>
     ${detailsCard(true)}
     <div class="card stack">
@@ -2377,6 +2377,13 @@ document.addEventListener("keydown", ev => {
 const teamOptions = sel => S.teams.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(t=>`<option value="${esc(t.id)}" ${t.id===sel?"selected":""}>${esc(t.name)}</option>`).join("");
 
 const MODALS = {
+  delTeam: ds => { const t = S.teams.find(x => x.id === ds.id); if(!t) return `<h2>Team not found</h2><p class="muted">It may already have been deleted.</p>`;
+    const n = S.players.filter(p => p.teamId === t.id).length, others = S.teams.filter(x => x.id !== t.id).sort((a,b) => String(a.name).localeCompare(String(b.name)));
+    return `<h2>Delete ${esc(t.name)}?</h2><form data-form="delTeam" data-id="${esc(t.id)}" class="stack">
+      ${n ? `<p>${n === 1 ? "1 player is on this team. They stay in your club." : `${n} players are on this team. They stay in your club.`}</p>
+        <label class="f" for="dt-move">${n === 1 ? "Move this player to" : "Move these players to"}<select id="dt-move" name="move">${others.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}<option value="" ${others.length ? "" : "selected"}>No team for now</option></select></label>` : ""}
+      <p class="small muted">The team's chat, highlights and coach list are deleted. Saved sessions and tactics stay in your library. This can't be undone.</p>
+      <div class="confirm-actions"><button type="submit" class="btn danger solid">Delete team</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`; },
   team: () => `<h2>Add team</h2><form data-form="team">
     <label class="f" for="t-name">Team name<input type="text" id="t-name" name="name" required maxlength="60" placeholder="e.g. U12 Boys Premier"></label>
     <label class="f" for="t-age">Age group<input type="text" id="t-age" name="age" maxlength="20" placeholder="e.g. U12"></label>
@@ -2701,7 +2708,7 @@ const ACTS = {
   },
   unassign: async ds => { await save(() => S.db.doc("assignments/" + ds.id).delete(), "Drill removed"); },
   delDrill: async ds => { await save(() => S.db.doc("drills/" + ds.id).delete(), "Drill deleted"); },
-  delTeam: async ds => { if(S.teamFilter === ds.id) S.teamFilter = "all"; if(await save(() => S.db.doc("teams/" + ds.id).delete(), "Team deleted")) billSync(); },
+  delTeam: async (ds, el, ev, msg) => { if(S.teamFilter === ds.id) S.teamFilter = "all"; if(S.homeTeam === ds.id) S.homeTeam = null; if(await save(() => S.db.doc("teams/" + ds.id).delete(), msg || "Team deleted")){ S.teams = S.teams.filter(t => t.id !== ds.id); render(); billSync(); } },
   delReview: async (ds, el) => {
     await save(() => S.db.doc("reviews/" + ds.id).delete(), "Review deleted");
   },
@@ -2889,6 +2896,13 @@ const FORMS = {
     const ok = await save(() => S.db.collection("teams").doc(id).set({clubId:S.me.clubId, name:fd.get("name").trim(), ageGroup:fd.get("age").trim(), createdAt:Date.now()}), "Team added. You're its coach.");
     if(ok){ await loadKey("teams"); await setTeamCoach(id, S.uid, true); billSync(); }
   },
+  delTeam: async (fd, form) => {
+    const id = form.dataset.id, to = String(fd.get("move") || ""), moving = S.players.filter(p => p.teamId === id);
+    closeModal();
+    if(to && moving.length && !(await save(async () => { for(const p of moving) await S.db.doc("players/" + p.id).update({teamId:to}); }))) return;
+    const name = teamName(id);
+    await ACTS.delTeam({id}, null, null, to && moving.length ? (moving.length === 1 ? `${name} deleted. Its player moved to ${teamName(to)}.` : `${name} deleted. Its ${moving.length} players moved to ${teamName(to)}.`) : `${name} deleted`);
+  },
   editPlayer: async (fd, form) => {
     closeModal();
     await save(() => S.db.doc("players/" + form.dataset.id).update({teamId:fd.get("teamId"), position:fd.get("position")}), "Saved");
@@ -3035,7 +3049,6 @@ const FORMS = {
 const CONFIRM = {
   tacStdDel: ["Remove the team's standard instructions?", "This position goes back to the built-in instructions on every board for this team, for coaches, players and parents.", "Remove"],
   tacDel: ["Delete these tactics?", "They're removed for the team's coaches, players and parents. This can't be undone.", "Delete tactics"],
-  delTeam: ["Delete this team?", "Players stay in your club but won't be on a team, and the team chat is deleted.", "Delete team"],
   delReview: ["Delete this review?", "It disappears from the player's review history for the family and every coach. This can't be undone.", "Delete review"],
   removeFromClub: ["Remove this player from your club?", "The family keeps the profile; your coaches lose access to it. They can ask to join again.", "Remove player"],
   delDrill: ["Delete this club drill?", "It's removed from your library and from any player it was assigned to.", "Delete drill"],

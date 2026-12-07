@@ -516,3 +516,17 @@
 8709|Configura tu club
 8710|Coloca tu formación en la pizarra táctica, guárdala y compártela con un equipo.
 8711|Prueba las funciones principales
+# Delete a team from the Club page
+924|Eliminar {0}
+8713|¿Eliminar {0}?
+8714|Puede que ya se haya eliminado.
+8718|Sin equipo por ahora
+8719|Equipo no encontrado
+8720|Se eliminan el chat, los momentos destacados y la lista de entrenadores del equipo. Las sesiones y tácticas guardadas se quedan en tu biblioteca. No se puede deshacer.
+8723|{0} eliminado
+8726|1 jugador está en este equipo. Se queda en tu club.
+8727|Mover a estos jugadores a
+8728|Mover a este jugador a
+8729|{0} eliminado. Su jugador pasó a {1}.
+8730|{0} eliminado. Sus {1} jugadores pasaron a {2}.
+8731|{0} jugadores están en este equipo. Se quedan en tu club.
