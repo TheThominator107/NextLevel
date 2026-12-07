@@ -52,7 +52,6 @@ async function hadPlanBefore(customer: string): Promise<boolean> {
   const l = await stripe.subscriptions.list({ customer, status: "all", limit: 1 });
   return l.data.length > 0;
 }
-const longDate = (sec: number) => new Date(sec * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
 // one product per plan (fixed id) and one price per plan, billing period and amount (lookup key),
 // created the first time they're needed, so nothing has to be set up by hand in Stripe.
@@ -220,7 +219,7 @@ Deno.serve(async (req) => {
         mode: "subscription",
         customer,
         payment_method_collection: "always",
-        ...(trial ? { custom_text: { submit: { message: `You won't be charged today. Your first payment is on ${longDate(trialEnd)}. Cancel before then and you pay nothing.` } } } : {}),
+        // (custom_text isn't allowed with Managed Payments; Checkout shows the free months and $0 due today itself)
         line_items: [{ price: await priceFor(plan, interval), quantity }],
         subscription_data, metadata: meta,
         client_reference_id: w.kind === "club" ? w.club.id : w.member.id,
