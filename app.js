@@ -981,7 +981,7 @@ function inviteCard(team){
       : `<p class="small muted">Add a team to get a family invite link.</p>`}
   </section>`;
 }
-/* a short checklist for new clubs; it goes away once everything is done or the coach hides it */
+/* Getting started for coaches: set up the club, then try the main features. It goes away once everything is done; the coach can hide it */
 function setupFamBtn(){
   const t = S.teams.find(x => x.id === S.teamFilter) || S.teams.slice().sort((a,b) => String(a.name).localeCompare(String(b.name)))[0];
   return t ? `<button class="btn sm" data-act="copy" data-text="${esc(teamInviteUrl(t))}" data-label="Family invite link for ${esc(t.name)}">Copy link for ${esc(t.name)}</button>` : `<span class="small muted">Add a team first</span>`;
@@ -994,20 +994,38 @@ function setupCard(){
     [S.players.length > 0, "Get families to join", `Send each team's family invite link. Families sign up with the team already picked, and you approve them here.`, setupFamBtn()],
     [S.reviews.length > 0, "Write your first review", "Open a player, choose a level for each skill and add a short note.", ""],
     [S.assignments.length > 0, "Assign a home drill", "Pick from the drill library, or use the drills suggested after a review.", `<button class="btn sm" data-act="go" data-view="drills">Open the drill library</button>`]];
-  const done = steps.filter(x => x[0]).length;
-  if(done === steps.length) return "";
-  const bar = `<div class="setup-bar" role="progressbar" aria-label="Club setup" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}"><i style="width:${done / steps.length * 100}%"></i></div>`;
+  /* second part: try the main features. These count what this coach did themself, so a coach who joins an existing club still gets their own tour. */
+  const mine = (list, k = "createdBy") => (list || []).some(x => x[k] === S.uid);
+  const t0 = S.teams.slice().sort((a,b) => String(a.name).localeCompare(String(b.name)))[0];
+  const tour = [
+    [mine(S.sessions), "Plan a team training session", "Pick drills for warm-up, main part and game, then save it to the calendar so your team sees it.", `<button class="btn sm" data-act="calPlan">Plan a session</button>`],
+    [(S.tactics || []).some(x => x.createdBy === S.uid && x.shared === true), "Draw a tactic and share it", "Set up your formation on the tactics board, save it and share it with a team.", `<button class="btn sm" data-act="go" data-view="tactics">Open Tactics</button>`],
+    [mine(S.messages, "authorId"), "Message your team", "Send a note to a team's players and parents, like a reminder about the next game.", `<button class="btn sm" data-act="openInbox">Open messages</button>`],
+    [mine(S.highlights), "Post team highlights", "Add match photos, a goal clip or a team document for players and parents.", t0 ? `<button class="btn sm" data-act="modal" data-m="hlAdd" data-team="${esc(t0.id)}">Add highlights</button>` : `<span class="small muted">Add a team first</span>`],
+    [mine(S.drills), "Add your own drill", "Put a drill you like in your club's library, so you can send it to players as home practice.", `<button class="btn sm" data-act="modal" data-m="drill">Add a club drill</button>`],
+    [tourSeen("recruit"), "Look around Recruiting", "See how players' recruitment profiles reach college and pro scouts, and find opportunities.", `<button class="btn sm" data-act="go" data-view="recruit">Open Recruiting</button>`]];
+  const all = steps.concat(tour), done = all.filter(x => x[0]).length;
+  if(done === all.length) return "";
+  const bar = `<div class="setup-bar" role="progressbar" aria-label="Getting started" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${done}"><i style="width:${done / all.length * 100}%"></i></div>`;
   if(hidden) return `<section class="card setup-card setup-mini" aria-labelledby="setup-h">
-    <div class="row between"><div class="stack" style="gap:6px;flex:1;min-width:180px"><h2 id="setup-h" class="h3">Get your club set up <span class="small muted">· ${done} of ${steps.length} done</span></h2>${bar}</div>
+    <div class="row between"><div class="stack" style="gap:6px;flex:1;min-width:180px"><h2 id="setup-h" class="h3">Getting started <span class="small muted">· ${done} of ${all.length} done</span></h2>${bar}</div>
       <button type="button" class="btn sm" data-act="showSetup" aria-expanded="false">Show steps</button></div></section>`;
+  const li = start => ([ok, t, x, btn], i) => `<li class="${ok ? "done" : ""}"><span class="tick" aria-hidden="true">${ok ? "✓" : start + i + 1}</span>
+      <span class="what"><b>${t}</b><span class="sr-only">${ok ? " (done)" : " (to do)"}</span><br><span class="small muted">${x}</span></span>${ok ? "" : btn}</li>`;
+  const sDone = steps.filter(x => x[0]).length, tDone = tour.filter(x => x[0]).length;
   return `<section class="card stack setup-card" aria-labelledby="setup-h">
-    <div class="row between"><div class="stack" style="gap:2px"><h2 id="setup-h">Get your club set up</h2><p class="small muted">${done} of ${steps.length} done</p></div>
+    <div class="row between"><div class="stack" style="gap:2px"><h2 id="setup-h">Getting started</h2><p class="small muted">${done} of ${all.length} done</p></div>
       <button type="button" class="btn ghost sm" data-act="hideSetup" aria-expanded="true">Hide steps</button></div>
-    <div class="setup-bar" role="progressbar" aria-label="Club setup" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}"><i style="width:${done / steps.length * 100}%"></i></div>
-    <ol class="setup-list">${steps.map(([ok, t, x, btn], i) => `<li class="${ok ? "done" : ""}"><span class="tick" aria-hidden="true">${ok ? "✓" : i + 1}</span>
-      <span class="what"><b>${t}</b><span class="sr-only">${ok ? " (done)" : " (to do)"}</span><br><span class="small muted">${x}</span></span>${ok ? "" : btn}</li>`).join("")}</ol>
+    ${bar}
+    <h3 class="setup-sub" id="setup-h1">Set up your club <span class="small muted">${sDone} of ${steps.length}</span></h3>
+    <ol class="setup-list" aria-labelledby="setup-h1">${steps.map(li(0)).join("")}</ol>
+    <h3 class="setup-sub" id="setup-h2">Try the main features <span class="small muted">${tDone} of ${tour.length}</span></h3>
+    <ol class="setup-list" start="${steps.length + 1}" aria-labelledby="setup-h2">${tour.map(li(steps.length)).join("")}</ol>
   </section>`;
 }
+/* pages a coach has looked at, for the Getting started steps */
+function tourSeen(k){ try { return localStorage.getItem("np-tour-" + S.uid + "-" + k) === "1"; } catch(_){ return false; } }
+function tourMark(k){ if(!S.uid || !isStaff()) return; try { localStorage.setItem("np-tour-" + S.uid + "-" + k, "1"); } catch(_){} }
 function rosterView(){
   if(S.teamFilter !== "all" && !S.teams.some(t => t.id === S.teamFilter)) S.teamFilter = "all";
   const team = S.teams.find(t => t.id === S.teamFilter);
@@ -1878,6 +1896,7 @@ function staffSectionView(sec){
   </div>`;
 }
 function staffRecruit(){
+  tourMark("recruit");
   if(curSec() !== "youth") return staffSectionView(curSec());
   const v = ["find","shortlist","sent"].includes(S.rview) ? S.rview : "find", n = (S.shortlist || []).length;
   const tabs = `<div class="subtabs level-tabs" role="tablist" aria-label="Recruit">${[["find","Find players"],["shortlist","Shortlist" + (n ? " · " + n : "")],["sent","Messages sent"]].map(([k,l]) => `<button role="tab" data-act="rview" data-id="${k}" aria-selected="${v===k}">${l}</button>`).join("")}</div>`;
