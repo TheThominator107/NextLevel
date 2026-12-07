@@ -397,7 +397,7 @@ function recommendFor(pid, n = 3){
 }
 function recommendCard(p, opts = {}){
   const R = recommendFor(p.id);
-  const head = `<div class="row between"><h2>${opts.title || "Recommended home drills"}</h2><span class="pill good">Based on the coach's review</span></div>`;
+  const head = `<div class="row between rec-head"><h2>${opts.title || "Recommended home drills"}</h2>${opts.picker || ""}<span class="pill good">Based on the coach's review</span></div>`;
   if(!R) return `<div class="card stack rec-card">${head}<p class="muted">Recommendations appear after the coach's first review.</p></div>`;
   if(opts.locked) return `<div class="locked">${head}<p>${R.picks.length} drills picked for ${esc(p.name)} from the latest review, focusing on ${R.focus.map(f => esc(f.label)).join(", ")}.</p><button class="btn primary" data-act="buyHome">See Full Access</button></div>`;
   return `<div class="card stack rec-card">${head}
@@ -1141,7 +1141,7 @@ function drillCard(d, opts={}){
       ${opts.staff || (opts.family && a.assignedBy === S.uid && !opts.preview) ? `<button class="btn ghost sm" data-act="unassign" data-id="${esc(a.id)}">Remove</button>` : ""}`;
   } else if(opts.rec){
     const pid = opts.recFor.id;
-    extra = `<p class="small rec-why d-clamp2"><b>Why:</b> works on ${esc(opts.rec.reasons.join("; "))}</p>`;
+    extra = `<p class="small rec-why"><b>Why:</b> works on ${esc(opts.rec.reasons.join("; "))}</p>`;
     btns = opts.staff ? `<button class="btn sm primary" data-act="modal" data-m="assign" data-player="${esc(pid)}" data-drill="${esc(d.id)}">Assign</button>`
       : opts.family ? `<button class="btn sm primary" data-act="selfAssign" data-player="${esc(pid)}" data-drill="${esc(d.id)}" ${opts.preview?"disabled":""}>Add to my week</button>` : "";
   } else if(opts.assignable){
@@ -2201,7 +2201,10 @@ function drillsView(){
   let recs = locked ? buyHomeCard() : "";
   if(!staff && !locked){
     const kids = S.players.filter(p => (S.me.playerIds||[]).includes(p.id));
-    recs = kids.map(k => recommendCard(k, {family:true, title: kids.length > 1 ? "Recommended for " + k.name : "Recommended for you"})).join("");
+    /* one card with a player dropdown when the family has more than one player */
+    const k = kids.find(x => x.id === S.childId) || kids[0];
+    const picker = kids.length > 1 ? `<label class="f rec-kid" for="rec-kid">Player<select id="rec-kid" data-change="recKid">${kids.map(x => `<option value="${esc(x.id)}" ${x.id === k.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : "";
+    recs = k ? recommendCard(k, {family:true, picker, title: kids.length > 1 ? "Recommended for " + k.name : "Recommended for you"}) : "";
   }
   const own = !staff && S.me.familyPlan;
   if(own) recs = `<div class="card row between buy-on"><span><b>Full Access is on</b> <span class="muted">· ${S.me.familyInterval === "year" ? "billed yearly" : "billed monthly"}${S.me.familyPeriodEnd ? ` · ${S.me.familyCancelAtPeriodEnd ? "ends" : "renews"} ${fmtDate(new Date(S.me.familyPeriodEnd).toLocaleDateString("en-CA"))}` : ""}</span>${S.me.familyBillingStatus === "past_due" ? `<br><span class="small" style="color:var(--warn)">Your last payment didn't go through. Update your card to keep Full Access.</span>` : ""}${(S.clubs || []).length ? `<br><span class="small muted">Your player is on a club's team, so Full Access is already included. You can cancel in Manage billing.</span>` : ""}</span>${S.me.stripeCustomerId ? `<button class="btn ghost sm" data-act="billPortal">Manage billing</button>` : ""}</div>` + recs;
@@ -3351,6 +3354,7 @@ document.addEventListener("change", ev => {
   if(ev.target.dataset && ev.target.dataset.change === "homeTeam"){ S.homeTeam = ev.target.value; render(); const el = document.getElementById("home-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calTeam"){ S.calTeam = ev.target.value; render(); const el = document.getElementById("cal-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calJump"){ if(/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)){ S.calDay = ev.target.value; render(); const el = document.getElementById("cal-jump"); if(el) el.focus(); } return; }
+  if(ev.target.dataset && ev.target.dataset.change === "recKid"){ S.childId = ev.target.value; render(); const el = document.getElementById("rec-kid"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calKid"){ S.calKid = ev.target.value; render(); const el = document.getElementById("cal-kid"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "hsKid"){ const f = ev.target.form, fd = new FormData(f);
     openModal(MODALS.homeSess({id:f.dataset.id || "", pid:ev.target.value, date:fd.get("date"), time:fd.get("time"), minutes:fd.get("minutes"), note:fd.get("note"), drills:""})); const el = document.getElementById("hs-kid"); if(el) el.focus(); return; }
