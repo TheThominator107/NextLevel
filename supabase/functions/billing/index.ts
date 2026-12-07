@@ -40,6 +40,20 @@ const cors = {
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 class Oops extends Error {}
 
+// Launch offer: a plan started before January 1, 2027 (New York time) gets its first three months free.
+// Checkout still takes a card, but nothing is charged until the free months end. One offer per club or
+// family: a Stripe customer that has had a subscription before doesn't get it again.
+const OFFER_ENDS = Date.parse("2027-01-01T00:00:00-05:00");
+const OFFER_MONTHS = 3;
+function monthsFromNow(n: number): number {
+  const d = new Date(); d.setUTCMonth(d.getUTCMonth() + n); return Math.floor(d.getTime() / 1000);
+}
+async function hadPlanBefore(customer: string): Promise<boolean> {
+  const l = await stripe.subscriptions.list({ customer, status: "all", limit: 1 });
+  return l.data.length > 0;
+}
+const longDate = (sec: number) => new Date(sec * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+
 // one product per plan (fixed id) and one price per plan, billing period and amount (lookup key),
 // created the first time they're needed, so nothing has to be set up by hand in Stripe.
 // Changing an amount or a minimum in CATALOG makes a new price; existing subscribers stay on their old price.
@@ -184,14 +198,23 @@ Deno.serve(async (req) => {
       else quantity = Math.max(1, await familyPlayers(w.member.id));
       const meta = w.kind === "club" ? { kind: "club", club_id: w.club.id, plan } : { kind: "family", member_id: w.member.id, plan };
       const subscription_data: Stripe.Checkout.SessionCreateParams.SubscriptionData = { metadata: meta };
-      // a club still in its free trial isn't charged until the trial ends
-      if (w.kind === "club" && w.club.trial_ends_at) {
-        const t = Math.floor(new Date(w.club.trial_ends_at).getTime() / 1000);
-        if (t > Math.floor(Date.now() / 1000) + 49 * 3600) subscription_data.trial_end = t;
+      const customer = await customerFor(w);
+      // nothing is charged until the free time ends: a club's own free trial, or the launch offer's three months
+      let trialEnd = 0;
+      if (w.kind === "club" && w.club.trial_ends_at) trialEnd = Math.floor(new Date(w.club.trial_ends_at).getTime() / 1000);
+      if (Date.now() < OFFER_ENDS && !(await hadPlanBefore(customer))) trialEnd = Math.max(trialEnd, monthsFromNow(OFFER_MONTHS));
+      const trial = trialEnd > Math.floor(Date.now() / 1000) + 49 * 3600;
+      if (trial) {
+        subscription_data.trial_end = trialEnd;
+        // if the card is removed during the free months, the plan just stops instead of charging nothing
+        subscription_data.trial_settings = { end_behavior: { missing_payment_method: "cancel" } };
+        subscription_data.metadata = { ...meta, free_until: new Date(trialEnd * 1000).toISOString() };
       }
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
-        customer: await customerFor(w),
+        customer,
+        payment_method_collection: "always",
+        ...(trial ? { custom_text: { submit: { message: `You won't be charged today. Your first payment is on ${longDate(trialEnd)}. Cancel before then and you pay nothing.` } } } : {}),
         line_items: [{ price: await priceFor(plan, interval), quantity }],
         subscription_data, metadata: meta,
         client_reference_id: w.kind === "club" ? w.club.id : w.member.id,

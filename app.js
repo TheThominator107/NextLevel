@@ -2196,10 +2196,11 @@ function buyHomeCard(){
   const free = BUILTIN_DRILLS.filter(d => d.free).length;
   return `<section class="card stack buy-home" id="buy-home" tabindex="-1" aria-labelledby="buy-home-h">
     <div class="row between"><h2 id="buy-home-h">Get Full Access: Home Drills and Recruiting</h2><span class="pill good">${free} free sample drills</span></div>
+    ${offerNote()}
     ${intervalToggle("Save 25%")}
     ${fullPrice()}
     <ul class="ticks">${FULL_ACCESS_LI}</ul>
-    <div><button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${S.billInt === "year" ? `Get Full Access: ${money(fullPerMonth(true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button></div>
+    <div><button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${offerOn() ? "Start 3 months free" : S.billInt === "year" ? `Get Full Access: ${money(fullPerMonth(true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button></div>
     <p class="small muted">Per player without a club. Free when your player is on a club's team on ${APP_NAME}. Secure payment with Stripe; cancel any time.</p>
   </section>`;
 }
@@ -2216,7 +2217,7 @@ function drillsView(){
     recs = k ? recommendCard(k, {family:true, picker, title: kids.length > 1 ? "Recommended for " + k.name : "Recommended for you"}) : "";
   }
   const own = !staff && S.me.familyPlan;
-  if(own) recs = `<div class="card row between buy-on"><span><b>Full Access is on</b> <span class="muted">· ${S.me.familyInterval === "year" ? "billed yearly" : "billed monthly"}${S.me.familyPeriodEnd ? ` · ${S.me.familyCancelAtPeriodEnd ? "ends" : "renews"} ${fmtDate(new Date(S.me.familyPeriodEnd).toLocaleDateString("en-CA"))}` : ""}</span>${S.me.familyBillingStatus === "past_due" ? `<br><span class="small" style="color:var(--warn)">Your last payment didn't go through. Update your card to keep Full Access.</span>` : ""}${(S.clubs || []).length ? `<br><span class="small muted">Your player is on a club's team, so Full Access is already included. You can cancel in Manage billing.</span>` : ""}</span>${S.me.stripeCustomerId ? `<button class="btn ghost sm" data-act="billPortal">Manage billing</button>` : ""}</div>` + recs;
+  if(own) recs = `<div class="card row between buy-on"><span><b>Full Access is on</b> <span class="muted">· ${S.me.familyBillingStatus === "trialing" && S.me.familyPeriodEnd && !S.me.familyCancelAtPeriodEnd ? `free until ${fmtDate(new Date(S.me.familyPeriodEnd).toLocaleDateString("en-CA"))}, then ${S.me.familyInterval === "year" ? "billed yearly" : "billed monthly"}` : `${S.me.familyInterval === "year" ? "billed yearly" : "billed monthly"}${S.me.familyPeriodEnd ? ` · ${S.me.familyCancelAtPeriodEnd ? "ends" : "renews"} ${fmtDate(new Date(S.me.familyPeriodEnd).toLocaleDateString("en-CA"))}` : ""}`}</span>${S.me.familyBillingStatus === "past_due" ? `<br><span class="small" style="color:var(--warn)">Your last payment didn't go through. Update your card to keep Full Access.</span>` : ""}${(S.clubs || []).length ? `<br><span class="small muted">Your player is on a club's team, so Full Access is already included. You can cancel in Manage billing.</span>` : ""}</span>${S.me.stripeCustomerId ? `<button class="btn ghost sm" data-act="billPortal">Manage billing</button>` : ""}</div>` + recs;
   return `<div class="row between"><div class="stack" style="gap:4px"><h1>Home Drills</h1><p class="muted small">${staff?"Solo drills for home practice, plus any your club adds. For team practices, see Training → Team Drills.":"Drills you can do at home with a ball and a little space."}</p></div>
     ${staff?`<button class="btn primary" data-act="modal" data-m="drill">Add club drill</button>`:""}</div>
   ${recs}
@@ -2225,9 +2226,10 @@ function drillsView(){
 }
 
 function plansView(){
-  const staff = isStaff();
+  const staff = isStaff(), cb = staff ? clubBill() : {};
   return `<div class="stack" style="gap:4px"><h1>Pricing</h1><p class="muted">${staff ? "Every family on your teams gets Home Drills and Recruiting with your plan." : "Full Access is free when your player is on a club's team."}</p></div>
   ${staff ? billingCard() : ""}
+  ${staff && (cb.subLive || cb.comped) ? "" : offerNote()}
   ${intervalToggle()}
   <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, staff)).join("")}</div>
   ${clubIncludes()}
@@ -4226,6 +4228,7 @@ function pagePricing(){
   return `<section class="page-hero stack"><span class="eyebrow">Pricing</span>
     <h1>Simple plans for clubs and families</h1>
     <p class="lead">Every club plan includes everything for players and coaches, priced per team. The more teams you have, the less you pay per team. College coaches and pro scouts are free.</p></section>
+  ${offerNote()}
   ${intervalToggle()}
   <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, false)).join("")}</div>
   ${clubIncludes()}
@@ -6135,6 +6138,13 @@ ACTS.homeDrills = () => { S.sessTab = "plan"; ACTS.go({view:"sessions"}); };
    Stripe's webhook turns paid access on and off (database update 031). Clubs get a 30-day
    trial; an unpaid club is read-only. Prices: monthly, or yearly (clubs save 10%, Full Access $44.99 a year). */
 const LIVE_BILL = ["active", "trialing", "past_due"];
+/* launch offer (the billing function gives it): plans started before January 1, 2027 get the first 3 months free */
+const OFFER_ENDS = Date.parse("2027-01-01T00:00:00-05:00");
+const offerOn = () => Date.now() < OFFER_ENDS;
+function offerNote(){
+  if(!offerOn()) return "";
+  return `<div class="banner offer-note" role="note"><span><b>Until January 1: your first 3 months are free.</b> Add a card at checkout. You won't be charged until your 3 free months end, and if you cancel before then you pay nothing. For new plans; one offer per club or family.</span></div>`;
+}
 const FULL_YEAR = 44.99;
 /* every price is shown per month */
 const cents = n => "$" + n.toFixed(2);
@@ -6165,6 +6175,7 @@ function intervalToggle(save = "Save 10%"){
 function billLine(){
   const b = clubBill(); if(!b.known) return "";
   const txt = b.comped ? `Billing: <b>free</b>, set by ${APP_NAME}`
+    : b.subLive && b.c.billingStatus === "trialing" && b.periodEnd > Date.now() ? `Billing: <b>free until ${billDate(b.periodEnd)}</b>, then ${b.interval === "year" ? "yearly" : "monthly"}`
     : b.subLive ? `Billing: <b>${b.interval === "year" ? "yearly" : "monthly"}</b>${b.pastDue ? ` · <span style="color:var(--warn)">last payment failed</span>` : ""}${b.periodEnd ? ` · ${b.ending ? "ends" : "renews"} ${billDate(b.periodEnd)}` : ""}`
     : b.trialLeft ? `Free trial: <b>${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left</b>`
     : `Billing: <b style="color:var(--warn)">no plan, read-only</b>`;
@@ -6181,7 +6192,7 @@ function billingCard(){
     const m = clubPerMonth(pi.plan, pi.n, b.interval === "year");
     body0 = `${money(m)} / month (${money(teamRate(pi.plan, b.interval === "year"))} per team)${b.interval === "year" ? `, billed ${money(clubYear(pi.plan, pi.n))} yearly` : ""}.`;
     body = b.pastDue ? `Your last payment didn't go through. Stripe will try again; update your card so the club keeps running.`
-      : b.c.billingStatus === "trialing" && b.trialEnd > Date.now() ? `Free trial until ${billDate(b.trialEnd)}. Your card is charged after that.`
+      : b.c.billingStatus === "trialing" && Math.max(b.trialEnd, b.periodEnd) > Date.now() ? (b.ending ? `Free until ${billDate(Math.max(b.trialEnd, b.periodEnd))}. You cancelled, so you won't be charged.` : `Free until ${billDate(Math.max(b.trialEnd, b.periodEnd))}. Your card is first charged on that day.`)
       : b.periodEnd ? `${b.ending ? "Cancelled. Your plan ends on" : "Renews on"} ${billDate(b.periodEnd)}.` : "";
     if(admin && b.c.stripeCustomerId) acts = `<button class="btn${b.pastDue ? " primary" : ""}" data-act="billPortal">${b.pastDue ? "Update card" : "Manage billing"}</button>`;
   } else if(b.trialLeft){
@@ -6252,7 +6263,7 @@ function billSync(){ const b = clubBill(); if(isAdmin() && b.subLive) billing({a
 /* back from Stripe: the webhook can take a few seconds */
 function billingReturn(kind){
   if(kind === "cancel"){ toast("Checkout cancelled. Nothing was charged."); return; }
-  if(kind === "done") toast("Thanks! Your payment is set up. It can take a few seconds to show here.");
+  if(kind === "done") toast("Thanks! Your plan is set up. It can take a few seconds to show here, with the date of your first payment.");
   S.view = isStaff() ? "plans" : "drills"; render();
   let n = 0;
   const again = async () => { n++; if(isStaff()) await loadKey("club"); else await loadMe(); render(); if(n < 6) setTimeout(again, 2500); };

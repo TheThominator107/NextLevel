@@ -4988,7 +4988,6 @@
 "6703": "Club plans and payments ({0})",
 "6704": "Everyone can still see everything, but nothing new can be added until your club admin chooses a plan.",
 "6705": "Free removed",
-"6706": "Free trial until {0}. Your card is charged after that.",
 "6707": "Free trial:",
 "6708": "Free trial: {0} day{1} left",
 "6710": "Make free",
@@ -5006,7 +5005,6 @@
 "6722": "Stripe adjusts your next invoice for the part of this billing period that's left.",
 "6723": "Switch plan",
 "6724": "Switch to {0}, billed {1}?",
-"6725": "Thanks! Your payment is set up. It can take a few seconds to show here.",
 "6726": "Trial until {0}",
 "6727": "Update card",
 "6728": "Update your card to keep the club running.",
@@ -6866,5 +6864,14 @@
 "8960": "Throw-in near our box (defending)",
 "8961": "Throw-in near their box (attacking)",
 "8962": "Wide free kick (attacking)",
-"8963": "Wide free kick (defending)"
+"8963": "Wide free kick (defending)",
+"8964": ", then {0}",
+"8965": "Add a card at checkout. You won't be charged until your 3 free months end, and if you cancel before then you pay nothing. For new plans; one offer per club or family.",
+"8966": "Free until {0}. You cancelled, so you won't be charged.",
+"8967": "Free until {0}. Your card is first charged on that day.",
+"8968": "Start 3 months free",
+"8969": "Thanks! Your plan is set up. It can take a few seconds to show here, with the date of your first payment.",
+"8970": "Until January 1: your first 3 months are free.",
+"8971": "free until {0}",
+"8972": "free until {0}, then {1}"
 }
