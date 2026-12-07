@@ -250,7 +250,7 @@ const BUILTIN_DRILLS = [
 /* drills that were retired: old assignments open the closest current drill */
 const LEGACY_DRILLS = {"b-targets": "b-laces", "b-shield": "b-receive-turn", "b-1v1-line": "b-change-pace", "b-first-step": "b-accel-decel", "b-strength": "b-balance", "b-stance": "b-defend-approach", "b-block-tackle": "b-defend-approach", "b-press-cover": "b-recovery", "b-defend-2v1": "b-jockey", "b-scan-switch": "b-scan", "b-color-gates": "b-scan", "b-talk": "b-wall-pass", "b-call-ball": "b-wall-pass", "b-crossing": "b-driven-pass", "b-angle-finish": "b-first-time", "b-1v1-recover": "b-dribble-shoot", "g-set-catch": "g-w-catch", "g-scoop": "g-w-catch", "g-cross-catch": "g-w-catch", "g-come-stay": "g-angles", "g-breakaway": "g-low-dive", "g-penalties": "g-low-dive", "g-top-corner": "g-low-dive", "g-back-pass": "g-goal-kicks", "b-pull-push": "b-v-pull", "b-juggle-basics": "b-juggle", "b-weak-foot": "b-wall-pass", "b-tight-space": "b-receive-turn", "b-switch-play": "b-scan", "b-long-pass": "b-driven-pass", "b-box-dribble": "b-cone-weave", "b-speed-dribble": "b-push-stop", "b-chip": "b-curl", "b-weak-finish": "b-laces", "b-game-sim": "b-first-time", "g-roll-out": "g-goal-kicks", "g-distribution": "g-goal-kicks"};
 
-const S = {
+const S = {ticks:{}, 
   db:null, user:null, uid:null, canWrite:true, me:undefined, club:null, billInt:"year",
   teams:[], players:[], reviews:[], assignments:[], drills:[], members:[],
   view:null, playerId:null, childId:null, teamFilter:"all", catFilter:"All",
@@ -5392,8 +5392,8 @@ function authView(){
       ${mode === "signup" ? `<label class="f" for="au-pass2">Confirm password<input type="password" id="au-pass2" name="password2" required minlength="8" autocomplete="new-password"></label>
       <p class="small muted">At least 8 characters. Type it twice so we know it's right.</p>
       <fieldset class="consent stack"><legend class="sr-only">Agreements</legend>
-        <label class="check consent-row" for="au-terms"><input type="checkbox" id="au-terms" name="terms" required aria-describedby="auth-msg"> <span>I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
-        <label class="check consent-row" for="au-news"><input type="checkbox" id="au-news" name="newsletter"> <span>Send me the ${APP_NAME} newsletter with news and training tips. <span class="muted">(optional, unsubscribe any time)</span></span></label>
+        <label class="check consent-row" for="au-terms"><input type="checkbox" id="au-terms" name="terms" required aria-describedby="auth-msg" ${S.ticks["au-terms"] ? "checked" : ""}> <span>I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
+        <label class="check consent-row" for="au-news"><input type="checkbox" id="au-news" name="newsletter" ${S.ticks["au-news"] ? "checked" : ""}> <span>Send me the ${APP_NAME} newsletter with news and training tips. <span class="muted">(optional, unsubscribe any time)</span></span></label>
       </fieldset>` : ""}
       <p class="small" id="auth-msg" role="status" style="color:var(--accent);font-weight:600"></p>
       <div><button class="btn primary" type="submit">${mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in"}</button></div>
@@ -5527,6 +5527,8 @@ ACTS.pickPortal = ds => {
   render(); const e = document.getElementById("au-email"); if(e) e.focus();
 };
 ACTS.setPortal = ds => { savePortal(ds.id); render(); };
+/* the agreement boxes keep their ticks when the page redraws (new messages and notices redraw it) */
+document.addEventListener("change", ev => { const id = ev.target && ev.target.id; if(["au-terms", "au-news", "tg-terms", "tg-news"].includes(id)) S.ticks[id] = ev.target.checked; });
 /* accounts made before sign-up asked for it agree to the Terms and Privacy Policy once, at their next sign-in */
 async function checkTerms(uid){
   const {data, error} = await sb.from("account_consents").select("terms_version, newsletter").eq("user_id", uid);
@@ -5540,8 +5542,8 @@ function termsGateView(){
     <h1 class="h2">Before you continue</h1>
     <p>We've added our Terms of Use and Privacy Policy to sign-up. Please read them and agree to keep using ${APP_NAME}.</p>
     <fieldset class="consent stack"><legend class="sr-only">Agreements</legend>
-      <label class="check consent-row" for="tg-terms"><input type="checkbox" id="tg-terms" name="terms" required> <span>I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
-      <label class="check consent-row" for="tg-news"><input type="checkbox" id="tg-news" name="newsletter" ${S.consent && S.consent.newsletter ? "checked" : ""}> <span>Send me the ${APP_NAME} newsletter with news and training tips. <span class="muted">(optional, unsubscribe any time)</span></span></label>
+      <label class="check consent-row" for="tg-terms"><input type="checkbox" id="tg-terms" name="terms" required ${S.ticks["tg-terms"] ? "checked" : ""}> <span>I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
+      <label class="check consent-row" for="tg-news"><input type="checkbox" id="tg-news" name="newsletter" ${(S.ticks["tg-news"] ?? (S.consent && S.consent.newsletter)) ? "checked" : ""}> <span>Send me the ${APP_NAME} newsletter with news and training tips. <span class="muted">(optional, unsubscribe any time)</span></span></label>
     </fieldset>
     <p class="small" id="tg-msg" role="status" style="color:var(--accent);font-weight:600"></p>
     <div class="row"><button class="btn primary" type="submit">Agree and continue</button><button type="button" class="btn ghost" data-act="signOut">Sign out</button></div>
