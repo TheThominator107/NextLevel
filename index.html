@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="70">
+<html lang="en" data-i18nv="71">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2078,6 +2078,13 @@ html .toast.err{background:var(--bad);color:#1a0b08;border-color:transparent}
 .drill-how-m details > summary{display:none}
 .drill-how-m .drill-how{border:0;padding:0;background:none}
 @media (max-width:640px){ .drill.hdrill{min-height:0} }
+/* video spot on home drills */
+.hdrill .d-video{position:relative;aspect-ratio:16/9;margin:-4px -4px 4px;border-radius:10px;border:1px solid #2a3a58;background:radial-gradient(120% 90% at 50% 40%,#1b2b47 0%,#0c1424 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden}
+.hdrill .d-video::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 28px,transparent 28px 56px);pointer-events:none}
+.hdrill .d-play{position:relative;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--accent-fill);color:var(--accent-ink,#1a0d06);box-shadow:0 6px 20px -6px rgba(0,0,0,.7),0 0 0 6px rgba(255,255,255,.06)}
+.hdrill .d-play svg{margin-left:3px}
+.hdrill .d-video-note{position:relative;font-size:.85rem;font-weight:600;color:#c9d4e6;letter-spacing:.01em}
+@media print{.hdrill .d-video{display:none}}
 /* printing (session plans, tactics, references): back to dark ink on white paper */
 @media print{
   :root:root, html.club-bg:root:root{--ink:#14213a;--paper:#ffffff;--surface:#ffffff;--line:#d3dbe6;--muted:#475467;--card-muted:#475467;--chip:#eef2f7;--c-surface:#ffffff;--c-ink:#14213a;--c-muted:#475467;--c-line:#d3dbe6;--on-paper:#14213a;--on-paper-muted:#475467;color-scheme:light}

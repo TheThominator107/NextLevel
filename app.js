@@ -1234,6 +1234,13 @@ function drillHowBtn(d){
   if(S.uid && !S.stepsLoaded) return `<span class="small muted">Loading steps…</span>`;
   return S.uid ? `<button type="button" class="btn sm" data-act="buyHome" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</button>` : `<a class="btn sm" href="#pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
 }
+/* video spot on every home drill: a play button and a note until the clips are ready */
+function drillVideo(){
+  return `<div class="d-video">
+    <span class="d-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+    <span class="d-video-note">Video coming soon</span>
+  </div>`;
+}
 function drillCard(d, opts={}){
   const a = opts.assignment;
   let extra = "", btns = "";
@@ -1256,6 +1263,7 @@ function drillCard(d, opts={}){
   const tags = [d.free && stepsLocked() ? '<span class="pill good">Free sample</span>' : "", a && byFamily(a) ? '<span class="pill good">Added by you</span>' : "",
     d.feet ? `<span class="pill plain" title="${d.feet === "sides" ? "Work to your left and your right equally, and kick with both feet." : "Do every set with your strong foot, then repeat it with your weak foot."}">${d.feet === "sides" ? "Both sides" : "Both feet"}</span>` : ""].filter(Boolean).join("");
   return `<article class="drill hdrill">
+    ${drillVideo()}
     <div class="d-top"><h3 class="d-clamp2">${esc(d.title)}</h3>${lv ? `<span class="d-lvl"><i class="lvl-dot lvl-${esc(String(lv).toLowerCase())}" aria-hidden="true"></i>${esc(lv)}</span>` : ""}</div>
     <div class="dmeta">${[d.category, d.minutes ? d.minutes + " min" : "", d.equipment].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("<span aria-hidden=\"true\"> · </span>")}</div>
     ${d.goal ? `<p class="dgoal d-clamp3">${esc(d.goal)}</p>` : ""}
