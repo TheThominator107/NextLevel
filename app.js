@@ -801,7 +801,89 @@ function render(){
   if(pi2 && pkeep && pt2 && pkeep.key === pt2.dataset.key){ pi2.value = pkeep.v; if(pkeep.f){ pi2.focus(); try{ pi2.setSelectionRange(pkeep.s, pkeep.e); }catch(_){} } }
   if(pt2){ pt2.scrollTop = (pAtBottom || pPrevKey !== pt2.dataset.key) ? pt2.scrollHeight : pPrevScroll; }
   if(S.view === "messages" && S.msgKind === "pm") markPmRead();
+  fitSoon();
 }
+
+/* Same-size boxes: boxes that sit side by side in a grid all get the same height, and any long
+   paragraph inside one is cut to a few lines with a "Show more" button in the box itself.
+   Runs after every page is drawn, and again when sections open, the window resizes or the
+   language changes the text. Boxes with form fields (Account settings) keep their own height. */
+const FIT_GRIDS = ".grid2,.grid3,.dgrid,.vgrid,.scout-grid,.aud-grid,.home-grid,.hl-grid,.prog-list,.pair-grid,.iv-hl-grid";
+const FIT_LINES = 3;
+const MORE_OPEN = new Set();
+let fitQueued = false;
+function fitSoon(){ if(fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; try{ fitBoxes(); }catch(_){} }); }
+const fitBoxy = k => { if(!k.offsetParent || k.getBoundingClientRect().height < 30) return false;
+  const s = getComputedStyle(k);
+  return (s.borderTopWidth !== "0px" || s.boxShadow !== "none" || s.backgroundColor !== "rgba(0, 0, 0, 0)") && k.innerText.trim().length > 20; };
+const fitKey = (box, i) => ((box.querySelector("h1,h2,h3,h4,b,strong") || box).textContent || "").trim().slice(0, 80) + "#" + i;
+function fitBoxes(){
+  document.querySelectorAll(`#app main :is(${FIT_GRIDS}), #modal :is(${FIT_GRIDS})`).forEach(g => {
+    if(!g.offsetParent || getComputedStyle(g).display !== "grid") return;
+    const boxes = [...g.children].filter(fitBoxy);
+    if(boxes.length < 2) return;
+    const cols = getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length;
+    const forms = boxes.some(b => b.querySelector("input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea"));
+    g.classList.toggle("eq-grid", cols > 1 && !forms);
+    boxes.forEach((box, i) => {
+      if(box.dataset.fit) return;
+      box.dataset.fit = "1";
+      const texts = [...box.querySelectorAll("p,div,blockquote")].filter(el => {
+        if(el.closest(".more-btn,details:not([open]),[aria-hidden=true]") || el.querySelector("p,div,ul,ol,table,button,input,select,textarea,details,svg,img,canvas")) return false;
+        if(!el.offsetParent) return false;
+        const cs = getComputedStyle(el);
+        /* text the page already cuts short (two or three lines) only needs the button */
+        if(cs.webkitLineClamp && cs.webkitLineClamp !== "none"){ if(el.scrollHeight > el.clientHeight + 2){ el.dataset.ownClamp = "1"; return true; } return false; }
+        if(cs.display !== "block") return false;
+        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.45;
+        const r = document.createRange(); r.selectNodeContents(el);   /* the text itself, not the box's min-height */
+        return r.getBoundingClientRect().height > lh * (FIT_LINES + .6);
+      });
+      if(!texts.length) return;
+      texts.forEach(el => el.classList.add(el.dataset.ownClamp ? "clampx" : "clampt"));
+      const key = fitKey(box, i), open = MORE_OPEN.has(key);
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "more-btn"; btn.dataset.key = key;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.textContent = open ? "Show less" : "Show more";
+      texts[texts.length - 1].insertAdjacentElement("afterend", btn);
+      box.classList.add("has-more");
+      if(open) fitOpen(box, true);
+    });
+  });
+}
+/* while a box is open its row grows and the other rows keep the shared height */
+function fitOpen(box, open){
+  const g = box.parentElement;
+  if(open && g && g.classList.contains("eq-grid") && !g.style.gridAutoRows) g.style.gridAutoRows = `minmax(${Math.round(box.getBoundingClientRect().height)}px, auto)`;
+  box.classList.toggle("box-open", open);
+  if(!open && g && !g.querySelector(":scope > .box-open")) g.style.gridAutoRows = "";
+}
+function fitReset(){
+  document.querySelectorAll("[data-fit]").forEach(b => { delete b.dataset.fit; b.classList.remove("has-more", "box-open"); });
+  document.querySelectorAll(".more-btn").forEach(b => b.remove());
+  document.querySelectorAll(".clampt,.clampx").forEach(e => { e.classList.remove("clampt", "clampx"); delete e.dataset.ownClamp; });
+  document.querySelectorAll(".eq-grid").forEach(g => { g.style.gridAutoRows = ""; });
+  fitBoxes();
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest(".more-btn");
+  if(!b){ setTimeout(fitSoon, 60); return; }
+  ev.preventDefault();
+  const box = b.closest(".has-more");
+  if(!box) return;
+  const open = !box.classList.contains("box-open");
+  fitOpen(box, open);
+  if(open) MORE_OPEN.add(b.dataset.key); else MORE_OPEN.delete(b.dataset.key);
+  b.setAttribute("aria-expanded", open ? "true" : "false");
+  b.textContent = open ? "Show less" : "Show more";
+});
+document.addEventListener("toggle", () => fitSoon(), true);
+/* pages that finish laying out after they're drawn (fonts, the intro, pictures) */
+if(window.ResizeObserver) new ResizeObserver(() => fitSoon()).observe(document.body);
+document.addEventListener("input", () => setTimeout(fitSoon, 60));
+let fitW = window.innerWidth, fitT = 0;
+window.addEventListener("resize", () => { if(window.innerWidth === fitW) return; fitW = window.innerWidth; clearTimeout(fitT); fitT = setTimeout(fitReset, 150); });
 
 function viewBody(){
   if(isStaff()){

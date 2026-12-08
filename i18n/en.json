@@ -6935,5 +6935,18 @@
 "9181": "{0} for everyone",
 "9182": "{0} is a youth soccer development website for clubs, coaches, families, college coaches and scouts. This policy explains what information we collect, why, who can see it and the choices you have. Questions:",
 "9183": "{0} should work for everyone, on any device. We aim to meet WCAG 2.2 level AA.",
-"9184": "To keep using {0}, agree to the Terms of Use and the Privacy Policy."
+"9184": "To keep using {0}, agree to the Terms of Use and the Privacy Policy.",
+"9185": ".clampt,.clampx",
+"9186": ".grid2,.grid3,.dgrid,.vgrid,.scout-grid,.aud-grid,.home-grid,.hl-grid,.prog-list,.pair-grid,.iv-hl-grid",
+"9187": "0px",
+"9188": "Show less",
+"9189": "afterend",
+"9190": "block",
+"9191": "grid",
+"9192": "h1,h2,h3,h4,b,strong",
+"9193": "minmax({0}px, auto)",
+"9194": "p,div,blockquote",
+"9195": "p,div,ul,ol,table,button,input,select,textarea,details,svg,img,canvas",
+"9196": "resize",
+"9197": "rgba(0, 0, 0, 0)"
 }

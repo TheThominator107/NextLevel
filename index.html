@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="69">
+<html lang="en" data-i18nv="70">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1468,7 +1468,7 @@ tbody td{padding-top:14px;padding-bottom:14px}
 .top-icons .notif-wrap{margin-left:0}
 .top-in .top-icons + .app-menu-btn{margin-left:6px}
 @media (min-width:981px){ .top-in .top-icons{order:3;margin-left:4px} }
-.settings-grid{align-items:start}
+.settings-grid{align-items:stretch}
 .mail-btn,.cal-btn,.gear-btn{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:transparent;border:0;color:inherit;cursor:pointer}
 .mail-btn:hover,.cal-btn:hover,.gear-btn:hover{background:rgba(255,255,255,.12)}
 .mail-btn[aria-current="page"],.cal-btn[aria-current="page"],.gear-btn[aria-current="page"]{background:rgba(255,255,255,.16);box-shadow:inset 0 -2px 0 var(--accent-fill)}
@@ -2088,6 +2088,17 @@ html .toast.err{background:var(--bad);color:#1a0b08;border-color:transparent}
 html nav.tabs > button, html nav.tabs .nav-dd-btn{font-size:.95rem;letter-spacing:0}
 html .subnav button, html .subtabs button{font-size:.94rem;letter-spacing:0}
 html main h1{letter-spacing:.01em}
+/* same-size boxes with "Show more" (fitBoxes in app.js) */
+.eq-grid{grid-auto-rows:1fr;align-items:stretch}
+.eq-grid > .stack > :last-child:is(.row,.btn,a.btn,button):not(.more-btn){margin-top:auto}
+.clampt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.box-open :is(.clampt,.clampx){display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}
+.more-btn{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:4px 0;margin:2px 0 0;font:inherit;font-size:.88rem;font-weight:700;color:var(--blue-deep);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.more-btn::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.more-btn[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
+.more-btn:hover{text-decoration-thickness:2px}
+@media (prefers-reduced-motion:reduce){.more-btn::after{transition:none}}
+@media print{.clampt,.clampx{display:block;-webkit-line-clamp:unset;overflow:visible}.more-btn{display:none}.eq-grid{grid-auto-rows:auto}}
 </style>
 <script>/* Spanish: hide the page for a moment while the translations load (i18n.js) */
 try { if(localStorage.getItem("np-lang") === "es"){ document.documentElement.classList.add("i18n-wait"); document.documentElement.lang = "es"; } } catch(_){}</script>
