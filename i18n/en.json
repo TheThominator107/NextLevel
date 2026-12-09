@@ -6752,7 +6752,6 @@
 "8967": "Free until {0}. Your card is first charged on that day.",
 "8968": "Start 3 months free",
 "8969": "Thanks! Your plan is set up. It can take a few seconds to show here, with the date of your first payment.",
-"8970": "Until January 1: your first 3 months are free.",
 "8971": "free until {0}",
 "8972": "free until {0}, then {1}",
 "8974": "Agree and continue",
@@ -7181,5 +7180,6 @@
 "9441": "push",
 "9442": "registration",
 "9443": "unknown",
-"9444": "🔔 On for this phone."
+"9444": "🔔 On for this phone.",
+"9445": "Through March 31: your first 3 months are free."
 }

@@ -6820,8 +6820,8 @@ ACTS.homeDrills = () => { S.sessTab = "plan"; ACTS.go({view:"sessions"}); };
    Stripe's webhook turns paid access on and off (database update 031). Clubs get a 30-day
    trial; an unpaid club is read-only. Prices: monthly, or yearly (clubs save 10%, Full Access $44.99 a year). */
 const LIVE_BILL = ["active", "trialing", "past_due"];
-/* launch offer (the billing function gives it): plans started before January 1, 2027 get the first 3 months free */
-const OFFER_ENDS = Date.parse("2027-01-01T00:00:00-05:00");
+/* launch offer (the billing function gives it): plans started by March 31, 2027 get the first 3 months free */
+const OFFER_ENDS = Date.parse("2027-04-01T00:00:00-04:00");
 const offerOn = () => Date.now() < OFFER_ENDS;
 /* shown next to every way to buy: auto-renewal and refunds, said up front */
 function renewNote(){
@@ -6830,7 +6830,7 @@ function renewNote(){
 function buyNotes(){ return offerNote() + renewNote(); }
 function offerNote(){
   if(!offerOn()) return "";
-  return `<div class="banner offer-note" role="note"><span><b>Until January 1: your first 3 months are free.</b> Add a card at checkout. You won't be charged until your 3 free months end, and if you cancel before then you pay nothing. For new plans; one offer per club or family.</span></div>`;
+  return `<div class="banner offer-note" role="note"><span><b>Through March 31: your first 3 months are free.</b> Add a card at checkout. You won't be charged until your 3 free months end, and if you cancel before then you pay nothing. For new plans; one offer per club or family.</span></div>`;
 }
 const FULL_YEAR = 44.99;
 /* every price is shown per month */

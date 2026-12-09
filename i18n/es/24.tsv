@@ -696,7 +696,7 @@
 8804|Fotos, vídeos o PDF
 8806|Publicar en el equipo
 8845|{0} no es un archivo compatible. Usa fotos JPG, PNG, WebP o GIF, vídeos MP4, WebM o MOV, o PDF. (Fotos HEIC de iPhone: expórtalas primero como JPG.)
-# Launch offer: first 3 months free until January 1
+# Launch offer: first 3 months free through March 31
 8964|, luego {0}
 8965|Agrega una tarjeta al pagar. No se te cobrará hasta que terminen tus 3 meses gratis, y si cancelas antes no pagas nada. Para planes nuevos; una oferta por club o familia.
 8966|Gratis hasta el {0}. Cancelaste, así que no se te cobrará.
@@ -706,6 +706,7 @@
 8970|Hasta el 1 de enero: tus primeros 3 meses son gratis.
 8971|gratis hasta el {0}
 8972|gratis hasta el {0}, luego {1}
+9445|Hasta el 31 de marzo: tus primeros 3 meses son gratis.
 # One-time agreement for older accounts; taken email at sign-up
 8974|Aceptar y continuar
 8975|Antes de continuar

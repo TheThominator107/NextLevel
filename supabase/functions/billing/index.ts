@@ -40,10 +40,10 @@ const cors = {
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 class Oops extends Error {}
 
-// Launch offer: a plan started before January 1, 2027 (New York time) gets its first three months free.
+// Launch offer: a plan started by March 31, 2027 (New York time) gets its first three months free.
 // Checkout still takes a card, but nothing is charged until the free months end. One offer per club or
 // family: a Stripe customer that has had a subscription before doesn't get it again.
-const OFFER_ENDS = Date.parse("2027-01-01T00:00:00-05:00");
+const OFFER_ENDS = Date.parse("2027-04-01T00:00:00-04:00");
 const OFFER_MONTHS = 3;
 function monthsFromNow(n: number): number {
   const d = new Date(); d.setUTCMonth(d.getUTCMonth() + n); return Math.floor(d.getTime() / 1000);
