@@ -772,7 +772,7 @@ function topbar(){
   return `<header class="top"><div class="top-in">
     <a href="#" class="brand" data-act="home" aria-label="${APP_NAME} home">${logoHtml()}</a>
 
-    ${!S.uid && !S.noConfig ? publicNav() : (tabs || (S.uid ? `<nav class="tabs"><a href="/contact" class="signout-link">Contact</a>${langToggle("nav-lang")}<button class="signout-link" data-act="signOut">Sign out</button></nav>` : ""))}
+    ${!S.uid && !S.noConfig ? (S.prelaunch ? preNav() : publicNav()) : (tabs || (S.uid ? `<nav class="tabs"><a href="/contact" class="signout-link">Contact</a>${langToggle("nav-lang")}<button class="signout-link" data-act="signOut">Sign out</button></nav>` : ""))}
   </div></header>${subnavHtml()}`;
 }
 function render(){
@@ -783,6 +783,7 @@ function render(){
   let body;
   if(S.loading) body = `<div class="card"><p>Loading your club…</p>${S.notice?`<p class="muted small" style="margin-top:8px">${esc(S.notice)}</p>`:""}</div>`;
   else if(S.noConfig) body = setupView();
+  else if(prelaunchGate()) body = comingSoonView();
   else if(S.publicSlug) body = publicView();
   else if(S.publicPage && !(S.uid && S.loading)) body = publicPage();
   else if(S.recovery && S.uid) body = newPasswordView();
@@ -804,7 +805,7 @@ function render(){
   const pi = document.getElementById("pm-input"), pt = document.getElementById("pm-thread");
   const pkeep = pi ? {v:pi.value, f:document.activeElement===pi, s:pi.selectionStart, e:pi.selectionEnd, key:pt ? pt.dataset.key : ""} : null;
   const pAtBottom = !pt || (pt.scrollHeight - pt.scrollTop - pt.clientHeight < 60), pPrevScroll = pt ? pt.scrollTop : 0, pPrevKey = pt ? pt.dataset.key : null;
-  app.innerHTML = `<a class="skip" href="#main-content" data-act="skipMain">Skip to content</a>` + topbar() + (strip ? `<div class="bill-strip">${strip}</div>` : "") + `<main id="main-content" tabindex="-1">${banners}${body}</main>` + (!S.uid || S.publicPage ? siteFooter() : S.me ? appFooter() : "");
+  app.innerHTML = `<a class="skip" href="#main-content" data-act="skipMain">Skip to content</a>` + topbar() + (strip ? `<div class="bill-strip">${strip}</div>` : "") + `<main id="main-content" tabindex="-1">${banners}${body}</main>` + (!S.uid && S.prelaunch ? preFooter() : !S.uid || S.publicPage ? siteFooter() : S.me ? appFooter() : "");
   setTitle();
   introMount(app);
   const ci2 = document.getElementById("chat-input");
@@ -973,7 +974,7 @@ function clubMissing(){
 /* a NextPass staff login that has no club or family account of its own */
 function staffHome(){
   return `<div class="row between"><div class="stack" style="gap:4px"><h1>${APP_NAME} staff</h1><p class="muted small">Approve new clubs, college coaches and pro scouts.</p></div></div>
-  <div class="grid2">${scoutApprovals()}${newsletterCard()}</div>`;
+  <div class="grid2">${scoutApprovals()}${waitlistCard()}${newsletterCard()}</div>`;
 }
 function onboarding(){
   const portal = S.portal;
@@ -3801,7 +3802,7 @@ document.addEventListener("keydown", ev => {
 document.addEventListener("submit", async ev => {
   const form = ev.target.closest("form[data-form]"); if(!form) return;
   ev.preventDefault();
-  if(!S.uid && form.dataset.form !== "auth" && form.dataset.form !== "contact"){ toast("Sign in to save.", true); return; }
+  if(!S.uid && form.dataset.form !== "auth" && form.dataset.form !== "contact" && form.dataset.form !== "waitlist"){ toast("Sign in to save.", true); return; }
   const btn = form.querySelector('button[type="submit"]'); if(btn) btn.disabled = true;
   try { await FORMS[form.dataset.form](new FormData(form), form); } finally { if(btn && document.body.contains(btn)) btn.disabled = false; }
 });
@@ -4673,7 +4674,7 @@ const PAGE_TITLES = {"how-it-works":"How it works", drills:"Solo soccer drills f
   "for-parents":"For parents and players", pricing:"Pricing", contact:"Contact us", safety:"How we keep players safe", privacy:"Privacy Policy", terms:"Terms of Use", accessibility:"Accessibility"};
 function setTitle(){
   const t = S.publicPage ? PAGE_TITLES[S.publicPage] : S.publicSlug ? (S.pub && S.pub.player ? S.pub.player.name + " · Recruitment Profile" : "Recruitment Profile")
-    : !S.uid ? (S.portal || S.wantSignin ? "Sign in" : "") : "";
+    : !S.uid ? (prelaunchGate() ? "Coming soon" : S.portal || S.wantSignin ? "Sign in" : "") : "";
   const want = t ? `${t} · ${APP_NAME}` : `${APP_NAME} · Youth soccer player development and recruiting`;
   if(!S.uid || S.publicPage || S.publicSlug){ if(document.title !== want) document.title = want; } else if(document.title !== APP_NAME) document.title = APP_NAME;
   const id = S.publicPage === "for-parents" ? "how-it-works" : S.publicPage, seo = id && PAGE_SEO[id];
@@ -4800,9 +4801,80 @@ FORMS.contact = async (fd, form) => {
   S.contactSent = row.email; render(); window.scrollTo(0,0);
 };
 ACTS.menu = () => { S.menuOpen = !S.menuOpen; render(); };
-ACTS.home = () => { S.publicPage = null; S.menuOpen = false; if(S.me){ S.view = "dash"; S.calSession = null; } try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} render(); window.scrollTo(0,0); };
+ACTS.home = () => { S.publicPage = null; S.menuOpen = false; if(!S.uid) S.wantSignin = false; if(S.me){ S.view = "dash"; S.calSession = null; } try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} render(); window.scrollTo(0,0); };
 
 
+/* ---------- before launch: the Coming soon page ----------
+   While site_settings 'prelaunch' is on (update 049), signed-out visitors see this page and can leave
+   their email for launch day. Existing accounts sign in from the link at the top; new accounts open at
+   launch. Launch day: set 'prelaunch' to false in Supabase and the full site opens on the next visit. */
+const PRELAUNCH_OPEN = ["privacy","terms","contact","safety","accessibility"];
+function prelaunchGate(){ return !!S.prelaunch && !S.uid && !S.wantSignin && !(S.publicPage && PRELAUNCH_OPEN.includes(S.publicPage)); }
+function preNav(){
+  return `<nav class="pre-nav" aria-label="Site">${langToggle("navlink")}${S.wantSignin || S.publicPage ? `<a href="#" class="navlink" data-act="preHome">Coming soon</a>` : `<a href="#signin" class="btn sm pre-signin">Sign in</a>`}</nav>`;
+}
+function preFooter(){
+  return `<footer class="app-foot"><div class="foot-in"><span class="small muted">© ${new Date().getFullYear()} ${APP_NAME}</span>
+    <nav class="app-foot-links" aria-label="Footer"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a><a href="/safety">Safety</a><a href="/contact">Contact</a></nav></div></footer>`;
+}
+ACTS.preHome = () => { S.wantSignin = false; S.publicPage = null; S.menuOpen = false; try { history.replaceState(null, "", "/"); } catch(_){} render(); window.scrollTo(0,0); };
+const CS_FEATURES = [["Coach reviews","Rate every skill and show players how they're improving."],["Home drills","Practice picked by the coach, with step-by-step how-tos."],
+  ["Session planner","Practice plans built from your team's latest reviews."],["Tactics board","Every position explained, with and without the ball."],
+  ["Team chat","Coaches and families on the same page."],["Recruiting profiles","A profile that helps players get seen."]];
+function comingSoonView(){
+  const done = S.waitDone;
+  return `<section class="cs" aria-labelledby="cs-h">
+    <div class="cs-copy">
+      <p class="cs-kicker">${APP_NAME} Soccer</p>
+      <h1 id="cs-h" class="cs-h">Coming soon</h1>
+      <p class="cs-sub">Coach reviews, home drills, session plans and recruiting for youth soccer, all in one place.</p>
+      <div class="cs-trial"><span>Free trial</span><strong>First 3 months free</strong></div>
+      ${done ? `<div class="cs-done" role="status" tabindex="-1" id="cs-done"><strong>You're on the list.</strong> We'll email <b>${esc(done)}</b> when ${APP_NAME} opens.</div>`
+      : `<form class="cs-form" data-form="waitlist" novalidate>
+        <h2 class="cs-fh">Be first to know when we launch</h2>
+        <div class="cs-row">
+          <label class="f" for="cs-email"><span>Email</span><input type="email" id="cs-email" name="email" required autocomplete="email" placeholder="you@example.com" aria-describedby="cs-msg"></label>
+          <label class="f" for="cs-role"><span>I'm a</span><select id="cs-role" name="role"><option value="coach">Coach</option><option value="club">Club director</option><option value="parent">Parent</option><option value="player">Player</option><option value="other">Something else</option></select></label>
+        </div>
+        <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="row" style="align-items:center;gap:14px"><button class="btn primary" type="submit">Notify me</button><span class="small cs-note">One email at launch. No spam.</span></div>
+        <p class="small" id="cs-msg" role="status"></p>
+      </form>`}
+    </div>
+    <div class="cs-phones" aria-hidden="true">
+      <div class="cs-phone cs-p1"><img src="/brand/cs-player.jpg" alt="" width="390" height="844" loading="eager"></div>
+      <div class="cs-phone cs-p2"><img src="/brand/cs-tactics.jpg" alt="" width="390" height="844" loading="eager"></div>
+    </div>
+  </section>
+  <section class="cs-feats" aria-label="What's coming">${CS_FEATURES.map(([h, p]) => `<div class="cs-feat"><h2 class="h3">${h}</h2><p>${p}</p></div>`).join("")}</section>`;
+}
+FORMS.waitlist = async (fd, form) => {
+  const msg = form.querySelector("#cs-msg"), btn = form.querySelector("button[type=submit]");
+  if(String(fd.get("website") || "")) { S.waitDone = "you"; render(); return; }
+  const email = String(fd.get("email") || "").trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg.textContent = "Enter a valid email address, like you@example.com."; form.querySelector("#cs-email").focus(); return; }
+  btn.disabled = true;
+  const {error} = await sb.rpc("join_waitlist", {p_email:email, p_role:String(fd.get("role") || "other"), p_lang:LANG === "es" ? "es" : "en"});
+  btn.disabled = false;
+  if(error){ console.error(error); msg.textContent = "We couldn't add you right now. Please try again in a moment."; return; }
+  S.waitDone = email; render(); const d = document.getElementById("cs-done"); if(d) d.focus();
+};
+/* staff: the launch email list */
+function waitlistCard(){
+  if(!S.owner) return "";
+  if(S.waitList === undefined && !S.waitLoading){ S.waitLoading = true;
+    sb.rpc("waitlist_list").then(({data, error}) => { S.waitLoading = false; S.waitList = error ? null : (data || []); render(); }); }
+  const n = S.waitList ? S.waitList.length : 0;
+  return `<div class="card stack"><h2>Launch list</h2>
+    ${S.waitList === undefined ? `<p class="small muted">Loading…</p>` : S.waitList === null ? `<p class="small">Couldn't load the list. Run update 049 in Supabase first.</p>`
+      : `<p>${n === 1 ? "1 person wants to hear when NextPass launches." : `${n} people want to hear when NextPass launches.`}</p>${n ? `<div><button class="btn" data-act="waitCsv">Download the list (CSV)</button></div>` : ""}`}</div>`;
+}
+ACTS.waitCsv = () => {
+  const q = v => '"' + String(v == null ? "" : v).split('"').join('""') + '"';
+  const rows = [["Email","Role","Language","Signed up"]].concat((S.waitList || []).map(r => [r.email, r.role, r.lang, new Date(r.since).toISOString().slice(0, 10)]));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(q).join(",")).join("\n")], {type:"text/csv"}));
+  a.download = "nextpass-launch-list.csv"; document.body.appendChild(a); a.click(); a.remove();
+};
 /* ---------- private messages: coach / player / parent, plus a meeting room per player ---------- */
 const MEETING_TOPICS = ["Discuss a review","Progress and goals","Playing time","Position","Training at home","Something else"];
 const MEETING_STATUS = {requested:{label:"Requested",cls:"warn"}, scheduled:{label:"Scheduled",cls:"good"}, done:{label:"Done",cls:"plain"}, cancelled:{label:"Cancelled",cls:"plain"}};
@@ -5992,7 +6064,7 @@ function authView(){
   if(!S.portal && IN_APP) return `<section class="stack app-welcome" style="gap:20px"><div class="stack" style="gap:6px"><h1>Welcome to ${APP_NAME}</h1><p class="muted">Choose how you use ${APP_NAME} to sign in or create an account.</p></div>${portalCards("pickPortal")}</section>`;
   if(!S.portal) return homeView();
   const coach = S.portal === "coach", college = S.portal === "college", pro = S.portal === "pro";
-  const mode = S.authMode || "signin";
+  const mode = S.prelaunch && S.authMode === "signup" ? "signin" : S.authMode || "signin";
   const title = mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Sign in";
   let side = pro
     ? `<span class="pill plain" style="align-self:flex-start">Pro scout</span>
@@ -6013,13 +6085,15 @@ function authView(){
        <h1>${mode==="signup"?"Follow your player's progress":"Welcome back"}</h1>
        <p style="max-width:52ch">See your coach's reviews, practice the drills they pick for you, build a highlight profile and chat with your team.</p>
        <div class="card stack"><h2 class="h3">First time here?</h2><p class="small">Create an account with your email and set up your player's profile. Then find your club and ask to join your team.</p></div>`;
+  if(S.prelaunch){ const cut = side.lastIndexOf('<div class="card stack">'); if(cut > 0) side = side.slice(0, cut); }   /* no sign-up tips before launch */
   if(S.invite && (coach || S.portal === "family")) side = inviteBanner() + side;
   return `<button class="btn ghost back" data-act="pickPortal" data-id="">← ${pro ? "Not a pro scout? Go back" : college ? "Not a college coach? Go back" : coach?"Not a coach? Switch to Parent / Player":"Not a parent or player? Switch to Coach"}</button>
   <section class="hero">
     <div class="stack">${side}</div>
     <form class="card stack auth-${coach||college||pro?"coach":"family"}" data-form="auth" style="align-self:start">
       <h2>${title}</h2>
-      ${S.appleOn && !college && mode !== "reset" ? `<button type="button" class="btn apple-btn" data-act="oauthApple">${mode === "signup" ? "Sign up with Apple" : "Sign in with Apple"}</button>
+      ${S.prelaunch ? `<p class="small muted">${APP_NAME} opens to new accounts at launch. Signing in is for existing accounts. <a href="#">Get launch news</a></p>` : ""}
+      ${S.appleOn && !college && mode !== "reset" && !S.prelaunch ? `<button type="button" class="btn apple-btn" data-act="oauthApple">${mode === "signup" ? "Sign up with Apple" : "Sign in with Apple"}</button>
       ${mode === "signup" ? `<p class="small muted">With Apple, you agree to the Terms of Use and Privacy Policy on the next screen.</p>` : ""}
       <div class="or-line" role="presentation"><span>or with your email</span></div>` : ""}
       <label class="f" for="au-email">Email<input type="email" id="au-email" name="email" required autocomplete="email"></label>
@@ -6033,7 +6107,7 @@ function authView(){
       <p class="small" id="auth-msg" role="status" style="color:var(--accent);font-weight:600"></p>
       <div><button class="btn primary" type="submit">${mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in"}</button></div>
       <div class="row small">
-        ${mode !== "signin" ? `<button type="button" class="btn ghost sm" data-act="authMode" data-id="signin">I have an account</button>` : `<button type="button" class="btn ghost sm" data-act="authMode" data-id="signup">New here? Create an account</button>`}
+        ${mode !== "signin" ? `<button type="button" class="btn ghost sm" data-act="authMode" data-id="signin">I have an account</button>` : S.prelaunch ? "" : `<button type="button" class="btn ghost sm" data-act="authMode" data-id="signup">New here? Create an account</button>`}
         ${mode === "signin" ? `<button type="button" class="btn ghost sm" data-act="authMode" data-id="reset">Forgot password?</button>` : ""}
       </div>
     </form>
@@ -6233,6 +6307,7 @@ async function onSession(session, event){
   const m = /^profile-([a-z0-9]+)$/.exec(location.hash.slice(1));
   if(m) S.publicSlug = m[1];
   try { S.portal = localStorage.getItem("np.portal") || null; } catch(_){}
+  S.prelaunch = true;   /* until site_status says otherwise (update 049) */
   if(PAGE_IDS.includes(location.hash.slice(1))) S.publicPage = location.hash.slice(1);
   else if(!location.hash && pagePath()) S.publicPage = pagePath();   /* nextpasssoccer.com/pricing */
   if(IN_APP && S.publicPage === "pricing") S.publicPage = null;   /* no prices in the apps */
@@ -6250,6 +6325,7 @@ async function onSession(session, event){
   }
   sb = createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
   S.db = DB; S.assets = ASSETS;
+  sb.rpc("site_status").then(({data, error}) => { if(error) return; const v = !!(data && data.prelaunch); if(v !== S.prelaunch){ S.prelaunch = v; render(); } });
   loadInviteInfo();
   render();
   loadTimer = setTimeout(() => { if(S.loading){ S.notice = "Still connecting. Check your internet connection."; render(); } }, 10000);
