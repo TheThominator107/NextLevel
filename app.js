@@ -2287,7 +2287,7 @@ function buyHomeCard(){
   const free = BUILTIN_DRILLS.filter(d => d.free).length;
   return `<section class="card stack buy-home" id="buy-home" tabindex="-1" aria-labelledby="buy-home-h">
     <div class="row between"><h2 id="buy-home-h">Get Full Access: Home Drills and Recruiting</h2><span class="pill good">${free} free sample drills</span></div>
-    ${offerNote()}
+    ${buyNotes()}
     ${intervalToggle("Save 25%")}
     ${fullPrice()}
     <ul class="ticks">${FULL_ACCESS_LI}</ul>
@@ -2320,7 +2320,7 @@ function plansView(){
   const staff = isStaff(), cb = staff ? clubBill() : {};
   return `<div class="stack" style="gap:4px"><h1>Pricing</h1><p class="muted">${staff ? "Every family on your teams gets Home Drills and Recruiting with your plan." : "Full Access is free when your player is on a club's team."}</p></div>
   ${staff ? billingCard() : ""}
-  ${staff && (cb.subLive || cb.comped) ? "" : offerNote()}
+  ${staff && (cb.subLive || cb.comped) ? "" : buyNotes()}
   ${intervalToggle()}
   <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, staff)).join("")}</div>
   ${clubIncludes()}
@@ -4172,7 +4172,7 @@ function pageClubs(){
 ACTS.progJump = (ds, el, ev) => { if(ev) ev.preventDefault(); const t = document.getElementById("prog-" + ds.id); if(t){ t.scrollIntoView({behavior:"smooth", block:"start"}); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1200); } };
 
 /* ---------- safety and the legal pages ---------- */
-const LEGAL_UPDATED = "December 7, 2026";
+const LEGAL_UPDATED = "December 8, 2026";
 function pageSafety(){
   const row = (what, who) => `<tr><th scope="row">${what}</th><td>${who}</td></tr>`;
   return `<section class="page-hero stack"><span class="eyebrow">Safety</span>
@@ -4258,7 +4258,11 @@ function legalPage(kind){
     P("Accounts", L("Give accurate information and keep your password safe.", "Accounts for players under 13 must be created and run by a parent or guardian. Players aged 13 to 17 need a parent or guardian's permission.", "College coach accounts need a current school email address. Pro scout accounts are only active after we approve them, and we can remove that approval.", "You're responsible for what happens under your account.")),
     P("Your content", `Families own their players' profiles and the content they add. Coaches and clubs keep responsibility for the reviews, notes and references they write. You give ${APP_NAME} permission to store and show your content to the people allowed to see it, only to run the service.`),
     P("Acceptable use", "Don't use NextPass to:", L("harass, bully or embarrass anyone, especially a child;", "contact a player other than through their family, or ask a minor to move a conversation elsewhere;", "pretend to be someone you're not, or claim a role or organization you don't have;", "copy, scrape or collect other people's information;", "upload anything you don't have the right to share, or anything unlawful or sexual;", "try to break, overload or get around the security of the service."), "We can remove content or suspend accounts that break these rules, and report concerns about a child's safety to the authorities."),
-    P("Plans and payment", `Prices are shown on the <a href="#pricing">Pricing</a> page. We'll always tell you the price and get your agreement before you're charged. College coach and approved scout accounts are free.`),
+    P("Plans and payment", `Prices are shown on our <a href="#pricing">Pricing page</a>. Paid plans are subscriptions, billed monthly or yearly in advance to the card you add at checkout. Payments are handled securely by Stripe. We'll always tell you the price and get your agreement before you're charged. College coach and approved scout accounts are free.`),
+    P("Automatic renewal", `Every paid plan renews automatically at the end of each billing period (each month or each year) and your card is charged for the next period, unless you cancel before your renewal date. Your renewal date is shown on your billing page and in Manage billing. If a price changes, we'll tell you before the new price applies, and it starts at your next renewal.`),
+    P("Free trials", `If your plan starts with a free trial, such as 3 months free, you won't be charged during the trial. When the trial ends, the plan turns into a paid subscription and your card is charged, unless you cancel before the trial ends.`),
+    P("Cancelling", `You can cancel any time in <b>Manage billing</b>. Cancelling stops the next renewal: you keep your plan until the end of the period you've already paid for, and you won't be charged again.`),
+    P("Refunds", `All payments are non-refundable. We don't give refunds or credits for partial billing periods, unused time, or a plan you cancel or stop using partway through a period. When a club adds teams or changes plans partway through a period, the difference for the rest of that period goes on the next bill; if a change lowers the price, the difference is credited toward future bills, not paid back. This doesn't limit any right to a refund that the law gives you.`),
     P("Recruiting", `${APP_NAME} helps families share information with college coaches, scouts and clubs. We don't act as an agent, we don't guarantee any offer, and we're not responsible for decisions made by schools, clubs or scouts. College coaches are responsible for following the recruiting rules that apply to them.`),
     P("Drills and physical activity", "Drills involve physical activity. Players should warm up, use a safe space and stop if something hurts. Parents decide which drills suit their child. Drills aren't medical or professional advice."),
     P("The service", `We work hard to keep ${APP_NAME} available and accurate, but it's provided as it is, and features may change. To the extent the law allows, we aren't liable for indirect losses, and our total liability is limited to what you paid us in the 12 months before a claim.`),
@@ -4329,7 +4333,7 @@ function pagePricing(){
   return `<section class="page-hero stack"><span class="eyebrow">Pricing</span>
     <h1>Simple plans for clubs and families</h1>
     <p class="lead">Every club plan includes everything for players and coaches, priced per team. The more teams you have, the less you pay per team. College coaches and pro scouts are free.</p></section>
-  ${offerNote()}
+  ${buyNotes()}
   ${intervalToggle()}
   <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, false)).join("")}</div>
   ${clubIncludes()}
@@ -6265,6 +6269,11 @@ const LIVE_BILL = ["active", "trialing", "past_due"];
 /* launch offer (the billing function gives it): plans started before January 1, 2027 get the first 3 months free */
 const OFFER_ENDS = Date.parse("2027-01-01T00:00:00-05:00");
 const offerOn = () => Date.now() < OFFER_ENDS;
+/* shown next to every way to buy: auto-renewal and refunds, said up front */
+function renewNote(){
+  return `<p class="small muted renew-note">Plans renew automatically every month or year until you cancel. Cancel any time before your renewal date in Manage billing. Payments are non-refundable. See the <a href="#terms">Terms of Use</a>.</p>`;
+}
+function buyNotes(){ return offerNote() + renewNote(); }
 function offerNote(){
   if(!offerOn()) return "";
   return `<div class="banner offer-note" role="note"><span><b>Until January 1: your first 3 months are free.</b> Add a card at checkout. You won't be charged until your 3 free months end, and if you cancel before then you pay nothing. For new plans; one offer per club or family.</span></div>`;
