@@ -484,7 +484,7 @@ async function save(fn, ok){
 let sb = null, channel = null, loadTimer;
 const TABLE = {clubs:"clubs", teams:"teams", players:"players", reviews:"reviews", assignments:"assignments", drills:"drills",
   members:"members", profiles:"player_profiles", comments:"comments", messages:"messages",
-  pmessages:"private_messages", meetings:"meetings", requests:"join_requests", interest:"recruit_interest", shortlist:"college_shortlist", college:"college_coaches", sessions:"team_sessions", tactics:"team_tactics", teamInstr:"team_instructions", highlights:"team_highlights", reactions:"message_reactions", opps:"opportunities", homeSessions:"home_sessions"};
+  pmessages:"private_messages", meetings:"meetings", requests:"join_requests", interest:"recruit_interest", shortlist:"college_shortlist", college:"college_coaches", sessions:"team_sessions", tactics:"team_tactics", teamInstr:"team_instructions", highlights:"team_highlights", reactions:"message_reactions", opps:"opportunities", homeSessions:"home_sessions", apps:"opportunity_applications", net:"network_messages"};
 const PK = {profiles:"player_id"};
 const TABLE_TO_KEY = Object.fromEntries(Object.entries(TABLE).map(([k,v]) => [v,k]));
 TABLE_TO_KEY.clubs = "club"; TABLE_TO_KEY.family_links = "links"; TABLE_TO_KEY.team_coaches = "teamCoaches";
@@ -604,8 +604,9 @@ async function loadKey(key){
   /* a NextPass staff login with no club or family account only loads the approvals */
   if(staffOnly && !["owner","scouts","clubBilling"].includes(key)) return;
   /* college coaches and pro scouts only load their own details, shortlist and messages */
-  if(col && !["college","shortlist","interest","opps"].includes(key)) return;
-  if(pro && !["pro","shortlist","interest","opps"].includes(key)) return;
+  if(col && !["college","shortlist","interest","opps","apps","net"].includes(key)) return;
+  if(pro && !["pro","shortlist","interest","opps","apps","net"].includes(key)) return;
+  if(key === "net" && fam) return;
   if((key === "college" && !col) || (key === "pro" && !pro) || (key === "shortlist" && fam) || (key === "sessions" && fam) || (key === "homeSessions" && !fam)) return;
   const byClub = t => fam ? sb.from(t).select("*") : sb.from(t).select("*").eq("club_id", cid);
   let q;
@@ -615,6 +616,8 @@ async function loadKey(key){
   else if(key === "opps") q = sb.from("opportunities").select("*").gte("starts_on", new Date(Date.now() - 60*86400000).toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1000);
   else if(key === "reactions") q = byClub("message_reactions").order("created_at", {ascending:false}).limit(5000);
   else if(key === "requests") q = byClub("join_requests").order("created_at", {ascending:false}).limit(300);
+  else if(key === "apps") q = sb.from("opportunity_applications").select("*").order("created_at", {ascending:false}).limit(2000);
+  else if(key === "net") q = sb.from("network_messages").select("*").order("created_at", {ascending:false}).limit(3000);
   else if(key === "interest") q = sb.from("recruit_interest").select("*").order("created_at", {ascending:false}).limit(300);
   else if(key === "pro") q = sb.from("pro_scouts").select("*").eq("id", S.uid).maybeSingle();
   else if(key === "owner") q = sb.from("platform_admins").select("user_id");
@@ -639,13 +642,14 @@ async function loadKey(key){
     if(key === "highlights"){ S.highlights = []; S.hlMissing = isStaff(); render(); return; } /* not there until database update 038 is run */
     if(key === "reactions"){ S.reactionsMissing = true; render(); return; } /* not there until database update 022 is run */
     if(key === "opps"){ S.oppsMissing = true; render(); return; } /* not there until database update 024 is run */
+    if(key === "apps" || key === "net"){ S[key] = []; return; } /* not there until database update 044 is run */
     if(key === "teamCal" || key === "homeSessions"){ S.calMissing = true; render(); return; } /* not there until database update 029 is run */
     if(key === "clubBilling"){ S.clubBilling = []; return; } /* not there until database update 031 is run */
     S.notice = "Some data couldn't load. Reload the page to try again."; render(); return; }
   if(key === "club" && fam){ const before = JSON.stringify(S.clubs); S.clubs = (Array.isArray(data) ? data : []).map(camel); S.club = null; S.clubLoaded = true; if(before !== JSON.stringify(S.clubs)) loadSteps(); }
   else if(key === "club"){ const before = S.club && S.club.familyAccess, wasWaiting = clubWaiting(); S.club = data ? camel(data) : null; S.clubLoaded = true; if(S.club && before !== undefined && before !== S.club.familyAccess) loadSteps();
     if(wasWaiting && S.club && !clubWaiting()){ toast("Your club is approved"); setTimeout(loadMe, 0); } }
-  else if(key === "messages" || key === "pmessages") S[key] = data.map(camel).reverse();
+  else if(key === "messages" || key === "pmessages" || key === "net"){ S[key] = data.map(camel).reverse(); if(key === "net") netNames(); }
   else if(key === "links") S.links = data;
   else if(key === "shortlist") S.shortlist = (Array.isArray(data) ? data : []).map(camel);
   else if(key === "college") S.college = data ? camel(data) : null;
@@ -668,7 +672,7 @@ function subscribeClub(cid){
   S.club = null; S.teams = []; S.players = []; S.reviews = []; S.assignments = []; S.drills = []; S.members = []; S.links = [];
   S.homeSessions = []; S.teamCal = []; S.highlights = []; S.hlAll = null;
   S.tac = null; S.tacSel = null; S.tacEdit = false; S.tacView = null; S.sp = null; S.spSel = null; S.spView = null;
-  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
+  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.apps = []; S.net = []; S.netWith = null; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
   if(!cid) return;
   ALL_KEYS.forEach(k => loadKey(k));
   channel = sb.channel("club-" + cid)
@@ -684,13 +688,13 @@ function subscribeClub(cid){
     })
     .subscribe();
 }
-const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions","highlights"];
+const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","apps","net","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions","highlights"];
 function refreshAll(){ ALL_KEYS.forEach(schedule); }
 function fixView(){
-  const staffViews = ["dash","roster","player","sessions","tactics","chat","messages","calendar","drills","recruit","plans","club","settings"], famViews = ["dash","home","chat","messages","calendar","training","drills","tactics","recruit","plans","settings"];
+  const staffViews = ["dash","roster","player","sessions","tactics","chat","messages","calendar","drills","recruit","opps","network","plans","club","settings"], famViews = ["dash","home","chat","messages","calendar","training","drills","tactics","recruit","opps","plans","settings"];
   if(!S.me) { S.view = null; return; }
   if(S.view === "account") S.view = "settings";   /* the old Account tab */
-  if(isScout()){ if(!["dash","scout","shortlist","opps","settings"].includes(S.view)) S.view = "dash"; return; }
+  if(isScout()){ if(!["dash","scout","shortlist","opps","network","settings"].includes(S.view)) S.view = "dash"; return; }
   const ok = isStaff() ? staffViews : famViews;
   if(!ok.includes(S.view)) S.view = "dash";
 }
@@ -703,8 +707,9 @@ const brandSvg = "";
 /* the signed-in menu: plain links and dropdown groups ({g, l, items}) */
 const curSec = () => SECTION_KEYS.includes(S.rsec) ? S.rsec : isStaff() ? "youth" : "college";
 function navItems(){
-  if(isScout()) return [{v:"dash", l:"Home"}, {v:"scout", l:"Find players"}, {v:"shortlist", l:"Shortlist"}, {v:"opps", l:"Opportunities"}];
-  const recruit = {g:"recruit", l:"Recruiting", n:newInterest().length, items:[["pro","Pro"],["college","College"],["youth","Youth"]].map(([k,l]) => ({v:"recruit", sec:k, l, n:newInterest(k).length})).concat([{v:"opps", l:"Opportunities"}])};
+  if(isScout()) return [{v:"dash", l:"Home"}, {v:"scout", l:"Find players"}, {v:"shortlist", l:"Shortlist"}, {v:"opps", l:"Opportunities", n:hostPending()}, {v:"network", l:"Messages", n:netUnread()}];
+  const recruit = {g:"recruit", l:"Recruiting", n:newInterest().length + hostPending() + netUnread(), items:[["pro","Pro"],["college","College"],["youth","Youth"]].map(([k,l]) => ({v:"recruit", sec:k, l, n:newInterest(k).length}))
+    .concat([{v:"opps", l:"Opportunities", n:hostPending()}, {v:"network", l:"Coaches and scouts", n:netUnread()}])};
   if(isStaff() && clubWaiting()) return [];
   if(isStaff()){
     const all = S.teams.slice().sort((a,b) => String(a.name).localeCompare(String(b.name)));
@@ -718,7 +723,7 @@ function navItems(){
     return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit, {v:"plans", l:"Pricing"}];
   }
   /* families: Recruiting is one page, with a "what are you looking for" filter on it */
-  return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {g:"training", l:"Training", items:[{v:"training", l:"Team Training"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, {v:"recruit", l:"Recruiting", n:newInterest().length}];
+  return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {g:"training", l:"Training", items:[{v:"training", l:"Team Training"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, {v:"recruit", l:"Recruiting", n:newInterest().length + appNews()}];
 }
 function navCurrent(it){
   if(S.publicPage) return false;
@@ -801,6 +806,8 @@ function render(){
   if(pi2 && pkeep && pt2 && pkeep.key === pt2.dataset.key){ pi2.value = pkeep.v; if(pkeep.f){ pi2.focus(); try{ pi2.setSelectionRange(pkeep.s, pkeep.e); }catch(_){} } }
   if(pt2){ pt2.scrollTop = (pAtBottom || pPrevKey !== pt2.dataset.key) ? pt2.scrollHeight : pPrevScroll; }
   if(S.view === "messages" && S.msgKind === "pm") markPmRead();
+  if(S.view === "network" && S.netWith) netMarkRead(S.netWith);
+  if(S.view === "recruit" && !isStaff() && appNews()) lsSet("apps-seen", Date.now());
   fitSoon();
 }
 
@@ -896,6 +903,7 @@ function viewBody(){
       case "club": return clubView();
       case "recruit": return staffRecruit();
       case "opps": return oppsView();
+      case "network": return networkView();
       case "chat": case "messages": return inboxView();
       case "calendar": return calendarView();
       case "dash": return dashView();
@@ -1788,6 +1796,7 @@ function scoutBody(){
   if(S.view === "shortlist") return shortlistHtml() + `<div class="card stack"><h2>Messages you've sent</h2>${sentList(isPro() ? "None yet. Families reply to your email." : "None yet. Families reply to your school email.")}</div>`;
   if(S.view === "settings") return settingsView();
   if(S.view === "opps") return oppsView();
+  if(S.view === "network") return networkView();
   return scoutView();
 }
 function collegePending(){
@@ -2010,22 +2019,60 @@ const SECTION_BLURB = {
 /* what each recruiting path usually looks for; families can change the ticks */
 const OPP_PLURAL = {tryout:"Tryouts", event:"Events", tournament:"Tournaments", combine:"Combines", showcase:"Showcases", id_camp:"ID camps", camp:"Camps", other:"Other events"};
 const PATH_KINDS = {college:["id_camp","showcase","combine","event"], pro:["tryout","combine","showcase","event"], youth:["tryout","camp","tournament","event"]};
-const recKinds = sec => (S.recKinds && S.recKinds[sec]) || PATH_KINDS[sec];
+/* each player's recruiting choices are saved on the Recruitment Profile (recruit.paths, recruit.kinds),
+   so they're the same after a refresh and on every device. Players can follow more than one path. */
+const recOf = p => ((profileFor(p.id) || {}).recruit) || {};
+function recPaths(p){
+  const R = recOf(p);
+  if(Array.isArray(R.paths)) return SECTION_KEYS.filter(k => R.paths.includes(k));
+  const on = SECTION_KEYS.filter(k => k === "college" ? R.searchable : (R[k] || {}).searchable);   /* older profiles: the paths already switched on */
+  return on.length ? on : [(playerAge(p) ?? 0) >= RECRUIT_AGE ? "college" : "youth"];
+}
+function recKindsFor(p){
+  const R = recOf(p);
+  if(Array.isArray(R.kinds)) return OPP_KINDS.map(k => k[0]).filter(k => R.kinds.includes(k));
+  return [...new Set(recPaths(p).flatMap(k => PATH_KINDS[k]))];
+}
+/* save one change to the recruiting settings straight away, keeping everything else */
+async function saveRec(p, change, ok){
+  const pr = profileFor(p.id), R = (pr && pr.recruit) || {}, next = {...R, ...change(R)};
+  if(pr) pr.recruit = next;               /* show it now; the save confirms it */
+  render();
+  return saveProfile(p, {recruit:next}, ok);
+}
+const recKinds = sec => PATH_KINDS[sec];
+function recFindLine(p, k){
+  const R = recOf(p), pr = profileFor(p.id) || {}, X = k === "college" ? R : (R[k] || {}), on = !!X.searchable;
+  const age = playerAge(p) ?? 0, first = esc(String(p.name).split(" ")[0]);
+  const why = !R.created ? "Create the Recruitment Profile below first."
+    : k !== "youth" && age < RECRUIT_AGE ? `${SECTIONS[k].who[0].toUpperCase() + SECTIONS[k].who.slice(1)} can search from age ${RECRUIT_AGE}.`
+    : k !== "youth" && on && visOf(pr) !== "public" ? `Turned on, but the profile is Private, so ${SECTIONS[k].who} can't find ${first} yet.`
+    : on ? `${SECTIONS[k].who[0].toUpperCase() + SECTIONS[k].who.slice(1)} can find ${first} and send a message.` : `${SECTIONS[k].who[0].toUpperCase() + SECTIONS[k].who.slice(1)} can't find ${first} yet.`;
+  const can = R.created && (k === "youth" || age >= RECRUIT_AGE), needPub = can && on && k !== "youth" && visOf(pr) !== "public";
+  return `<div class="rec-find${on && can && !needPub ? " on" : ""}">
+    <label class="check" for="rf-${k}"><input type="checkbox" id="rf-${k}" data-act="recFind" data-id="${k}" data-player="${esc(p.id)}" ${on && can ? "checked" : ""} ${can ? "" : "disabled"}>
+      <span><b>${SECTIONS[k].label}:</b> let ${SECTIONS[k].who} find ${first}</span></label>
+    <span class="small muted">${why}</span>
+    ${needPub ? `<div class="rec-find-act"><button type="button" class="btn sm" data-act="setVis" data-player="${esc(p.id)}" data-v="public">Make the profile Public</button></div>` : ""}</div>`;
+}
 function recruitView(){
   const kids = S.players.filter(p => (S.me.playerIds || []).includes(p.id));
-  const sec = curSec(), kinds = recKinds(sec);
   const head = p => `<div class="row between"><div class="stack" style="gap:4px"><h1>Recruiting</h1><p class="muted small">Get seen by college coaches, pro scouts and youth clubs, and find tryouts, camps and showcases.</p></div>${p && kids.length > 1 ? playerSelect(kids, p, false) : ""}</div>`;
   if(!kids.length) return head(null) + `<div class="card stack"><h2>Add your player first</h2><div><button class="btn primary" data-act="modal" data-m="addChild">Add player</button></div></div>`;
   const p = kids.find(k => k.id === S.childId) || kids[0];
+  const paths = recPaths(p), kinds = recKindsFor(p);
+  const sec = SECTION_KEYS.includes(S.rsec) ? S.rsec : paths[0] || "college";
   if(!familyHasHome()) return head(p) + `<div class="locked stack"><h2>Recruiting comes with your club or Full Access</h2>
     <p>Players on a club's team get Recruiting through the club. Without a club, Full Access (${PRICES.family} a month) adds a Recruitment Profile for college coaches, pro scouts and youth clubs, plus tryouts, camps and showcases from coaches.</p>
     <div><button class="btn primary" data-act="buyHome">See Full Access</button></div></div>`;
-  /* 1. the filter */
-  const look = `<section class="card stack rec-look" aria-labelledby="look-h"><h2 id="look-h" class="h3">What are you looking for?</h2>
-    <div class="fchips" role="radiogroup" aria-label="Recruiting path">${SECTION_KEYS.map(k => `<button type="button" class="fchip" role="radio" data-act="recSec" data-id="${k}" aria-checked="${k === sec}">${SECTIONS[k].label}${newInterest(k).length ? ` <span class="badge" aria-label="${newInterest(k).length} new">${newInterest(k).length}</span>` : ""}</button>`).join("")}</div>
-    <p class="small muted">${SECTION_BLURB[sec]}</p>
-    <div class="stack" style="gap:6px"><span class="small"><b>Events</b></span>
-    <div class="fchips" role="group" aria-label="Events to show">${OPP_KINDS.map(([k]) => `<button type="button" class="fchip" data-act="recKind" data-id="${k}" aria-pressed="${kinds.includes(k)}">${OPP_PLURAL[k]}</button>`).join("")}</div></div>
+  /* 1. what the player is looking for: saved, and more than one path is fine */
+  const first = esc(String(p.name).split(" ")[0]);
+  const look = `<section class="card stack rec-look" aria-labelledby="look-h"><h2 id="look-h" class="h3">What is ${first} looking for?</h2>
+    <p class="small muted">Pick as many as you like. ${APP_NAME} saves this for ${first}.</p>
+    <div class="fchips" role="group" aria-label="Recruiting paths">${SECTION_KEYS.map(k => `<button type="button" class="fchip" data-act="recSec" data-id="${k}" data-player="${esc(p.id)}" aria-pressed="${paths.includes(k)}">${SECTIONS[k].label}</button>`).join("")}</div>
+    ${paths.length ? `<div class="stack rec-finds" style="gap:8px">${paths.map(k => recFindLine(p, k)).join("")}</div>` : `<p class="small">Pick at least one path to see matching events.</p>`}
+    <div class="stack" style="gap:6px"><span class="small"><b>Events to show</b></span>
+    <div class="fchips" role="group" aria-label="Events to show">${OPP_KINDS.map(([k]) => `<button type="button" class="fchip" data-act="recKind" data-id="${k}" data-player="${esc(p.id)}" aria-pressed="${kinds.includes(k)}">${OPP_PLURAL[k]}</button>`).join("")}</div></div>
   </section>`;
   /* 2. opportunities that match */
   const today = new Date().toLocaleDateString("en-CA"), q = (S.recQ || "").trim().toLowerCase();
@@ -2042,8 +2089,8 @@ function recruitView(){
     <p class="small muted">Listings come from coaches on ${APP_NAME}. Check the details with the host before you sign up or pay.</p>
   </section>`;
   /* 3. interest and the recruitment profile for that path */
-  const msgs = (S.interest || []).filter(i => i.status !== "archived" && secOf(i) === sec);
-  const from = sec === "college" ? "colleges" : sec === "pro" ? "pro scouts" : "youth clubs";
+  const msgs = (S.interest || []).filter(i => i.status !== "archived" && (i.playerId === p.id || !i.playerId) && (paths.includes(secOf(i)) || secOf(i) === sec));
+  const from = paths.length > 1 ? "coaches and scouts" : sec === "college" ? "colleges" : sec === "pro" ? "pro scouts" : "youth clubs";
   const intCard = msgs.length ? `<div class="card stack invites"><h2>Interest from ${from}${newInterest(sec).length ? ` <span class="badge">${newInterest(sec).length} new</span>` : ""}</h2>
     <p class="small muted">${sec === "college" ? "College coaches" : sec === "pro" ? "Approved pro scouts" : "Club coaches"} found a Recruitment Profile and want to hear from you. Reply from your own email; ${APP_NAME} never shares your contact details unless you added them to the profile.</p>
     <div class="list">${msgs.map(i => `<div class="req${i.status === "new" ? " is-new" : ""}"><div class="stack" style="gap:4px">
@@ -2054,8 +2101,10 @@ function recruitView(){
       <div class="row">${i.status === "new" ? `<button class="btn sm" data-act="markInterest" data-id="${esc(i.id)}" data-status="seen">Mark as read</button>` : ""}<button class="btn ghost sm" data-act="markInterest" data-id="${esc(i.id)}" data-status="archived">Archive</button></div></div>`).join("")}</div></div>` : "";
   return `${head(p)}
   ${look}
+  ${myAppsCard(p)}
   ${opps}
   <h2 class="rec-path-h">${SECTIONS[sec].label} recruiting${kids.length > 1 ? ` · ${esc(p.name)}` : ""}</h2>
+  ${paths.length > 1 || !paths.includes(sec) ? `<div class="seg rec-tabs" role="tablist" aria-label="Recruitment Profile section">${[...new Set([...paths, sec])].map(k => `<button type="button" role="tab" aria-selected="${k === sec}" class="${k === sec ? "on" : ""}" data-act="rsec" data-id="${k}">${SECTIONS[k].label}</button>`).join("")}</div>` : ""}
   ${intCard}
   ${recruitHtml(p, {editable:canEditProfile(p), section:sec})}`;
 }
@@ -2104,6 +2153,148 @@ function dayLabel(ts){
   if(d === y.toLocaleDateString("en-CA")) return "Yesterday";
   return new Date(ts).toLocaleDateString(LOC,{weekday:"short",month:"short",day:"numeric"});
 }
+/* ---------- applying to tryouts and events ----------
+   Families apply for one of their players; the host (whoever listed it, or the club's coaches) accepts or declines.
+   No payments on NextPass: any fee goes to the host directly. */
+const canManageOpp = o => !!S.uid && (o.createdBy === S.uid || (isStaff() && !!o.clubId && o.clubId === S.me.clubId));
+const famKids = () => !S.me || isStaff() || isScout() ? [] : S.players.filter(p => (S.me.playerIds || []).includes(p.id));
+const oppPast = o => (o.endsOn || o.startsOn) < new Date().toLocaleDateString("en-CA");
+const liveApps = () => (S.apps || []).filter(a => a.status !== "withdrawn");
+const hostPending = () => liveApps().filter(a => a.status === "pending" && (S.opps || []).some(o => o.id === a.oppId && canManageOpp(o))).length;
+function appNews(){
+  if(!famKids().length) return 0;
+  const seen = lsGet("apps-seen", 0);
+  return liveApps().filter(a => (a.status === "accepted" || a.status === "declined") && a.decidedAt && new Date(a.decidedAt).getTime() > seen).length;
+}
+function appPill(a, kid){
+  const first = esc(String(kid.name).split(" ")[0]);
+  return a.status === "accepted" ? `<span class="pill good">✓ ${first}: accepted</span>`
+    : a.status === "declined" ? `<span class="pill bad">${first}: not selected</span>`
+    : `<span class="pill warn">${first}: applied, waiting for the host</span>`;
+}
+function oppApplyHtml(o){
+  const kids = famKids(); if(!kids.length) return "";
+  const mine = kids.map(k => ({k, a:liveApps().find(a => a.oppId === o.id && a.playerId === k.id)}));
+  const done = mine.filter(m => m.a), left = mine.filter(m => !m.a);
+  return done.map(m => appPill(m.a, m.k) + (m.a.status === "pending" ? `<button class="btn sm ghost" data-act="withdrawApp" data-id="${esc(m.a.id)}">Withdraw<span class="sr-only"> ${esc(m.k.name)}'s application</span></button>` : "")
+      + (m.a.hostNote ? `<span class="small app-host-note"><b>From the host:</b> ${esc(m.a.hostNote)}</span>` : "")).join("")
+    + (left.length && !oppPast(o) ? `<button class="btn sm primary" data-act="modal" data-m="applyOpp" data-id="${esc(o.id)}" data-player="${esc(left[0].k.id)}">Apply${kids.length > 1 ? "" : " for " + esc(String(left[0].k.name).split(" ")[0])}<span class="sr-only">: ${esc(o.title)}</span></button>` : "");
+}
+function oppHostHtml(o){
+  if(!canManageOpp(o)) return "";
+  const list = liveApps().filter(a => a.oppId === o.id), pend = list.filter(a => a.status === "pending").length;
+  return `<button class="btn sm" data-act="oppApps" data-id="${esc(o.id)}">Applications${list.length ? ` (${list.length})` : ""}${pend ? ` <span class="badge">${pend} new</span>` : ""}<span class="sr-only"> for ${esc(o.title)}</span></button>`;
+}
+function myAppsCard(p){
+  const list = liveApps().filter(a => a.playerId === p.id).map(a => ({a, o:(S.opps || []).find(o => o.id === a.oppId)})).filter(x => x.o)
+    .sort((x, y) => x.o.startsOn.localeCompare(y.o.startsOn));
+  if(!list.length) return "";
+  return `<section class="card stack my-apps" aria-labelledby="myapps-h"><h2 id="myapps-h" class="h3">${esc(String(p.name).split(" ")[0])}'s applications</h2>
+    <ul class="app-list">${list.map(({a, o}) => `<li class="app-row"><div class="stack" style="gap:2px"><b>${esc(o.title)}</b>
+      <span class="small muted">${esc(o.host)} · ${esc(oppWhen(o))}</span>${a.hostNote ? `<span class="small"><b>From the host:</b> ${esc(a.hostNote)}</span>` : ""}</div>
+      <div class="row">${appPill(a, p)}${a.status === "pending" ? `<button class="btn sm ghost" data-act="withdrawApp" data-id="${esc(a.id)}">Withdraw<span class="sr-only"> from ${esc(o.title)}</span></button>` : ""}</div></li>`).join("")}</ul>
+    <p class="small muted">${APP_NAME} doesn't take payments. If there's a fee, you pay the host directly.</p></section>`;
+}
+function appRow(r){
+  const facts = [r.age != null ? "Age " + r.age : (r.birthYear ? "Born " + r.birthYear : ""), (r.positions || []).join(", "), r.foot ? r.foot + " foot" : "", r.clubName].filter(Boolean).map(esc).join(" · ");
+  return `<li class="app-row" id="app-${esc(r.id)}"><div class="stack" style="gap:4px">
+      <b>${esc(r.playerName)}</b>${facts ? `<span class="small muted">${facts}</span>` : ""}
+      ${r.note ? `<span class="small">“${esc(r.note)}”</span>` : ""}
+      <span class="small">From ${esc(r.parentName || "the family")}${r.parentEmail ? ` · <a href="mailto:${esc(r.parentEmail)}">${esc(r.parentEmail)}</a>` : ""}</span>
+      ${r.profileSlug ? `<a class="small" href="#profile-${esc(r.profileSlug)}" target="_blank" rel="noopener">Recruitment Profile<span class="sr-only"> of ${esc(r.playerName)} (opens in a new tab)</span></a>` : ""}
+      ${r.hostNote ? `<span class="small muted">Your note: ${esc(r.hostNote)}</span>` : ""}</div>
+    <div class="stack app-act">${r.status === "pending" ? `<label class="sr-only" for="hn-${esc(r.id)}">Note to ${esc(r.playerName)}'s family (optional)</label><input type="text" id="hn-${esc(r.id)}" maxlength="600" placeholder="Note to the family (optional)">
+      <div class="row"><button type="button" class="btn sm primary" data-act="decideApp" data-id="${esc(r.id)}" data-status="accepted">Accept<span class="sr-only"> ${esc(r.playerName)}</span></button><button type="button" class="btn sm" data-act="decideApp" data-id="${esc(r.id)}" data-status="declined">Decline<span class="sr-only"> ${esc(r.playerName)}</span></button></div>`
+      : `<span class="pill ${r.status === "accepted" ? "good" : "bad"}">${r.status === "accepted" ? "Accepted" : "Declined"}</span><button type="button" class="btn sm ghost" data-act="decideApp" data-id="${esc(r.id)}" data-status="pending">Undo<span class="sr-only"> for ${esc(r.playerName)}</span></button>`}</div></li>`;
+}
+async function loadOppApps(id){
+  try { const rows = await rpc("opp_applicants", {p_opp:id}); if(!S.appsView || S.appsView.oppId !== id) return; S.appsView = {oppId:id, rows:(Array.isArray(rows) ? rows : []).map(camel)}; }
+  catch(e){ if(S.appsView && S.appsView.oppId === id) S.appsView = {oppId:id, error:errMsg(e)}; }
+  if(document.querySelector("#modal .apps-modal")) openModal(MODALS.oppApps());
+}
+function appNotices(){
+  const out = [], now = Date.now();
+  if(isStaff()){
+    for(const o of (S.opps || []).filter(canManageOpp)){
+      const pend = liveApps().filter(a => a.oppId === o.id && a.status === "pending" && new Date(a.createdAt).getTime() > now - 30 * DAY);
+      if(pend.length) out.push({id:o.id, kind:"apps", at:Math.max(...pend.map(a => new Date(a.createdAt).getTime())), icon:"📝",
+        text:pend.length === 1 ? `New application: ${o.title}` : `${pend.length} new applications: ${o.title}`, sub:"", pname:o.host});
+    }
+  } else {
+    const kids = famKids();
+    for(const a of liveApps()){
+      const o = (S.opps || []).find(x => x.id === a.oppId), k = kids.find(x => x.id === a.playerId), at = a.decidedAt ? new Date(a.decidedAt).getTime() : 0;
+      if(!o || !k || !at || at < now - 30 * DAY || (a.status !== "accepted" && a.status !== "declined")) continue;
+      out.push({id:a.id, kind:"app", at, icon:a.status === "accepted" ? "✅" : "📋", text:a.status === "accepted" ? `${String(k.name).split(" ")[0]} was accepted: ${o.title}` : `Not selected this time: ${o.title}`, sub:a.hostNote || "", pname:o.host});
+    }
+  }
+  out.forEach(n => n.key = n.id + ":" + n.kind + ":" + n.at);
+  return out;
+}
+
+/* ---------- messages between club coaches, college coaches and scouts ---------- */
+const canNet = () => !!S.me && ((isStaff() && !clubWaiting()) || (isCollege() && !!S.college && S.college.status === "approved") || (isPro() && !!S.pro && S.pro.status === "approved"));
+const netUnread = () => canNet() ? (S.net || []).filter(m => m.recipient === S.uid && !m.readAt).length : 0;
+const NET_KIND = {club:"Club coach", college:"College coach", pro:"Scout"};
+let netNamesBusy = false, netReadBusy = {};
+async function netNames(extra){
+  if(netNamesBusy || !canNet()) return;
+  const known = S.netPeople || {}, tried = S.netTried = S.netTried || new Set();
+  const ids = [...new Set((S.net || []).flatMap(m => [m.sender, m.recipient]).concat(extra || []))].filter(id => id && id !== S.uid && !known[id] && !tried.has(id));
+  if(!ids.length) return;
+  ids.forEach(id => tried.add(id));   /* ask once per person, so someone who left doesn't make us ask forever */
+  netNamesBusy = true;
+  try { const rows = await rpc("network_people", {q:"", ids}); S.netPeople = {...(S.netPeople || {})}; (rows || []).forEach(r => { S.netPeople[r.id] = r; }); render(); }
+  catch(_){} finally { netNamesBusy = false; }
+}
+async function netMarkRead(id){
+  if(netReadBusy[id] || document.hidden || !(S.net || []).some(m => m.sender === id && m.recipient === S.uid && !m.readAt)) return;
+  netReadBusy[id] = true;
+  const now = new Date().toISOString();
+  S.net = S.net.map(m => m.sender === id && m.recipient === S.uid && !m.readAt ? {...m, readAt:now} : m);
+  try { await rpc("network_mark_read", {p_from:id}); } catch(_){} finally { netReadBusy[id] = false; }
+  render();
+}
+const netWho = id => (S.netPeople || {})[id] || null;
+function netLabel(p, id){
+  if(!p) return `<b>${id && !(S.netTried && S.netTried.has(id) && !netNamesBusy) ? "Loading…" : "Former member"}</b>`;
+  return `<b>${esc(p.name || "Coach")}</b><span class="small muted">${[p.title, p.org].filter(Boolean).map(esc).join(" · ")}${p.kind ? ` · ${NET_KIND[p.kind] || ""}` : ""}</span>`;
+}
+function netThreads(){
+  const by = {};
+  for(const m of S.net || []){ const other = m.sender === S.uid ? m.recipient : m.sender; (by[other] = by[other] || []).push(m); }
+  return Object.entries(by).map(([id, list]) => ({id, last:list[list.length - 1], unread:list.filter(m => m.recipient === S.uid && !m.readAt).length}))
+    .sort((a, b) => String(b.last.createdAt).localeCompare(String(a.last.createdAt)));
+}
+const netTime = iso => { const d = new Date(iso); return d.toLocaleString(LOC, d.toDateString() === new Date().toDateString() ? {hour:"numeric", minute:"2-digit"} : {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}); };
+function networkView(){
+  const head = `<div class="stack" style="gap:6px"><h1>${isStaff() ? "Coaches and scouts" : "Messages"}</h1>
+    <p class="lead">Private messages between club coaches, college coaches and scouts on ${APP_NAME}.</p></div>`;
+  if(!canNet()) return head + `<div class="card"><p>Messages open once your account is approved.</p></div>`;
+  const threads = netThreads(), who = S.netWith, p = who ? netWho(who) : null;
+  if(who && !p) netNames([who]);
+  const missing = threads.filter(t => !netWho(t.id)).map(t => t.id); if(missing.length) netNames(missing);
+  const found = S.netFound;
+  const side = `<div class="card stack net-side${who ? " has-thread" : ""}">
+    <form class="stack" data-form="netSearch" role="search" style="gap:6px"><label class="f small" for="net-q">Find a coach or scout<input type="search" id="net-q" name="q" value="${esc(S.netQ || "")}" placeholder="Name, club, school or organization"></label>
+      <div><button class="btn sm" type="submit">Search</button></div></form>
+    ${found ? `<div class="stack" style="gap:6px"><span class="small"><b>${found.length ? `${found.length} found` : "Nobody found. Try another name or organization."}</b></span>
+      <ul class="net-list">${found.map(f => `<li><button type="button" class="net-item" data-act="netOpen" data-id="${esc(f.id)}"><span class="stack" style="gap:2px">${netLabel(f)}</span></button></li>`).join("")}</ul></div>` : ""}
+    <h2 class="h4">Conversations</h2>
+    ${threads.length ? `<ul class="net-list">${threads.map(t => `<li><button type="button" class="net-item${t.id === who ? " on" : ""}" data-act="netOpen" data-id="${esc(t.id)}"${t.id === who ? ' aria-current="true"' : ""}>
+        <span class="stack" style="gap:2px">${netLabel(netWho(t.id), t.id)}<span class="small net-last">${t.last.sender === S.uid ? "You: " : ""}${esc(String(t.last.body).slice(0, 80))}</span></span>${t.unread ? `<span class="badge" aria-label="${t.unread} new">${t.unread}</span>` : ""}</button></li>`).join("")}</ul>`
+      : `<p class="small muted">No conversations yet. Search for someone above, or use Message the host on a tryout or event.</p>`}
+  </div>`;
+  const msgs = who ? (S.net || []).filter(m => m.sender === who || m.recipient === who) : [];
+  const main = who ? `<div class="card stack net-thread">
+      <div class="row between"><div class="stack" style="gap:2px">${netLabel(p, who)}</div><button type="button" class="btn sm ghost net-back" data-act="netBack">All conversations</button></div>
+      <ol class="net-msgs" aria-label="Messages">${msgs.length ? msgs.map(m => `<li class="net-msg${m.sender === S.uid ? " mine" : ""}"><span class="sr-only">${m.sender === S.uid ? "You" : esc((p || {}).name || "They")}: </span>${esc(m.body)}<span class="small muted net-at">${esc(netTime(m.createdAt))}</span></li>`).join("")
+        : `<li class="small muted">No messages yet. Say hello.</li>`}</ol>
+      <form class="stack net-send" data-form="netSend" data-id="${esc(who)}" style="gap:8px"><label class="f" for="net-body">Message<textarea id="net-body" name="body" required maxlength="2000" rows="3" placeholder="Write a message"></textarea></label>
+        <div><button class="btn primary" type="submit">Send</button></div></form>
+    </div>` : `<div class="card stack net-thread net-empty"><h2 class="h3">Start a conversation</h2><p class="muted">Find a club coach, college coach or scout by name or organization. They see your name, title and organization, never your email.</p></div>`;
+  return head + `<div class="net-grid">${side}${main}</div>`;
+}
 /* ---------- Recruiting: opportunities listed by clubs, college coaches and pro scouts ---------- */
 const OPP_KINDS = [["tryout","Tryout"],["event","Event"],["tournament","Tournament"],["combine","Combine"],["showcase","Showcase"],["id_camp","ID camp"],["camp","Camp"],["other","Other"]];
 const oppKindLabel = k => (OPP_KINDS.find(x => x[0] === k) || ["", "Other"])[1];
@@ -2130,6 +2321,8 @@ function oppCardHtml(o){
         <div class="row" style="gap:8px">
           ${o.link ? `<a class="btn sm primary" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">More info and sign-up<span class="sr-only"> for ${esc(o.title)} (opens in a new tab)</span></a>` : ""}
           ${o.contact ? `<span class="small">Contact: ${esc(o.contact)}</span>` : ""}
+          ${oppApplyHtml(o)}${oppHostHtml(o)}
+          ${canNet() && o.createdBy && o.createdBy !== S.uid ? `<button class="btn sm ghost" data-act="netOpen" data-id="${esc(o.createdBy)}">Message the host<span class="sr-only"> of ${esc(o.title)}</span></button>` : ""}
           ${mine ? `<button class="btn sm" data-act="modal" data-m="opp" data-id="${esc(o.id)}">Edit<span class="sr-only"> ${esc(o.title)}</span></button>` : ""}
           ${canDel ? `<button class="btn sm ghost" data-act="delOpp" data-id="${esc(o.id)}">Delete<span class="sr-only"> ${esc(o.title)}</span></button>` : ""}
         </div>
@@ -2632,8 +2825,29 @@ const MODALS = {
       <label class="f" for="op-contact">Contact<input type="text" id="op-contact" name="contact" maxlength="120" value="${esc(o.contact || "")}" placeholder="Email or phone for questions"></label></div>
     <label class="f" for="op-link">Sign-up or info link<input type="url" id="op-link" name="link" maxlength="300" value="${esc(o.link || "")}" placeholder="https://"></label>
     <label class="f" for="op-details">Details<textarea id="op-details" name="details" maxlength="1500" rows="4" placeholder="What to bring, how players are picked, how to register.">${esc(o.details || "")}</textarea></label>
+    <p class="small muted">Families can apply here and you accept or decline them. ${APP_NAME} doesn't take payments: if there's a fee, families pay you directly.</p>
     <p class="small muted">Every signed-in family, player and coach on ${APP_NAME} can see this. It's listed under ${esc(isCollege() ? ((S.college || {}).school || "your school") : isPro() ? ((S.pro || {}).org || "your organization") : (S.club || {}).name || "your club")}.</p>
     <div class="row"><button class="btn primary" type="submit">${o.id ? "Save changes" : "Add it"}</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
+  },
+  applyOpp: ds => {
+    const o = (S.opps || []).find(x => x.id === ds.id); if(!o) return "<h2>Event not found</h2><p>It may have been removed.</p>";
+    const kids = famKids().filter(k => !liveApps().some(a => a.oppId === o.id && a.playerId === k.id));
+    if(!kids.length) return `<h2>Already applied</h2><p>You've applied for every player on your account.</p><div class="row"><button class="btn" type="button" data-act="close">Close</button></div>`;
+    return `<h2>Apply: ${esc(o.title)}</h2><form data-form="applyOpp" data-id="${esc(o.id)}" class="stack">
+      <p class="small muted">${esc(o.host)} · ${esc(oppWhen(o))} · ${esc(o.location)}</p>
+      ${kids.length > 1 ? `<label class="f" for="ap-player">Player<select id="ap-player" name="player">${kids.map(k => `<option value="${esc(k.id)}" ${k.id === ds.player ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>` : `<input type="hidden" name="player" value="${esc(kids[0].id)}"><p><b>Player:</b> ${esc(kids[0].name)}</p>`}
+      <label class="f" for="ap-note">Message to the host (optional)<textarea id="ap-note" name="note" maxlength="600" rows="4" placeholder="Positions, availability, anything they should know"></textarea></label>
+      <p class="small muted">The host sees your player's name, age, positions and club, and your name and email so they can get back to you.${o.cost ? ` Cost: ${esc(o.cost)}.` : ""} ${APP_NAME} doesn't take payments: if there's a fee, you pay the host directly.</p>
+      <div class="row"><button class="btn primary" type="submit">Send application</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
+  },
+  oppApps: () => {
+    const V = S.appsView || {}, o = (S.opps || []).find(x => x.id === V.oppId) || {}, rows = V.rows || [];
+    const groups = [["pending", "Waiting for your answer"], ["accepted", "Accepted"], ["declined", "Declined"]];
+    return `<div class="apps-modal stack"><h2>Applications: ${esc(o.title || "")}</h2>${o.startsOn ? `<p class="small muted">${esc(oppWhen(o))} · ${esc(o.location || "")}</p>` : ""}
+      ${V.loading ? "<p>Loading…</p>" : V.error ? `<p>${esc(V.error)}</p>` : !rows.length ? `<p class="muted">No applications yet. Families apply from this listing under Recruiting.</p>`
+        : groups.map(([st, lab]) => { const g = rows.filter(r => r.status === st); return g.length ? `<h3 class="h4">${lab} (${g.length})</h3><ul class="app-list">${g.map(appRow).join("")}</ul>` : ""; }).join("")}
+      <p class="small muted">Families see Accepted or Not selected, with your note. ${APP_NAME} doesn't handle payments: collect any fee from the family directly.</p>
+      <div class="row"><button class="btn" type="button" data-act="close">Close</button></div></div>`;
   },
   findTeam: () => findTeamModal(),
   leaveTeam: ds => { const p = S.players.find(x => x.id === ds.player); if(!p) return "<p>Player not found.</p>"; const club = clubNameOf(p) || "the club";
@@ -3194,6 +3408,7 @@ const FORMS = {
 /* ---------- events ---------- */
 /* actions that delete something: ask first, in plain words */
 const CONFIRM = {
+  withdrawApp: ["Withdraw this application?", "The host won't see it any more. You can apply again later.", "Withdraw"],
   tacStdDel: ["Remove the team's standard instructions?", "This position goes back to the built-in instructions on every board for this team, for coaches, players and parents.", "Remove"],
   spDel: ["Delete this set piece?", "It's removed for the team's coaches, players and parents. This can't be undone.", "Delete set piece"],
   tacDel: ["Delete these tactics?", "They're removed for the team's coaches, players and parents. This can't be undone.", "Delete tactics"],
@@ -3214,13 +3429,52 @@ const CONFIRM = {
 let confirmed = null;
 /* dropdowns: one open at a time; click outside or Escape closes */
 ACTS.setLang = ds => setLang(ds.id);
-ACTS.recSec = ds => { S.rsec = ds.id; S.recAll = false; render(); const b = document.querySelector(`[data-act="recSec"][data-id="${ds.id}"]`); if(b) b.focus(); };
-ACTS.recKind = ds => {
-  const sec = curSec(), cur = recKinds(sec).slice(), i = cur.indexOf(ds.id);
-  if(i >= 0) cur.splice(i, 1); else cur.push(ds.id);
-  S.recKinds = {...(S.recKinds || {}), [sec]: cur}; render();
+const recKid = ds => S.players.find(x => x.id === ds.player);
+ACTS.recSec = async ds => {
+  const p = recKid(ds); if(!p) return;
+  const cur = recPaths(p), has = cur.includes(ds.id), paths = has ? cur.filter(k => k !== ds.id) : SECTION_KEYS.filter(k => cur.includes(k) || k === ds.id);
+  /* events follow the paths: adding a path adds its usual events, unless the family already picked events */
+  const R = recOf(p), kinds = Array.isArray(R.kinds) ? R.kinds : [...new Set(paths.flatMap(k => PATH_KINDS[k]))];
+  const addKinds = has || !Array.isArray(R.kinds) ? kinds : [...new Set([...kinds, ...PATH_KINDS[ds.id]])];
+  if(!has) S.rsec = ds.id; else if(S.rsec === ds.id) S.rsec = paths[0] || null;
+  S.recAll = false;
+  await saveRec(p, () => ({paths, kinds:addKinds}), has ? `${SECTIONS[ds.id].label} removed` : `${SECTIONS[ds.id].label} added`);
+  const b = document.querySelector(`[data-act="recSec"][data-id="${ds.id}"]`); if(b) b.focus();
+};
+ACTS.recKind = async ds => {
+  const p = recKid(ds); if(!p) return;
+  const cur = recKindsFor(p), kinds = cur.includes(ds.id) ? cur.filter(k => k !== ds.id) : cur.concat(ds.id);
+  await saveRec(p, () => ({kinds, paths:recPaths(p)}), null);
   const b = document.querySelector(`[data-act="recKind"][data-id="${ds.id}"]`); if(b) b.focus();
 };
+ACTS.recFind = async (ds, el) => {
+  const p = recKid(ds); if(!p) return;
+  const on = !!(el && el.checked), k = ds.id;
+  await saveRec(p, R => k === "college" ? {searchable:on, paths:recPaths(p)} : {[k]:{...(R[k] || {}), searchable:on}, paths:recPaths(p)},
+    on ? `${SECTIONS[k].who[0].toUpperCase() + SECTIONS[k].who.slice(1)} can now find this profile` : `Hidden from ${SECTIONS[k].who}`);
+  const b = document.getElementById("rf-" + k); if(b) b.focus();
+};
+ACTS.oppApps = async ds => { S.appsView = {oppId:ds.id, loading:true}; openModal(MODALS.oppApps()); await loadOppApps(ds.id); };
+ACTS.decideApp = async ds => {
+  const inp = document.getElementById("hn-" + ds.id), note = inp ? inp.value.trim() : "";
+  const ok = await save(() => rpc("decide_application", {aid:ds.id, p_status:ds.status, p_note:note}),
+    ds.status === "accepted" ? "Accepted. The family can see it now." : ds.status === "declined" ? "Declined. The family can see it now." : "Moved back to waiting");
+  if(!ok) return;
+  schedule("apps");
+  await loadOppApps(S.appsView && S.appsView.oppId);
+  const row = document.getElementById("app-" + ds.id), b = row && row.querySelector("button");
+  if(b) b.focus();
+};
+ACTS.withdrawApp = async ds => { const ok = await save(() => rpc("withdraw_application", {aid:ds.id}), "Application withdrawn"); if(ok) schedule("apps"); };
+ACTS.netOpen = ds => {
+  S.view = "network"; S.netWith = ds.id; S.menuOpen = false; S.navOpen = null;
+  const f = (S.netFound || []).find(x => x.id === ds.id); if(f) S.netPeople = {...(S.netPeople || {}), [f.id]:f};
+  if(!netWho(ds.id)) netNames([ds.id]);
+  render(); window.scrollTo(0, 0);
+  const list = document.querySelector(".net-msgs"); if(list) list.scrollTop = list.scrollHeight;
+  const t = document.getElementById("net-body"); if(t) t.focus({preventScroll:true});
+};
+ACTS.netBack = () => { S.netWith = null; render(); const b = document.getElementById("net-q"); if(b) b.focus(); };
 ACTS.recAll = () => { S.recAll = true; render(); };
 ACTS.recClearQ = () => { S.recQ = ""; render(); const el = document.getElementById("rec-q"); if(el) el.focus(); };
 FORMS.recSearch = async fd => { S.recQ = String(fd.get("q") || ""); S.recAll = false; render(); const el = document.getElementById("rec-q"); if(el) el.focus(); };
@@ -4499,10 +4753,10 @@ function teamNotices(){
   out.forEach(n => n.key = n.id + ":" + n.kind + ":" + n.at);
   return out;
 }
-const allNotices = () => meetingNotices().concat(teamNotices()).sort((a, b) => b.at - a.at);
+const allNotices = () => meetingNotices().concat(teamNotices(), appNotices()).sort((a, b) => b.at - a.at);
 const noticesUnread = list => { const seen = lsGet("notif-seen", 0); return list.filter(n => n.at > seen).length; };
 /* the envelope: every chat in one place, with what's unread */
-const inboxUnread = () => totalUnread() + totalPmUnread() + totalMeetingRequests();
+const inboxUnread = () => totalUnread() + totalPmUnread() + totalMeetingRequests() + (isStaff() ? netUnread() : 0);
 function mailHtml(){
   if(!S.me || isScout() || isCollege()) return "";
   const n = inboxUnread(), cur = S.view === "messages" && !S.publicPage;
@@ -4555,6 +4809,8 @@ ACTS.notifOpen = ds => {
     return;
   }
   if(n && n.kind === "tac"){ S.view = "tactics"; S.tacView = n.id; render(); window.scrollTo(0, 0); return; }
+  if(n && n.kind === "app"){ S.view = "recruit"; render(); window.scrollTo(0, 0); const c = document.getElementById("myapps-h"); if(c) c.scrollIntoView({block:"start"}); return; }
+  if(n && n.kind === "apps"){ S.view = "opps"; render(); window.scrollTo(0, 0); ACTS.oppApps({id:n.id}); return; }
   const m = S.meetings.find(x => x.id === (n && n.m ? n.m.id : ds.id)); if(!m) return render();
   S.view = "messages"; S.msgKind = "pm"; S.pmPlayer = m.playerId; S.pmTab = "meetings"; S.meetingId = m.id; S.menuOpen = false; render(); window.scrollTo(0, 0);
 };
@@ -4926,6 +5182,25 @@ FORMS.opp = async (fd, form) => {
   closeModal();
   const ok = await save(() => editing ? S.db.doc("opps/" + id).update(row) : S.db.collection("opps").doc(id).set({...row, createdBy:S.uid}), editing ? "Changes saved" : "Added. Families see it on their Recruiting page.");
   if(ok) schedule("opps");
+};
+FORMS.applyOpp = async (fd, form) => {
+  const pid = String(fd.get("player") || ""), note = String(fd.get("note") || "").trim();
+  closeModal();
+  const ok = await save(() => rpc("apply_to_opp", {p_opp:form.dataset.id, p_player:pid, p_note:note}), "Application sent. The host's answer shows up on Recruiting.");
+  if(ok) schedule("apps");
+};
+FORMS.netSearch = async fd => {
+  S.netQ = String(fd.get("q") || "").trim();
+  try { S.netFound = ((await rpc("network_people", {q:S.netQ, ids:null})) || []); } catch(e){ toast(errMsg(e), true); S.netFound = []; }
+  render(); const el = document.getElementById("net-q"); if(el) el.focus();
+};
+FORMS.netSend = async (fd, form) => {
+  const body = String(fd.get("body") || "").trim(), to = form.dataset.id; if(!body || !to) return;
+  const btn = form.querySelector("button[type=submit]"); if(btn) btn.disabled = true;
+  const ok = await save(async () => { const {data, error} = await sb.from("network_messages").insert({sender:S.uid, recipient:to, body}).select().maybeSingle(); if(error) throw error;
+    if(data) S.net = (S.net || []).concat(camel(data)); }, null);
+  if(btn) btn.disabled = false;
+  if(ok){ render(); const list = document.querySelector(".net-msgs"); if(list) list.scrollTop = list.scrollHeight; const t = document.getElementById("net-body"); if(t){ t.value = ""; t.focus({preventScroll:true}); } schedule("net"); }
 };
 FORMS.oppSearch = async fd => { S.oppQ = String(fd.get("q") || ""); render(); const el = document.getElementById("opp-q"); if(el) el.focus(); };
 FORMS.myDetails = async (fd, form) => {

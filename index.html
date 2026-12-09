@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="73">
+<html lang="en" data-i18nv="74">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2095,6 +2095,40 @@ html .toast.err{background:var(--bad);color:#1a0b08;border-color:transparent}
 html nav.tabs > button, html nav.tabs .nav-dd-btn{font-size:.95rem;letter-spacing:0}
 html .subnav button, html .subtabs button{font-size:.94rem;letter-spacing:0}
 html main h1{letter-spacing:.01em}
+/* Recruiting: saved paths and who can find the player */
+.rec-finds{margin-top:2px}
+.rec-find{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.rec-find.on{border-color:color-mix(in srgb,var(--good,#3fb67a) 55%,var(--line))}
+.rec-find .check{font-weight:500}
+.rec-find .small,.rec-find-act{padding-left:26px}
+.rec-find-act{margin-top:4px}
+.rec-tabs{align-self:flex-start;margin-bottom:12px}
+/* applications to tryouts and events */
+.app-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.app-row{display:flex;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.app-row > .stack:first-child{flex:1 1 260px;min-width:0}
+.app-act{gap:8px;align-items:flex-end;flex:0 1 280px}
+.app-act input{width:100%}
+.app-host-note{flex-basis:100%}
+.apps-modal .h4{margin:8px 0 0}
+/* messages between coaches and scouts */
+.net-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:18px;align-items:start}
+.net-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.net-item{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}
+.net-item:hover,.net-item.on{border-color:var(--accent-edge)}
+.net-item .small{display:block}
+.net-last{color:var(--card-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.net-msgs{list-style:none;margin:0;padding:4px 2px;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto}
+.net-msg{align-self:flex-start;max-width:80%;padding:9px 12px;border-radius:14px 14px 14px 4px;background:var(--chip);white-space:pre-wrap;overflow-wrap:anywhere}
+.net-msg.mine{align-self:flex-end;border-radius:14px 14px 4px 14px;background:var(--blue-soft)}
+.net-at{display:block;margin-top:4px;font-size:.75rem}
+.net-back{display:none}
+@media (max-width:760px){
+  .net-grid{grid-template-columns:1fr}
+  .net-side.has-thread{display:none}
+  .net-back{display:inline-flex}
+  .net-empty{display:none}
+}
 /* public profile: message the family */
 .card.reach-out{flex-wrap:wrap;gap:12px 20px;align-items:center;border-left:4px solid var(--accent-fill);margin-bottom:16px}
 /* same-size boxes with "Show more" (fitBoxes in app.js) */
