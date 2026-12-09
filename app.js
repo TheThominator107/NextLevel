@@ -605,7 +605,7 @@ async function loadKey(key){
   if(staffOnly && !["owner","scouts","clubBilling"].includes(key)) return;
   /* college coaches and pro scouts only load their own details, shortlist and messages */
   if(col && !["college","shortlist","interest","opps"].includes(key)) return;
-  if(pro && !["pro","shortlist","interest"].includes(key)) return;
+  if(pro && !["pro","shortlist","interest","opps"].includes(key)) return;
   if((key === "college" && !col) || (key === "pro" && !pro) || (key === "shortlist" && fam) || (key === "sessions" && fam) || (key === "homeSessions" && !fam)) return;
   const byClub = t => fam ? sb.from(t).select("*") : sb.from(t).select("*").eq("club_id", cid);
   let q;
@@ -703,7 +703,7 @@ const brandSvg = "";
 /* the signed-in menu: plain links and dropdown groups ({g, l, items}) */
 const curSec = () => SECTION_KEYS.includes(S.rsec) ? S.rsec : isStaff() ? "youth" : "college";
 function navItems(){
-  if(isScout()) return [{v:"dash", l:"Home"}, {v:"scout", l:"Find players"}, {v:"shortlist", l:"Shortlist"}].concat(S.me && S.me.role === "college" ? [{v:"opps", l:"Opportunities"}] : []);
+  if(isScout()) return [{v:"dash", l:"Home"}, {v:"scout", l:"Find players"}, {v:"shortlist", l:"Shortlist"}, {v:"opps", l:"Opportunities"}];
   const recruit = {g:"recruit", l:"Recruiting", n:newInterest().length, items:[["pro","Pro"],["college","College"],["youth","Youth"]].map(([k,l]) => ({v:"recruit", sec:k, l, n:newInterest(k).length})).concat([{v:"opps", l:"Opportunities"}])};
   if(isStaff() && clubWaiting()) return [];
   if(isStaff()){
@@ -2008,8 +2008,8 @@ const SECTION_BLURB = {
   pro:`For players aged ${RECRUIT_AGE} and over aiming for professional clubs and academies. Only scouts that ${APP_NAME} has approved one by one can find the profile, and only if you turn that on.`,
   youth:`For players of any age looking for a new club, tryouts or guest playing. Only coaches of clubs on ${APP_NAME} can find the profile, and only if you turn that on. Under-16s never get a public link.`};
 /* what each recruiting path usually looks for; families can change the ticks */
-const OPP_PLURAL = {tryout:"Tryouts", combine:"Combines", showcase:"Showcases", id_camp:"ID camps", camp:"Camps", other:"Other events"};
-const PATH_KINDS = {college:["id_camp","showcase","combine"], pro:["tryout","combine","showcase"], youth:["tryout","camp"]};
+const OPP_PLURAL = {tryout:"Tryouts", event:"Events", tournament:"Tournaments", combine:"Combines", showcase:"Showcases", id_camp:"ID camps", camp:"Camps", other:"Other events"};
+const PATH_KINDS = {college:["id_camp","showcase","combine","event"], pro:["tryout","combine","showcase","event"], youth:["tryout","camp","tournament","event"]};
 const recKinds = sec => (S.recKinds && S.recKinds[sec]) || PATH_KINDS[sec];
 function recruitView(){
   const kids = S.players.filter(p => (S.me.playerIds || []).includes(p.id));
@@ -2104,10 +2104,10 @@ function dayLabel(ts){
   if(d === y.toLocaleDateString("en-CA")) return "Yesterday";
   return new Date(ts).toLocaleDateString(LOC,{weekday:"short",month:"short",day:"numeric"});
 }
-/* ---------- Recruiting: opportunities listed by club and college coaches ---------- */
-const OPP_KINDS = [["tryout","Tryout"],["combine","Combine"],["showcase","Showcase"],["id_camp","ID camp"],["camp","Camp"],["other","Other"]];
+/* ---------- Recruiting: opportunities listed by clubs, college coaches and pro scouts ---------- */
+const OPP_KINDS = [["tryout","Tryout"],["event","Event"],["tournament","Tournament"],["combine","Combine"],["showcase","Showcase"],["id_camp","ID camp"],["camp","Camp"],["other","Other"]];
 const oppKindLabel = k => (OPP_KINDS.find(x => x[0] === k) || ["", "Other"])[1];
-const canListOpps = () => isStaff() || (S.me && S.me.role === "college");
+const canListOpps = () => isStaff() || isCollege() || (isPro() && !!S.pro && S.pro.status === "approved");
 const oppDay = iso => new Date(iso + "T12:00:00");
 function oppWhen(o){
   const f = {weekday:"short", month:"short", day:"numeric", year:"numeric"};
@@ -2144,8 +2144,8 @@ function oppsView(){
       && (!q || [o.title, o.host, o.location, o.ages, o.details].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.title.localeCompare(b.title));
   const head = `<div class="row between" style="align-items:flex-end"><div class="stack" style="gap:6px"><h1>Opportunities</h1>
-      <p class="lead">Tryouts, combines, showcases and ID camps listed by club and college coaches.</p></div>
-      ${can && !S.oppsMissing ? `<button class="btn primary" data-act="modal" data-m="opp">List an opportunity</button>` : ""}</div>`;
+      <p class="lead">Tryouts, events, tournaments, showcases and camps listed by clubs, college coaches and scouts.</p></div>
+      ${can && !S.oppsMissing ? `<button class="btn primary" data-act="modal" data-m="opp">Add a tryout or event</button>` : ""}</div>`;
   if(S.oppsMissing) return head + `<div class="card stack"><h2>Opportunities aren't switched on yet</h2><p class="muted">Your club admin needs to run the latest database update. Then listings show up here.</p></div>`;
   const tools = `<div class="lib-tools opp-tools">
       <label class="f small" for="opp-kind">Type<select id="opp-kind" data-change="oppKind"><option value="">All types</option>${OPP_KINDS.map(([k,l]) => `<option value="${k}" ${S.oppKind === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -2156,7 +2156,7 @@ function oppsView(){
   const card = oppCardHtml;
   const empty = all.length
     ? `<div class="card stack"><h2>Nothing matches</h2><p class="muted">Try another type or clear the search.</p><div><button class="btn" data-act="oppClear">Show all</button></div></div>`
-    : `<div class="card stack"><h2>No upcoming opportunities yet</h2><p class="muted">${can ? (S.me.role === "college" ? "List your program's ID camps and showcases so families can find them." : "List your club's tryouts, combines, showcases or ID camps so families can find them.") : "When club and college coaches list tryouts, combines, showcases or ID camps, they show up here."}</p>${can ? `<div><button class="btn primary" data-act="modal" data-m="opp">List an opportunity</button></div>` : ""}</div>`;
+    : `<div class="card stack"><h2>No upcoming opportunities yet</h2><p class="muted">${can ? (isCollege() ? "Add your program's ID camps, showcases and events so families can find them." : isPro() ? "Add your tryouts, combines and scouting events so families can find them." : "Add your club's tryouts, tournaments, camps and events so families can find them.") : "When clubs, college coaches and scouts add tryouts, events, showcases or camps, they show up here."}</p>${can ? `<div><button class="btn primary" data-act="modal" data-m="opp">Add a tryout or event</button></div>` : ""}</div>`;
   return head + tools + (list.length ? `<div class="opp-list">${list.map(card).join("")}</div>` : empty)
     + `<p class="small muted">Listings come from coaches on ${APP_NAME}. Check the details with the host before you sign up or pay.</p>`;
 }
@@ -2243,7 +2243,26 @@ function publicView(){
         <p class="small muted" style="max-width:52ch">This player keeps their profile private, so only their name, club and age are shown.</p></div>
     </div>`;
   if(P.error || !P.player) return back + `<div class="card"><p>The profile couldn't load. Try again in a moment.</p></div>`;
-  return back + recruitHtml(P.player, {pub:{profile:P.profile, refs:P.refs, clubName:P.clubName}});
+  return back + reachOutCard(P) + recruitHtml(P.player, {pub:{profile:P.profile, refs:P.refs, clubName:P.clubName}});
+}
+/* college coaches, approved pro scouts and club coaches can message the family behind a public profile */
+function canReachOut(pid){
+  if(!S.uid || !S.me) return false;
+  if(isCollege()) return !!S.college && S.college.status === "approved";
+  if(isPro()) return !!S.pro && S.pro.status === "approved";
+  return isStaff() && !clubWaiting() && !(S.players || []).some(p => p.id === pid);   /* not a player at your own club */
+}
+function reachOutCard(P){
+  const pid = P.player.id;
+  if(!canReachOut(pid)) return "";
+  const week = Date.now() - 7 * 86400000;
+  const sent = P.contacted || (S.interest || []).some(i => i.coachId === S.uid && i.playerId === pid && new Date(i.createdAt).getTime() > week);
+  const first = esc(String(P.player.name || "").split(" ")[0] || "this player");
+  return `<div class="card reach-out row between">
+    <div class="stack" style="gap:4px"><h2 class="h3">Interested in ${first}?</h2>
+      <p class="small muted">Send a message to ${first}'s family. They see who you are and reply to your email.</p></div>
+    ${sent ? `<span class="pill good">Message sent</span>` : `<button class="btn primary" data-act="modal" data-m="interest" data-player="${esc(pid)}">Message the family</button>`}
+  </div>`;
 }
 async function loadPublic(slug){
   S.pub = {loading:true}; render();
@@ -2596,7 +2615,7 @@ const MODALS = {
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`; },
   opp: ds => {
     const o = ds.id ? S.opps.find(x => x.id === ds.id) || {} : {}, today = new Date().toLocaleDateString("en-CA");
-    return `<h2>${o.id ? "Edit opportunity" : "List an opportunity"}</h2><form data-form="opp" data-id="${esc(o.id || "")}" class="stack">
+    return `<h2>${o.id ? "Edit tryout or event" : "Add a tryout or event"}</h2><form data-form="opp" data-id="${esc(o.id || "")}" class="stack">
     <div class="grid2" style="gap:14px">
       <label class="f" for="op-kind">Type<select id="op-kind" name="kind" required><option value="">Choose…</option>${OPP_KINDS.map(([k,l]) => `<option value="${k}" ${o.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="f" for="op-gender">Players<select id="op-gender" name="gender">${[["Any","Boys and girls"],["Boys","Boys"],["Girls","Girls"]].map(([v,l]) => `<option value="${v}" ${(o.gender || "Any") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
@@ -2613,8 +2632,8 @@ const MODALS = {
       <label class="f" for="op-contact">Contact<input type="text" id="op-contact" name="contact" maxlength="120" value="${esc(o.contact || "")}" placeholder="Email or phone for questions"></label></div>
     <label class="f" for="op-link">Sign-up or info link<input type="url" id="op-link" name="link" maxlength="300" value="${esc(o.link || "")}" placeholder="https://"></label>
     <label class="f" for="op-details">Details<textarea id="op-details" name="details" maxlength="1500" rows="4" placeholder="What to bring, how players are picked, how to register.">${esc(o.details || "")}</textarea></label>
-    <p class="small muted">Every signed-in family, player and coach on ${APP_NAME} can see this. It's listed under ${esc(S.me.role === "college" ? ((S.college || {}).school || "your school") : (S.club || {}).name || "your club")}.</p>
-    <div class="row"><button class="btn primary" type="submit">${o.id ? "Save changes" : "List it"}</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
+    <p class="small muted">Every signed-in family, player and coach on ${APP_NAME} can see this. It's listed under ${esc(isCollege() ? ((S.college || {}).school || "your school") : isPro() ? ((S.pro || {}).org || "your organization") : (S.club || {}).name || "your club")}.</p>
+    <div class="row"><button class="btn primary" type="submit">${o.id ? "Save changes" : "Add it"}</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
   },
   findTeam: () => findTeamModal(),
   leaveTeam: ds => { const p = S.players.find(x => x.id === ds.player); if(!p) return "<p>Player not found.</p>"; const club = clubNameOf(p) || "the club";
@@ -2643,7 +2662,8 @@ const MODALS = {
       <p class="small muted">You can switch any time. Your family, your team's coaches and the club admin always see your full profile.</p>
       <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
   },
-  interest: ds => { const r = (S.scout && S.scout.res || []).find(x => x.playerId === ds.player) || (S.shortlist || []).find(x => x.playerId === ds.player) || {}; const c = S.college || {}, ps = S.pro || {}, sec = mySection();
+  interest: ds => { const r = (S.scout && S.scout.res || []).find(x => x.playerId === ds.player) || (S.shortlist || []).find(x => x.playerId === ds.player)
+      || (S.pub && S.pub.player && S.pub.player.id === ds.player ? {name:S.pub.player.name} : {}); const c = S.college || {}, ps = S.pro || {}, sec = mySection();
     const seen = sec === "pro" ? `your name, title, ${esc(ps.org || "organization")} and your email (${esc(ps.email || "")}), and replies by email. Contact with players under 18 should go through a parent.`
       : sec === "youth" ? `your name, ${esc((S.club || {}).name || "your club")} and your email (${esc(S.email || "")}), and replies by email. Please follow your league's rules on approaching players at other clubs.`
       : `your name, title, ${esc(c.school || "school")} and your school email (${esc(c.email || "")}), and replies by email. Please follow the recruiting contact rules for your division.`;
@@ -4870,7 +4890,7 @@ FORMS.scoutSearch = async fd => {
 FORMS.interest = async (fd, form) => {
   const pid = form.dataset.player; closeModal();
   const ok = await save(() => rpc("send_interest", {pid, p_message:String(fd.get("message") || "").trim()}), SCOUT_COPY[mySection()].sent);
-  if(ok){ markScout(pid, {contacted:true}); schedule("shortlist"); schedule("interest"); }
+  if(ok){ if(S.pub && S.pub.player && S.pub.player.id === pid) S.pub.contacted = true; markScout(pid, {contacted:true}); schedule("shortlist"); schedule("interest"); render(); }
 };
 FORMS.slSave = async (fd, form) => {
   await save(() => S.db.doc("shortlist/" + form.dataset.id).update({status:fd.get("status"), note:String(fd.get("note") || "").trim(), updatedAt:Date.now()}), "Shortlist updated");
@@ -4904,7 +4924,7 @@ FORMS.opp = async (fd, form) => {
   const row = {kind:g("kind"), gender:g("gender") || "Any", title:g("title"), startsOn:start, endsOn:end || null, timeNote:g("time"), ages:g("ages"),
     location:g("location"), cost:g("cost"), contact:g("contact"), link, details:g("details")};
   closeModal();
-  const ok = await save(() => editing ? S.db.doc("opps/" + id).update(row) : S.db.collection("opps").doc(id).set({...row, createdBy:S.uid}), editing ? "Changes saved" : "Listed. Families see it on their Recruiting page.");
+  const ok = await save(() => editing ? S.db.doc("opps/" + id).update(row) : S.db.collection("opps").doc(id).set({...row, createdBy:S.uid}), editing ? "Changes saved" : "Added. Families see it on their Recruiting page.");
   if(ok) schedule("opps");
 };
 FORMS.oppSearch = async fd => { S.oppQ = String(fd.get("q") || ""); render(); const el = document.getElementById("opp-q"); if(el) el.focus(); };
