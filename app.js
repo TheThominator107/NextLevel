@@ -1,6 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { LANG, LOC, langToggle, setLang } from "./i18n.js";
 import { introHtml, introMount } from "./intro.js";
+import { PAGE_SEO, SITE } from "./seo-pages.js";
 import { FORMATS, FORMATIONS, DEFAULT_FORMATION, LEVELS as TAC_LEVELS, ROLE_OF, roleTasks, formationPlayers, boardSvg, boardPoint, toPx } from "./tactics.js";
 import { SET_JOBS, SET_TYPES, SET_NAMES, setLabel, setIsAtt, setPieceBoard } from "./setpieces.js";
 import { TEAM_DRILLS, teamDrillById, METHODS, PHASES, PHASE_NOTE, TIPS_LABEL, diagramSvg, DIAGRAM_KEY, playersText, LEVELS as TD_LEVELS, LEVEL_NOTE as TD_LEVEL_NOTE } from "./teamdrills.js";
@@ -259,7 +260,7 @@ const S = {ticks:{},
   sessions:[], homeSessions:[], teamCal:[], calMonth:null, calDay:null, calTeam:"all", calKid:"all", sessTab:"plan", sessTeam:null, draft:null, tdPhase:"All", tdSkill:"", tdSearch:"", tdAllAges:false,
   messages:[], chatTeam:null, pmessages:[], reactions:[], reactFor:null, opps:[], oppKind:"", oppGender:"", oppQ:"", meetings:[], teamCoaches:[], pmPlayer:null, pmTab:"chat", meetingId:null
 };
-const APP_URL = location.origin + location.pathname;
+const APP_URL = location.origin + "/";
 /* invite links: coaches get #coach-join-<club code>, families get #team-<team id> */
 const coachInviteUrl = () => APP_URL + "#coach-join-" + S.club.code;
 const teamInviteUrl = t => APP_URL + "#team-" + t.id;
@@ -701,7 +702,7 @@ function fixView(){
 
 /* ---------- views ---------- */
 /* NextPass wordmark (words only; the standalone mark lives in /brand) */
-const logoHtml = () => `<img class="logo-mark" src="brand/mark.svg" alt="" width="36" height="36"><span class="wordmark" translate="no"><span class="wm-word">Next</span><span class="wm-word wm-pass">Pass</span></span>`;
+const logoHtml = () => `<img class="logo-mark" src="/brand/mark.svg" alt="" width="36" height="36"><span class="wordmark" translate="no"><span class="wm-word">Next</span><span class="wm-word wm-pass">Pass</span></span>`;
 const brandSvg = "";
 
 /* the signed-in menu: plain links and dropdown groups ({g, l, items}) */
@@ -755,12 +756,12 @@ function topbar(){
     const items = navItems();
     const menuN = items.reduce((n, it) => n + (it.n || 0), 0);
     tabs = `<div class="top-icons">${calHtml()}${mailHtml()}${bellHtml()}${gearHtml()}</div><button type="button" class="menu-btn app-menu-btn" data-act="menu" aria-expanded="${!!S.menuOpen}" aria-controls="app-nav">${S.menuOpen ? "Close" : "Menu"}${!S.menuOpen && menuN ? `<span class="badge">${menuN>99?"99+":menuN}</span>` : ""}</button>
-    <nav id="app-nav" class="tabs app-tabs${S.menuOpen ? " open" : ""}${S.navQuiet ? " dd-quiet" : ""}" aria-label="Main">${items.map(it => it.g ? navGroup(it) : navBtn(it)).join("")}<a href="#contact" class="signout-link" ${S.publicPage==="contact"?'aria-current="page"':""}>Contact</a>${langToggle("nav-lang")}<button class="signout-link" data-act="signOut">Sign out</button></nav>`;
+    <nav id="app-nav" class="tabs app-tabs${S.menuOpen ? " open" : ""}${S.navQuiet ? " dd-quiet" : ""}" aria-label="Main">${items.map(it => it.g ? navGroup(it) : navBtn(it)).join("")}<a href="/contact" class="signout-link" ${S.publicPage==="contact"?'aria-current="page"':""}>Contact</a>${langToggle("nav-lang")}<button class="signout-link" data-act="signOut">Sign out</button></nav>`;
   }
   return `<header class="top"><div class="top-in">
     <a href="#" class="brand" data-act="home" aria-label="${APP_NAME} home">${logoHtml()}</a>
 
-    ${!S.uid && !S.noConfig ? publicNav() : (tabs || (S.uid ? `<nav class="tabs"><a href="#contact" class="signout-link">Contact</a>${langToggle("nav-lang")}<button class="signout-link" data-act="signOut">Sign out</button></nav>` : ""))}
+    ${!S.uid && !S.noConfig ? publicNav() : (tabs || (S.uid ? `<nav class="tabs"><a href="/contact" class="signout-link">Contact</a>${langToggle("nav-lang")}<button class="signout-link" data-act="signOut">Sign out</button></nav>` : ""))}
   </div></header>${subnavHtml()}`;
 }
 function render(){
@@ -806,6 +807,7 @@ function render(){
   if(pi2 && pkeep && pt2 && pkeep.key === pt2.dataset.key){ pi2.value = pkeep.v; if(pkeep.f){ pi2.focus(); try{ pi2.setSelectionRange(pkeep.s, pkeep.e); }catch(_){} } }
   if(pt2){ pt2.scrollTop = (pAtBottom || pPrevKey !== pt2.dataset.key) ? pt2.scrollHeight : pPrevScroll; }
   if(S.view === "messages" && S.msgKind === "pm") markPmRead();
+  syncPath();
   if(S.view === "network" && S.netWith) netMarkRead(S.netWith);
   if(S.view === "recruit" && !isStaff() && appNews()) lsSet("apps-seen", Date.now());
   fitSoon();
@@ -946,7 +948,7 @@ function clubPending(){
       : `${APP_NAME} staff check every new club before it opens, because families and players' profiles are shared with club coaches. We'll look at <b translate="no">${esc(c.name)}</b> and may email you if we have questions.`}</p>
     <p class="small muted">${dec ? "You can also leave this club and set up your account again." : `Until then you can't add teams or players, search for players or list opportunities. Coaches who join with your club code wait with you. This page updates by itself once you're approved.`}</p>
     ${dec ? "" : `<p class="small">Your club code: <b translate="no">${esc(c.code || "")}</b></p>`}
-    <div class="row"><a class="btn" href="#contact">Contact us</a>${dec ? `<button class="btn ghost" data-act="leave">Set up again</button>` : `<button class="btn ghost" data-act="clubRecheck">Check again</button>`}</div>
+    <div class="row"><a class="btn" href="/contact">Contact us</a>${dec ? `<button class="btn ghost" data-act="leave">Set up again</button>` : `<button class="btn ghost" data-act="clubRecheck">Check again</button>`}</div>
   </div>`;
 }
 function clubMissing(){
@@ -1228,7 +1230,7 @@ function drillStepsHtml(d, opts){
   </details>`;
   if(S.uid && isStaff() && S.stepsError) return `<p class="small muted">Instructions couldn't load. Ask your club admin to run database update 005.</p>`;
   if(S.uid && !S.stepsLoaded) return `<p class="small muted">Loading instructions…</p>`;
-  const target = S.uid ? `data-act="buyHome"` : `href="#pricing"`;
+  const target = S.uid ? `data-act="buyHome"` : `href="/pricing"`;
   const tag = S.uid ? "button" : "a";
   return `<div class="paywall-line"><span>🔒 Step-by-step instructions come with your club or Full Access</span><${tag} class="btn sm" ${target}>Unlock</${tag}></div>`;
 }
@@ -1240,7 +1242,7 @@ function drillHowBtn(d){
   if(st) return `<button type="button" class="btn sm" data-act="modal" data-m="drillHow" data-id="${esc(d.id)}" aria-label="How to do it: ${esc(d.title)}">How to do it</button>`;
   if(S.uid && isStaff() && S.stepsError) return `<span class="small muted">Steps couldn't load</span>`;
   if(S.uid && !S.stepsLoaded) return `<span class="small muted">Loading steps…</span>`;
-  return S.uid ? `<button type="button" class="btn sm" data-act="buyHome" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</button>` : `<a class="btn sm" href="#pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
+  return S.uid ? `<button type="button" class="btn sm" data-act="buyHome" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</button>` : `<a class="btn sm" href="/pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
 }
 /* video spot on every home drill: a play button and a note until the clips are ready */
 function drillVideo(){
@@ -1807,7 +1809,7 @@ function collegePending(){
     <p>${dec ? `We couldn't confirm your role at <b>${esc(c.school)}</b>. If something on your account is wrong, fix it in Account settings (the gear at the top) and it goes back for another look.`
       : `${APP_NAME} staff approve every college coach before they can see players, because players listed are 16 and 17 as well as adults. We'll check your role at <b>${esc(c.school)}</b> and may email you at <b>${esc(c.email)}</b>.`}</p>
     <p class="small muted">Until then you can't search for players, message families or list opportunities. This page updates by itself once you're approved.</p>
-    <div class="row"><button class="btn" data-act="go" data-view="settings">Check my details</button><a class="btn ghost" href="#contact">Contact us</a></div>
+    <div class="row"><button class="btn" data-act="go" data-view="settings">Check my details</button><a class="btn ghost" href="/contact">Contact us</a></div>
   </div>`;
 }
 function proMissing(){ return `<div class="card stack"><h2>Your scout details can't be found</h2><p class="muted">Sign out and back in. If that doesn't help, contact us.</p><div><button class="btn" data-act="signOut">Sign out</button></div></div>`; }
@@ -1819,7 +1821,7 @@ function proPending(){
     <p>${dec ? `We couldn't confirm your role at <b>${esc(s.org)}</b>. If something on your account is wrong, fix it in Account settings (the gear at the top) and it goes back for another look.`
       : `${APP_NAME} approves every pro scout by hand before they can see players, because the players listed are 16 and 17 as well as adults. We'll check your role at <b>${esc(s.org)}</b> and may email you at <b>${esc(s.email)}</b>.`}</p>
     <p class="small muted">Until then you can't search for players or message families. This page updates by itself once you're approved.</p>
-    <div class="row"><button class="btn" data-act="go" data-view="settings">Check my details</button><a class="btn ghost" href="#contact">Contact us</a></div>
+    <div class="row"><button class="btn" data-act="go" data-view="settings">Check my details</button><a class="btn ghost" href="/contact">Contact us</a></div>
   </div>`;
 }
 function markScout(pid, ch){ if(S.scout && S.scout.res){ S.scout.res = S.scout.res.map(r => r.playerId === pid ? {...r, ...ch} : r); render(); } }
@@ -2474,8 +2476,10 @@ async function loadPublic(slug){
   } catch(e){ console.error(e); S.pub = {error:true}; }
   render();
 }
+/* public pages have their own address (/pricing); older #pricing links still work and are tidied to /pricing */
+const pagePath = () => { const m = /^\/([a-z-]+)\/?$/.exec(location.pathname); return m && PAGE_IDS.includes(m[1]) && m[1] !== "for-parents" ? m[1] : null; };
 function readHash(){
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1) || pagePath() || "";
   if(readInviteHash(h)){
     S.publicPage = null; S.menuOpen = false; S.publicSlug = null; S.pub = null; S.inviteDone = false;
     if(!S.uid) S.authMode = "signup";
@@ -2653,7 +2657,7 @@ function settingsView(){
       <div><button class="btn primary" type="submit">Change password</button></div></form>
     <div class="card stack"><h2>Newsletter</h2>
       <label class="check" for="set-news"><input type="checkbox" id="set-news" data-change="newsletter" ${S.consent && S.consent.newsletter ? "checked" : ""} ${S.consent === undefined ? "disabled" : ""}> Send me the ${APP_NAME} newsletter with news and training tips</label>
-      <p class="small muted">You can turn this off any time. Read how we use your email in the <a href="#privacy">Privacy Policy</a>.</p></div>
+      <p class="small muted">You can turn this off any time. Read how we use your email in the <a href="/privacy">Privacy Policy</a>.</p></div>
     <div class="card stack"><h2>Language</h2><p class="small muted">Choose the language for ${APP_NAME} on this device.</p><div>${langToggle("btn")}</div></div>
     <div class="card stack"><h2>Your account</h2><p><b>${esc(S.me.name || "")}</b> · ${esc(role)}</p>
       ${fam ? `<p class="small muted">Your players' profiles, reviews and messages belong to your account. If a player leaves a club, you keep everything; that club's coaches lose access.</p>` : ""}
@@ -3736,6 +3740,24 @@ document.addEventListener("error", ev => {
   }
 }, true);
 window.addEventListener("hashchange", readHash);
+window.addEventListener("popstate", () => { if(!location.hash) readHash(); });   /* back and forward between page addresses */
+document.addEventListener("click", ev => {
+  if(ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  const a = ev.target.closest && ev.target.closest("a[href^='/']"); if(!a || a.target === "_blank" || a.hasAttribute("download")) return;
+  const m = /^\/([a-z-]+)\/?$/.exec(a.getAttribute("href")); if(!m || !PAGE_IDS.includes(m[1])) return;
+  ev.preventDefault();
+  if(location.pathname !== "/" + m[1] || location.hash) history.pushState(null, "", "/" + m[1] + location.search);
+  readHash();
+});
+/* the address bar follows the page: /pricing on a public page, / everywhere else (sign-in and invite links keep their #) */
+function syncPath(){
+  if(S.publicSlug || !S.routed) return;
+  const id = S.publicPage === "for-parents" ? "how-it-works" : S.publicPage, want = id ? "/" + id : "/";
+  const h = location.hash, pageHash = h && PAGE_IDS.includes(h.slice(1)) && h !== "#for-parents";
+  if(!id && !pagePath()) return;   /* not on a page address: leave the address as it is */
+  if(location.pathname === want && !pageHash) return;
+  try { history.replaceState(history.state, "", want + location.search + (pageHash ? "" : h)); } catch(_){}
+}
 /* invite links: one click selects the whole link */
 document.addEventListener("focusin", ev => { if(ev.target.matches && ev.target.matches("input[data-select-all]")) setTimeout(() => ev.target.select(), 0); });
 document.addEventListener("change", async ev => {
@@ -3851,7 +3873,7 @@ const PAGE_IDS = PUBLIC_PAGES.concat(FOOTER_PAGES, [["for-parents"]]).map(p => p
 
 function publicNav(){
   const cur = S.publicPage === "for-parents" ? "how-it-works" : S.publicPage;   /* the parents section lives on How it works */
-  const link = ([id,label]) => `<a href="#${id}" class="navlink" ${cur===id?'aria-current="page"':""}>${label}</a>`;
+  const link = ([id,label]) => `<a href="/${id}" class="navlink" ${cur===id?'aria-current="page"':""}>${label}</a>`;
   /* Home Drills, Team Drills, Clubs & Teams and Recruiting sit under one "Features" menu, after How it works */
   const feat = PUBLIC_PAGES.filter(([id]) => FEATURE_PAGES.includes(id)), open = S.navOpen === "features";
   const features = `<div class="nav-dd${open ? " open" : ""}">
@@ -3868,16 +3890,16 @@ function siteFooter(){
     <div class="fbrand stack" style="gap:8px"><span class="brand small-brand" aria-label="${APP_NAME}">${logoHtml()}</span>
       <p class="small muted">Coach reviews, at-home training and recruiting for youth soccer.</p></div>
     <nav class="fcols" aria-label="Footer">
-      ${col("Product", [["#how-it-works","How it works"],["#drills","Home Drills"],["#team-drills","Team Drills"],["#clubs","Clubs & Teams"],["#recruiting","Recruiting"],["#pricing","Pricing"]])}
-      ${col("Who it's for", [["#clubs","Clubs, leagues & trainers"],["#for-parents","Parents & players"],["#college","College coaches"],["#pro","Pro scouts"]])}
-      ${col("Company", [["#contact","Contact"],["#safety","Safety"],["#accessibility","Accessibility"],["#privacy","Privacy Policy"],["#terms","Terms of Use"]])}
+      ${col("Product", [["/how-it-works","How it works"],["/drills","Home Drills"],["/team-drills","Team Drills"],["/clubs","Clubs & Teams"],["/recruiting","Recruiting"],["/pricing","Pricing"]])}
+      ${col("Who it's for", [["/clubs","Clubs, leagues & trainers"],["#for-parents","Parents & players"],["#college","College coaches"],["#pro","Pro scouts"]])}
+      ${col("Company", [["/contact","Contact"],["/safety","Safety"],["/accessibility","Accessibility"],["/privacy","Privacy Policy"],["/terms","Terms of Use"]])}
     </nav>
   </div><div class="foot-base"><span class="small muted">© ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.</span><a class="small" href="#signin">Sign in</a></div></footer>`;
 }
 /* signed-in pages: a slim footer with the same links as the public one */
 function appFooter(){
   return `<footer class="app-foot"><div class="foot-in"><span class="small muted">© ${new Date().getFullYear()} ${APP_NAME}</span>
-    <nav class="app-foot-links" aria-label="Footer"><a href="#safety">Safety</a><a href="#privacy">Privacy Policy</a><a href="#terms">Terms of Use</a><a href="#accessibility">Accessibility</a><a href="#contact">Contact</a></nav></div></footer>`;
+    <nav class="app-foot-links" aria-label="Footer"><a href="/safety">Safety</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a><a href="/accessibility">Accessibility</a><a href="/contact">Contact</a></nav></div></footer>`;
 }
 const cta = (coachLabel = "Start your club", famLabel = "I'm a parent or player") => `<div class="row cta-row">
   <button type="button" class="btn primary" data-act="pickPortal" data-id="coach" data-mode="signup">${coachLabel}</button>
@@ -3926,8 +3948,8 @@ function pageHow(){
     <h2 id="h-parents">Know what your child is working on</h2>
     <p>See the coach's feedback and help with the right drills at home.</p>
     <div class="grid2">
-      <div class="stack" style="gap:4px"><b>Private and safe</b><p class="muted">Only your family and your child's coaches see reviews. <a href="#safety">How we keep players safe</a></p></div>
-      <div class="stack" style="gap:4px"><b>Recruiting when ready</b><p class="muted">Youth clubs at any age, colleges and scouts from ${RECRUIT_AGE}. <a href="#recruiting">How recruiting works</a></p></div>
+      <div class="stack" style="gap:4px"><b>Private and safe</b><p class="muted">Only your family and your child's coaches see reviews. <a href="/safety">How we keep players safe</a></p></div>
+      <div class="stack" style="gap:4px"><b>Recruiting when ready</b><p class="muted">Youth clubs at any age, colleges and scouts from ${RECRUIT_AGE}. <a href="/recruiting">How recruiting works</a></p></div>
     </div>
   </section>
   ${cta()}`;
@@ -3938,7 +3960,7 @@ function paywallBanner(){
   return `<div class="card paywall stack">
     <div class="row between"><h2>🔒 Full instructions come with your club or Full Access</h2><span class="pill good">${free} free sample drills</span></div>
     <p>Try the free samples. Every drill is free when your player is on a club's team on ${APP_NAME}. Without a club, <b>Full Access</b> is ${PRICES.family} a month.</p>
-    <div class="row">${S.uid ? `<button class="btn primary" data-act="buyHome">See Full Access</button>` : `<button class="btn primary" data-act="pickPortal" data-id="family">Sign up as a family</button><a class="btn" href="#pricing">See pricing</a>`}</div>
+    <div class="row">${S.uid ? `<button class="btn primary" data-act="buyHome">See Full Access</button>` : `<button class="btn primary" data-act="pickPortal" data-id="family">Sign up as a family</button><a class="btn" href="/pricing">See pricing</a>`}</div>
   </div>`;
 }
 function pageDrills(){
@@ -3981,7 +4003,7 @@ function pageTeamDrills(){
   ${open ? "" : `<div class="card paywall stack">
     <div class="row between"><h2>🔒 Full instructions come with a club or team plan</h2><span class="pill good">${TD_SAMPLE_IDS.length} free sample drills</span></div>
     <p>Coaches get every drill with set-up, steps and coaching points, plus a session planner that suggests drills from your players' reviews.</p>
-    <div class="row"><button class="btn primary" data-act="pickPortal" data-id="coach" data-mode="signup">Start as a coach</button><a class="btn" href="#pricing">See pricing</a></div></div>`}
+    <div class="row"><button class="btn primary" data-act="pickPortal" data-id="coach" data-mode="signup">Start as a coach</button><a class="btn" href="/pricing">See pricing</a></div></div>`}
   <div class="lib-tools stack">
     <div class="fchips" role="group" aria-label="Part of the session">${["All", ...PHASES].map(p => `<button type="button" class="fchip" data-act="ptdPhase" data-id="${esc(p)}" aria-pressed="${p === ph}">${esc(p === "All" ? "All parts" : p)}</button>`).join("")}</div>
     <div class="fchips" role="group" aria-label="Level">${["All", ...TD_LEVELS].map(l => `<button type="button" class="fchip" data-act="ptdLevel" data-id="${esc(l)}" aria-pressed="${l === lv}">${esc(l === "All" ? "All levels" : l)}</button>`).join("")}</div>
@@ -4199,7 +4221,7 @@ function demoHomeDrills(){
   <div class="card stack demo-rest">
     <div class="row between"><h2 class="h3"><span aria-hidden="true">🔒</span> ${rest} more drills when you sign up</h2><span class="pill good">Free with your club</span></div>
     <p class="muted">${groups.join(", ")}, from Beginner to Advanced. Every drill is free when your player is on a club's team on ${APP_NAME}. Without a club, Full Access is ${PRICES.family} a month.</p>
-    <div class="row"><button type="button" class="btn primary" data-act="pickPortal" data-id="family" data-mode="signup">Sign up as a family</button><a class="btn" href="#pricing">See pricing</a></div>
+    <div class="row"><button type="button" class="btn primary" data-act="pickPortal" data-id="family" data-mode="signup">Sign up as a family</button><a class="btn" href="/pricing">See pricing</a></div>
   </div>`;
 }
 ACTS.demoAdd = ds => { const s = S.demoAdded = S.demoAdded || new Set(); if(s.has(ds.id)) s.delete(ds.id); else s.add(ds.id); demoRender(`[data-act=demoAdd][data-id="${ds.id}"]`); };
@@ -4236,7 +4258,7 @@ function demoTeamDrills(card){
   <div class="card stack demo-rest">
     <div class="row between"><h2 class="h3"><span aria-hidden="true">🔒</span> ${rest} more team drills with a club plan</h2><span class="pill good">Every drill, every age</span></div>
     <p class="muted">${byPhase.map(([ph, n]) => `<span>${esc(ph)}</span> <b class="num">${n}</b>`).join(" · ")}</p>
-    <div class="row"><button type="button" class="btn primary" data-act="pickPortal" data-id="coach" data-mode="signup">Start as a coach</button><a class="btn" href="#pricing">See pricing</a></div>
+    <div class="row"><button type="button" class="btn primary" data-act="pickPortal" data-id="coach" data-mode="signup">Start as a coach</button><a class="btn" href="/pricing">See pricing</a></div>
   </div>`;
 }
 ACTS.demoFocus = ds => { S.demoFocus = ds.id; S.demoFromTac = null; demoRender(`[data-act=demoFocus][data-id="${ds.id}"]`); };
@@ -4331,20 +4353,20 @@ ACTS.demoRec = ds => { const on = S.demoRec || (S.demoRec = {college:true, pro:f
 const AUD_ICONS = {select:`<path d="M8 21h8M12 16v5M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 4M17 6h2.5a2.5 2.5 0 0 1-2.6 4"/>`,rec:`<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z"/><path d="M12 3v4.5M20.6 9.3l-4.8 1M17.3 19.4l-2.9-4.7M6.7 19.4l2.9-4.7M3.4 9.3l4.8 1"/>`,trainers:`<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>`,coaches:`<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>`,parents:`<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9.5" r="2.3"/><path d="M15.5 14.4A4.5 4.5 0 0 1 21 19"/>`,players:`<circle cx="12" cy="7.5" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>`,college:`<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3.5 2.3 8.5 2.3 12 0v-5M22 9v6"/>`,scouts:`<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20.5 20.5l-5.4-5.4"/>`};
 const audIcon = id => `<span class="aud-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${AUD_ICONS[id] || ""}</svg></span>`;
 const AUDIENCES = [
-  {id:"select", title:"Select & travel clubs", text:"One review standard for every coach and age group.", link:["#clubs","For clubs"]},
-  {id:"rec", title:"Recreational leagues", text:"Reviews a volunteer coach can do in minutes.", link:["#clubs","For rec programs"]},
-  {id:"trainers", title:"Trainers & academies", text:"Written feedback and homework for every group.", link:["#clubs","For trainers"]},
+  {id:"select", title:"Select & travel clubs", text:"One review standard for every coach and age group.", link:["/clubs","For clubs"]},
+  {id:"rec", title:"Recreational leagues", text:"Reviews a volunteer coach can do in minutes.", link:["/clubs","For rec programs"]},
+  {id:"trainers", title:"Trainers & academies", text:"Written feedback and homework for every group.", link:["/clubs","For trainers"]},
   {id:"coaches", title:"Coaches", text:"Review players, plan practices and assign drills.", link:["#coach","Start as a coach"]},
   {id:"parents", title:"Parents", text:"See the feedback and what to practice at home.", link:["#for-parents","For parents"]},
-  {id:"players", title:"Players", text:"Home drills picked from your review.", link:["#drills","See the drills"]},
+  {id:"players", title:"Players", text:"Home drills picked from your review.", link:["/drills","See the drills"]},
   {id:"college", title:"College coaches", text:`Search players ${RECRUIT_AGE}+ and message families.`, link:["#college","Join free"]},
   {id:"scouts", title:"Pro scouts", text:`Search players ${RECRUIT_AGE}+. Every scout is approved.`, link:["#pro","Ask for access"]}];
 const HOME_FAQ = [
   ["Who owns a player's profile?", `The family. If the player changes clubs, the family keeps everything and the old club loses access.`],
-  ["Is it safe for young players?", `Yes. Reviews are private to the family and their coaches, players under ${RECRUIT_AGE} never get a public link, and every scout is approved by hand. Chats are monitored by clubs and ${APP_NAME}. <a href="#safety">How we keep players safe</a>`],
-  ["What does it cost?", `Clubs pay per team or one price for unlimited teams. College coaches and scouts are free. <a href="#pricing">See pricing</a>`],
+  ["Is it safe for young players?", `Yes. Reviews are private to the family and their coaches, players under ${RECRUIT_AGE} never get a public link, and every scout is approved by hand. Chats are monitored by clubs and ${APP_NAME}. <a href="/safety">How we keep players safe</a>`],
+  ["What does it cost?", `Clubs pay per team or one price for unlimited teams. College coaches and scouts are free. <a href="/pricing">See pricing</a>`],
   ["Do the drills need a team or a coach?", `No. Every solo drill needs only a ball, a few cones and a wall.`],
-  ["Can a rec league or a private trainer use it?", `Yes. Each team or training group is set up the same way. <a href="#clubs">See how</a>`],
+  ["Can a rec league or a private trainer use it?", `Yes. Each team or training group is set up the same way. <a href="/clubs">See how</a>`],
   ["Do we need to install anything?", `No. ${APP_NAME} works in any browser on a phone, tablet or computer. Add it to your home screen for one-tap access.`]];
 
 function homeView(){
@@ -4389,7 +4411,7 @@ function homeView(){
       <li>Recruiting is off until a parent turns it on.</li>
       <li>No ads. We never sell anyone's data.</li>
     </ul>
-    <div><a class="btn" href="#safety">How we keep players safe</a></div>
+    <div><a class="btn" href="/safety">How we keep players safe</a></div>
   </section>
 
   <section class="card stack" aria-labelledby="h-faq"><h2 id="h-faq">Questions</h2>
@@ -4400,7 +4422,7 @@ function homeView(){
     <h2>Ready when you are</h2>
     <p class="lead" style="margin:0 auto">Start your club, or join your team.</p>
     ${cta("Start your club", "I'm a parent or player")}
-    <p class="small muted" style="text-align:center">Want a walkthrough first? <a href="#contact">Talk to us</a></p>
+    <p class="small muted" style="text-align:center">Want a walkthrough first? <a href="/contact">Talk to us</a></p>
   </section>`;
 }
 
@@ -4425,7 +4447,7 @@ function pageClubs(){
   ${demoIntro("See it in action", "Two pages from the app, with an example team. Pick a formation to see the board change.")}
   ${demoTeamHtml()}
   ${demoTacticsHtml()}
-  <nav class="prog-tabs" aria-label="Kinds of program">${PROGRAMS.map(p => `<a href="#clubs" data-act="progJump" data-id="${p.id}">${p.title}</a>`).join("")}</nav>
+  <nav class="prog-tabs" aria-label="Kinds of program">${PROGRAMS.map(p => `<a href="/clubs" data-act="progJump" data-id="${p.id}">${p.title}</a>`).join("")}</nav>
   <div class="prog-list">${PROGRAMS.map(p => `<section class="card prog" id="prog-${p.id}" aria-labelledby="ph-${p.id}">
       <div class="stack" style="gap:6px"><span class="pill ${p.id === "select" ? "warn" : "plain"}" style="align-self:flex-start">${p.pill}</span><h2 id="ph-${p.id}">${p.title}</h2><p class="lead" style="font-size:1.05rem">${p.lead}</p></div>
       <ul class="ticks">${p.points.map(x => `<li>${x}</li>`).join("")}</ul>
@@ -4441,7 +4463,7 @@ function pageClubs(){
   </div>
   <div class="card stack callout"><h2>Getting your club started</h2>
     <ol class="numbered"><li>Sign up and choose <b>Start a club</b>.</li><li>${APP_NAME} staff check and approve your club.</li><li>Share your club code with your coaches.</li><li>Add teams. Families ask to join; you approve.</li></ol>
-    <div class="row cta-row"><button type="button" class="btn primary" data-act="pickPortal" data-id="coach">Start your club</button><a class="btn" href="#contact">Book a walkthrough</a></div></div>`;
+    <div class="row cta-row"><button type="button" class="btn primary" data-act="pickPortal" data-id="coach">Start your club</button><a class="btn" href="/contact">Book a walkthrough</a></div></div>`;
 }
 ACTS.progJump = (ds, el, ev) => { if(ev) ev.preventDefault(); const t = document.getElementById("prog-" + ds.id); if(t){ t.scrollIntoView({behavior:"smooth", block:"start"}); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1200); } };
 
@@ -4485,7 +4507,7 @@ function pageSafety(){
     <li>Want a team photo or video of your child taken down? Ask the team's coach, or contact us.</li></ul></div>
   <div class="card stack callout"><h2>Report a concern</h2>
     <p>If anyone makes you or your child uncomfortable, tell us straight away. If a child is in danger, call 911 first.</p>
-    <div><a class="btn primary" href="#contact" data-act="contactTopic" data-id="Safety concern">Report a concern</a></div></div>`;
+    <div><a class="btn primary" href="/contact" data-act="contactTopic" data-id="Safety concern">Report a concern</a></div></div>`;
 }
 function pageAccessibility(){
   return `<section class="page-hero stack"><span class="eyebrow">Accessibility</span>
@@ -4503,14 +4525,14 @@ function pageAccessibility(){
   </div>
   <div class="card stack callout"><h2>Tell us what's not working</h2>
     <p>Tell us what you were trying to do and we'll fix it or help another way.</p>
-    <div><a class="btn primary" href="#contact" data-act="contactTopic" data-id="Accessibility">Report an accessibility problem</a></div>
+    <div><a class="btn primary" href="/contact" data-act="contactTopic" data-id="Accessibility">Report an accessibility problem</a></div>
     <p class="small muted">Last reviewed ${LEGAL_UPDATED}.</p></div>`;
 }
 function legalPage(kind){
   const P = (h, ...ps) => `<h2>${h}</h2>${ps.map(x => x.startsWith("<") ? x : `<p>${x}</p>`).join("")}`;
   const L = (...xs) => `<ul>${xs.map(x => `<li>${x}</li>`).join("")}</ul>`;
   const body = kind === "privacy" ? [
-    P("Who we are", `${APP_NAME} is a youth soccer development website for clubs, coaches, families, college coaches and scouts. This policy explains what information we collect, why, who can see it and the choices you have. Questions: <a href="#contact">contact us</a> and choose <b>Privacy request</b>.`),
+    P("Who we are", `${APP_NAME} is a youth soccer development website for clubs, coaches, families, college coaches and scouts. This policy explains what information we collect, why, who can see it and the choices you have. Questions: <a href="/contact">contact us</a> and choose <b>Privacy request</b>.`),
     P("What we collect", L(
       "<b>Account details:</b> your email address, a password (stored in scrambled, hashed form by our sign-in provider, never in plain text) and your name.",
       "<b>Player information a family adds:</b> the player's name, date of birth, positions, photo, bio, club history, highlights, stats, videos and recruiting details such as school, GPA and test scores.",
@@ -4520,19 +4542,19 @@ function legalPage(kind){
       "<b>Contact form messages</b> you send us.")),
     P("What we don't do", L("We don't show ads.", "We don't sell or rent anyone's information.", "We don't use your information to build advertising profiles.")),
     P("How we use it", "To run the service: show reviews and drills to the right people, recommend drills, deliver messages, show Recruitment Profiles in the sections a family has turned on, check college coach and scout accounts, answer your questions, and keep the service secure. If you choose to get our newsletter, we also use your email address to send it. It is never on by default, and you can turn it off at any time in Account settings or with the unsubscribe link in any newsletter."),
-    P("Monitoring of chats", `To keep players safe, team chats, private messages and meeting rooms are monitored by the club the team belongs to and by ${APP_NAME}. Messages that break our <a href="#terms">Terms of Use</a> can be removed, and concerns about a child's safety can be reported to the authorities.`),
-    P("Who can see it", `Each part of a player's information is only shown to the people listed on our <a href="#safety">Safety page</a>. Recruiting listings are off until a parent turns them on. We share information with the companies that host and run ${APP_NAME} for us (database and file storage, and website hosting) only so they can provide that service, and we'd share it if the law required us to.`),
+    P("Monitoring of chats", `To keep players safe, team chats, private messages and meeting rooms are monitored by the club the team belongs to and by ${APP_NAME}. Messages that break our <a href="/terms">Terms of Use</a> can be removed, and concerns about a child's safety can be reported to the authorities.`),
+    P("Who can see it", `Each part of a player's information is only shown to the people listed on our <a href="/safety">Safety page</a>. Recruiting listings are off until a parent turns them on. We share information with the companies that host and run ${APP_NAME} for us (database and file storage, and website hosting) only so they can provide that service, and we'd share it if the law required us to.`),
     P("Children", `Many players are under 13. Accounts for players under 13 must be created and managed by a parent or guardian, who gives consent for the information they add. Players under ${RECRUIT_AGE} never have a public profile link, and youth club coaches only see their first name, last initial and birth year. A parent can review, change or delete their child's information at any time from their account, or by contacting us.`),
-    P("Your choices", L("Turn the newsletter on or off at any time in Account settings (the gear at the top).", "Edit your player's profile and recruiting details at any time.", "Turn each recruiting section on or off at any time.", "Make a profile private.", "Leave a team or club; the club loses access to your player's information.", "Ask your team's coach to take down a team photo or video of your child, or contact us and we will.", `Ask us to delete your account and your players' information: <a href="#contact">contact us</a> and choose <b>Privacy request</b>.`)),
+    P("Your choices", L("Turn the newsletter on or off at any time in Account settings (the gear at the top).", "Edit your player's profile and recruiting details at any time.", "Turn each recruiting section on or off at any time.", "Make a profile private.", "Leave a team or club; the club loses access to your player's information.", "Ask your team's coach to take down a team photo or video of your child, or contact us and we will.", `Ask us to delete your account and your players' information: <a href="/contact">contact us</a> and choose <b>Privacy request</b>.`)),
     P("Cookies and storage", "We use your browser's storage to keep you signed in and to remember small preferences. We don't use advertising or tracking cookies."),
     P("Security", "Information is sent over encrypted connections, and the database only lets each person read what this policy says they can see. No system is perfectly secure, so please use a strong password and don't share it."),
     P("Changes", "If we change this policy in a way that matters, we'll tell you on the site before the change takes effect.")
   ] : [
-    P("Agreeing to these terms", `By creating an account or using ${APP_NAME} you agree to these terms and our <a href="#privacy">Privacy Policy</a>. When you create an account we ask you to confirm this, and we keep a record of the date you agreed and which version you agreed to. If you're using ${APP_NAME} for a club or organization, you agree on its behalf.`),
+    P("Agreeing to these terms", `By creating an account or using ${APP_NAME} you agree to these terms and our <a href="/privacy">Privacy Policy</a>. When you create an account we ask you to confirm this, and we keep a record of the date you agreed and which version you agreed to. If you're using ${APP_NAME} for a club or organization, you agree on its behalf.`),
     P("Accounts", L("Give accurate information and keep your password safe.", "Accounts for players under 13 must be created and run by a parent or guardian. Players aged 13 to 17 need a parent or guardian's permission.", "College coach accounts need a current school email address. Pro scout accounts are only active after we approve them, and we can remove that approval.", "You're responsible for what happens under your account.")),
     P("Your content", `Families own their players' profiles and the content they add. Coaches and clubs keep responsibility for the reviews, notes and references they write. You give ${APP_NAME} permission to store and show your content to the people allowed to see it, only to run the service.`),
     P("Acceptable use", "Don't use NextPass to:", L("harass, bully or embarrass anyone, especially a child;", "contact a player other than through their family, or ask a minor to move a conversation elsewhere;", "pretend to be someone you're not, or claim a role or organization you don't have;", "copy, scrape or collect other people's information;", "upload anything you don't have the right to share, or anything unlawful or sexual;", "try to break, overload or get around the security of the service."), "We can remove content or suspend accounts that break these rules, and report concerns about a child's safety to the authorities."),
-    P("Plans and payment", `Prices are shown on our <a href="#pricing">Pricing page</a>. Paid plans are subscriptions, billed monthly or yearly in advance to the card you add at checkout. Payments are handled securely by Stripe. We'll always tell you the price and get your agreement before you're charged. College coach and approved scout accounts are free.`),
+    P("Plans and payment", `Prices are shown on our <a href="/pricing">Pricing page</a>. Paid plans are subscriptions, billed monthly or yearly in advance to the card you add at checkout. Payments are handled securely by Stripe. We'll always tell you the price and get your agreement before you're charged. College coach and approved scout accounts are free.`),
     P("Automatic renewal", `Every paid plan renews automatically at the end of each billing period (each month or each year) and your card is charged for the next period, unless you cancel before your renewal date. Your renewal date is shown on your billing page and in Manage billing. If a price changes, we'll tell you before the new price applies, and it starts at your next renewal.`),
     P("Free trials", `If your plan starts with a free trial, such as 3 months free, you won't be charged during the trial. When the trial ends, the plan turns into a paid subscription and your card is charged, unless you cancel before the trial ends.`),
     P("Cancelling", `You can cancel any time in <b>Manage billing</b>. Cancelling stops the next renewal: you keep your plan until the end of the period you've already paid for, and you won't be charged again.`),
@@ -4541,7 +4563,7 @@ function legalPage(kind){
     P("Drills and physical activity", "Drills involve physical activity. Players should warm up, use a safe space and stop if something hurts. Parents decide which drills suit their child. Drills aren't medical or professional advice."),
     P("The service", `We work hard to keep ${APP_NAME} available and accurate, but it's provided as it is, and features may change. To the extent the law allows, we aren't liable for indirect losses, and our total liability is limited to what you paid us in the 12 months before a claim.`),
     P("Ending your account", "You can stop using NextPass and ask us to delete your account at any time. We can suspend or close accounts that break these terms."),
-    P("Changes and contact", `If we change these terms in a way that matters, we'll tell you on the site first. These terms are governed by the laws of the State of Ohio. Questions: <a href="#contact">contact us</a>.`)
+    P("Changes and contact", `If we change these terms in a way that matters, we'll tell you on the site first. These terms are governed by the laws of the State of Ohio. Questions: <a href="/contact">contact us</a>.`)
   ];
   return `<section class="page-hero stack"><span class="eyebrow">${kind === "privacy" ? "Privacy" : "Terms"}</span>
     <h1>${kind === "privacy" ? "Privacy Policy" : "Terms of Use"}</h1><p class="muted small">Last updated ${LEGAL_UPDATED}</p></section>
@@ -4555,7 +4577,14 @@ function setTitle(){
     : !S.uid ? (S.portal || S.wantSignin ? "Sign in" : "") : "";
   const want = t ? `${t} · ${APP_NAME}` : `${APP_NAME} · Youth soccer player development and recruiting`;
   if(!S.uid || S.publicPage || S.publicSlug){ if(document.title !== want) document.title = want; } else if(document.title !== APP_NAME) document.title = APP_NAME;
+  const id = S.publicPage === "for-parents" ? "how-it-works" : S.publicPage, seo = id && PAGE_SEO[id];
+  const meta = (sel, attr, v) => { const el = document.querySelector(sel); if(el && v && el.getAttribute(attr) !== v) el.setAttribute(attr, v); };
+  if(!DEFAULT_META.desc){ const d = document.querySelector('meta[name="description"]'); DEFAULT_META.desc = d ? d.getAttribute("content") : ""; }
+  meta('meta[name="description"]', "content", seo ? seo.desc : DEFAULT_META.desc);
+  meta('link[rel="canonical"]', "href", SITE + (seo ? "/" + id : "/"));
+  meta('meta[property="og:url"]', "content", SITE + (seo ? "/" + id : "/"));
 }
+const DEFAULT_META = {desc:""};
 ACTS.skipMain = () => { const m = document.getElementById("main-content"); if(m) m.focus(); };
 ACTS.contactTopic = ds => { S.contactTopic = ds.id; location.hash = "contact"; };
 
@@ -4637,13 +4666,13 @@ function pagePricing(){
        ["Is Full Access free if my club uses NextPass?", "Yes. Every club plan includes Home Drills and Recruiting for every player on the club's teams."],
        ["We have two children. Do we pay twice?", `Not if they play for a club on ${APP_NAME}. Without a club, Full Access is ${PRICES.family} a month for each player.`],
        ["What happens if we change clubs?", "You keep the profile and every review. The old club loses access."],
-       ["Something else?", `<a href="#contact">Contact us</a> and we'll get back to you.`]].map(([q, a]) => `<details class="faq-d"><summary>${q}</summary><p class="muted">${a}</p></details>`).join("")}
+       ["Something else?", `<a href="/contact">Contact us</a> and we'll get back to you.`]].map(([q, a]) => `<details class="faq-d"><summary>${q}</summary><p class="muted">${a}</p></details>`).join("")}
   </section>`;
 }
 
 function pageContact(){
   if(S.contactSent) return `<section class="page-hero stack"><span class="eyebrow">Contact</span><h1>Thanks, we got your message</h1>
-    <p class="lead">We'll reply to ${esc(S.contactSent)} as soon as we can.</p><div><a class="btn" href="#how-it-works">See how ${APP_NAME} works</a></div></section>`;
+    <p class="lead">We'll reply to ${esc(S.contactSent)} as soon as we can.</p><div><a class="btn" href="/how-it-works">See how ${APP_NAME} works</a></div></section>`;
   return `<section class="page-hero stack"><span class="eyebrow">Contact</span>
     <h1>Talk to us</h1>
     <p class="lead">Questions, a club walkthrough or help with your account. We reply by email.</p></section>
@@ -4831,7 +4860,7 @@ function checkNotices(){
   for(const n of fresh.slice(0, 3)){
     const title = window.npT ? window.npT(n.text) : n.text, body = [n.sub, n.pname].filter(Boolean).join(" · ");
     if(sys){
-      try { const note = new Notification(title, {body, tag:n.key, icon:"brand/mark.svg"}); note.onclick = () => { window.focus(); ACTS.notifOpen({key:n.key}); note.close(); }; } catch(_){ toast(title); }
+      try { const note = new Notification(title, {body, tag:n.key, icon:"/brand/mark.svg"}); note.onclick = () => { window.focus(); ACTS.notifOpen({key:n.key}); note.close(); }; } catch(_){ toast(title); }
     } else toast(title + (body ? " · " + body : ""));
   }
   const badge = document.querySelector(".bell-btn"); if(badge && !S.notifOpen) render();
@@ -5776,12 +5805,15 @@ function authView(){
     <div class="stack">${side}</div>
     <form class="card stack auth-${coach||college||pro?"coach":"family"}" data-form="auth" style="align-self:start">
       <h2>${title}</h2>
+      ${S.appleOn && !college && mode !== "reset" ? `<button type="button" class="btn apple-btn" data-act="oauthApple">${mode === "signup" ? "Sign up with Apple" : "Sign in with Apple"}</button>
+      ${mode === "signup" ? `<p class="small muted">With Apple, you agree to the Terms of Use and Privacy Policy on the next screen.</p>` : ""}
+      <div class="or-line" role="presentation"><span>or with your email</span></div>` : ""}
       <label class="f" for="au-email">Email<input type="email" id="au-email" name="email" required autocomplete="email"></label>
       ${mode !== "reset" ? `<label class="f" for="au-pass">Password<input type="password" id="au-pass" name="password" required minlength="8" autocomplete="${mode==="signup"?"new-password":"current-password"}"></label>` : ""}
       ${mode === "signup" ? `<label class="f" for="au-pass2">Confirm password<input type="password" id="au-pass2" name="password2" required minlength="8" autocomplete="new-password"></label>
       <p class="small muted">At least 8 characters. Type it twice so we know it's right.</p>
       <fieldset class="consent stack"><legend class="sr-only">Agreements</legend>
-        <label class="check consent-row" for="au-terms"><input type="checkbox" id="au-terms" name="terms" required aria-describedby="auth-msg" ${S.ticks["au-terms"] ? "checked" : ""}> <span>I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
+        <label class="check consent-row" for="au-terms"><input type="checkbox" id="au-terms" name="terms" required aria-describedby="auth-msg" ${S.ticks["au-terms"] ? "checked" : ""}> <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
         <label class="check consent-row" for="au-news"><input type="checkbox" id="au-news" name="newsletter" ${S.ticks["au-news"] ? "checked" : ""}> <span>Send me the ${APP_NAME} newsletter with news and training tips. <span class="muted">(optional, unsubscribe any time)</span></span></label>
       </fieldset>` : ""}
       <p class="small" id="auth-msg" role="status" style="color:var(--accent);font-weight:600"></p>
@@ -5897,7 +5929,7 @@ function exampleProfile(){
           <div class="row between"><h3>College recruiting</h3><span class="pill plain">From age ${RECRUIT_AGE}</span></div>
           <p class="small muted">From ${RECRUIT_AGE}, a Recruitment Profile adds academics, highlights and references like this one.</p>
           <div class="ref reference"><blockquote>${esc(E.reference.text)}</blockquote><span class="small"><b>${esc(E.reference.author)}</b>, ${esc(E.reference.title)}</span></div>
-          <div><a class="btn sm" href="#recruiting">How college recruiting works</a></div>
+          <div><a class="btn sm" href="/recruiting">How college recruiting works</a></div>
         </div>
         </div>
         <div class="stack" style="gap:20px">
@@ -5907,6 +5939,12 @@ function exampleProfile(){
     </details>
   </section>`;
 }
+ACTS.oauthApple = async () => {
+  const msg = document.getElementById("auth-msg");
+  if(S.portal) savePortal(S.portal);   /* remembered across the trip to Apple, so the right setup opens on return */
+  try { const {error} = await sb.auth.signInWithOAuth({provider:"apple", options:{redirectTo:APP_URL}}); if(error) throw error; }
+  catch(e){ if(msg) msg.textContent = "Sign in with Apple isn't available right now. Use your email and password instead."; console.error(e); }
+};
 function savePortal(p){ S.portal = p || null; try { if(p) localStorage.setItem("np.portal", p); else localStorage.removeItem("np.portal"); } catch(_){} }
 ACTS.markInterest = async ds => { const ok = await save(() => rpc("mark_interest", {iid:ds.id, p_status:ds.status}), ds.status === "archived" ? "Archived" : null); if(ok) schedule("interest"); };
 ACTS.pickPortal = ds => {
@@ -5931,7 +5969,7 @@ function termsGateView(){
     <h1 class="h2">Before you continue</h1>
     <p>We've added our Terms of Use and Privacy Policy to sign-up. Please read them and agree to keep using ${APP_NAME}.</p>
     <fieldset class="consent stack"><legend class="sr-only">Agreements</legend>
-      <label class="check consent-row" for="tg-terms"><input type="checkbox" id="tg-terms" name="terms" required ${S.ticks["tg-terms"] ? "checked" : ""}> <span>I agree to the <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
+      <label class="check consent-row" for="tg-terms"><input type="checkbox" id="tg-terms" name="terms" required ${S.ticks["tg-terms"] ? "checked" : ""}> <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="muted">(required)</span></span></label>
       <label class="check consent-row" for="tg-news"><input type="checkbox" id="tg-news" name="newsletter" ${(S.ticks["tg-news"] ?? (S.consent && S.consent.newsletter)) ? "checked" : ""}> <span>Send me the ${APP_NAME} newsletter with news and training tips. <span class="muted">(optional, unsubscribe any time)</span></span></label>
     </fieldset>
     <p class="small" id="tg-msg" role="status" style="color:var(--accent);font-weight:600"></p>
@@ -5982,6 +6020,8 @@ async function onSession(session, event){
   if(m) S.publicSlug = m[1];
   try { S.portal = localStorage.getItem("np.portal") || null; } catch(_){}
   if(PAGE_IDS.includes(location.hash.slice(1))) S.publicPage = location.hash.slice(1);
+  else if(!location.hash && pagePath()) S.publicPage = pagePath();   /* nextpasssoccer.com/pricing */
+  S.routed = true;
   if(location.hash === "#for-parents"){ let n = 0; const go = () => { const sec = document.getElementById("for-parents-sec"); if(sec){ sec.scrollIntoView({block:"start"}); sec.focus({preventScroll:true}); } else if(++n < 30) setTimeout(go, 150); }; setTimeout(go, 150); }
   if(location.hash === "#coach") savePortal("coach");
   if(location.hash === "#parent") savePortal("family");
@@ -5999,6 +6039,10 @@ async function onSession(session, event){
   render();
   loadTimer = setTimeout(() => { if(S.loading){ S.notice = "Still connecting. Check your internet connection."; render(); } }, 10000);
   sb.auth.onAuthStateChange((event, session) => { setTimeout(() => onSession(session, event), 0); });
+  /* Sign in with Apple shows up by itself once Apple is switched on in Supabase (Authentication -> Providers) */
+  if(window.__NP_APPLE) S.appleOn = true;
+  else try { fetch(cfg.supabaseUrl + "/auth/v1/settings", {headers:{apikey:cfg.supabaseKey}}).then(r => r.ok ? r.json() : null)
+    .then(j => { if(j && j.external && j.external.apple){ S.appleOn = true; if(!S.uid) render(); } }).catch(() => {}); } catch(_){}
   const {data} = await sb.auth.getSession();
   await onSession(data.session, "INITIAL");
 })();
@@ -6566,7 +6610,7 @@ const OFFER_ENDS = Date.parse("2027-01-01T00:00:00-05:00");
 const offerOn = () => Date.now() < OFFER_ENDS;
 /* shown next to every way to buy: auto-renewal and refunds, said up front */
 function renewNote(){
-  return `<p class="small muted renew-note">Plans renew automatically every month or year until you cancel. Cancel any time before your renewal date in Manage billing. Payments are non-refundable. See the <a href="#terms">Terms of Use</a>.</p>`;
+  return `<p class="small muted renew-note">Plans renew automatically every month or year until you cancel. Cancel any time before your renewal date in Manage billing. Payments are non-refundable. See the <a href="/terms">Terms of Use</a>.</p>`;
 }
 function buyNotes(){ return offerNote() + renewNote(); }
 function offerNote(){
@@ -7382,9 +7426,13 @@ function spNewBoard(type, format, teamId){
   return {id:null, title:"", notes:"", teamId:teamId ?? (teams[0] ? teams[0].id : ""), format, type, ...setPieceBoard(type, format)};
 }
 function spFix(j){
+  const ball = j.ball && isFinite(j.ball.x) && isFinite(j.ball.y) ? {x:+j.ball.x, y:+j.ball.y} : null;
+  /* boards only show your own side: older boards drop the opposition and their runs, but keep the delivery from the ball */
+  const fromBall = a => ball && Math.hypot(a.x1 - ball.x, a.y1 - ball.y) < 3;
+  const old = (j.away || []).length > 0;   /* saved before the change: its opposition runs belonged to the players we no longer draw */
+  const arrows = (j.arrows || []).filter(a => !old || a.kind !== "opp" || fromBall(a)).map(a => old && a.kind === "opp" ? {...a, kind:"pass"} : {...a});
   return {id:null, title:"", notes:"", teamId:"", format:"11v11", ...j, type:SET_TYPES.some(x => x.k === j.type) ? j.type : SET_TYPES[0].k,
-    home:(j.home || []).map(p => ({...p})), away:(j.away || []).map(p => ({pos:p.pos, x:p.x, y:p.y})), arrows:(j.arrows || []).map(a => ({...a})),
-    ball:j.ball && isFinite(j.ball.x) && isFinite(j.ball.y) ? {x:+j.ball.x, y:+j.ball.y} : null};
+    home:(j.home || []).map(p => ({...p})), away:[], arrows, ball};
 }
 function sp(){
   if(!S.sp){
@@ -7452,7 +7500,7 @@ function spBoardCard(t, staff){
     <p class="small muted">${help}</p>
     <div class="tac-wrap sp-wrap${staff ? "" : " view"}">${boardSvg({home:t.home, away:t.away, arrows:t.arrows, ball:t.ball}, sel, {id:"sp-board", tool, full, view:att ? "top" : "bottom", fixedBall:!staff, scale:SP_SCALE,
       label:`${setLabel(t.type)}, ${t.format}. Your team is orange and ${att ? "attacks the goal at the top" : "defends the goal at the bottom"}. The opposition is blue.`})}</div>
-    <p class="tac-key small muted"><span><span class="tac-dot home" aria-hidden="true"></span>Your team</span><span><span class="tac-dot away" aria-hidden="true"></span>Opposition</span>${kinds.has("run") ? `<span><span class="tac-line run" aria-hidden="true"></span>Run</span>` : ""}${kinds.has("pass") ? `<span><span class="tac-line pass" aria-hidden="true"></span>Pass / delivery</span>` : ""}${kinds.has("opp") ? `<span><span class="tac-line sp-opp" aria-hidden="true"></span>Opposition run</span>` : ""}</p>
+    <p class="tac-key small muted"><span><span class="tac-dot home" aria-hidden="true"></span>${att ? "Your attackers" : "Your defenders"}</span>${kinds.has("run") ? `<span><span class="tac-line run" aria-hidden="true"></span>Run</span>` : ""}${kinds.has("pass") ? `<span><span class="tac-line pass" aria-hidden="true"></span>Pass / delivery</span>` : ""}${kinds.has("opp") ? `<span><span class="tac-line sp-opp" aria-hidden="true"></span>Opposition run</span>` : ""}</p>
   </section>`;
 }
 function spPanel(t, staff){

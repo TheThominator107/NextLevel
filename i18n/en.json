@@ -7055,5 +7055,17 @@
 "9315": "{0}'s applications",
 "9316": "{0}: applied, waiting for the host",
 "9317": "{0}: not selected",
-"9318": "✓ {0}: accepted"
+"9318": "✓ {0}: accepted",
+"9319": "Sign in with Apple",
+"9320": "Sign in with Apple isn't available right now. Use your email and password instead.",
+"9321": "Sign up with Apple",
+"9322": "With Apple, you agree to the Terms of Use and Privacy Policy on the next screen.",
+"9323": "Your attackers",
+"9324": "Your defenders",
+"9325": "apple",
+"9326": "content",
+"9327": "download",
+"9328": "href",
+"9329": "or with your email",
+"9330": "popstate"
 }

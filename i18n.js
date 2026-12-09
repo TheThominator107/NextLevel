@@ -158,7 +158,7 @@ window.npT = s => SHADOW ? s : tr(s);
 if(LANG === "es" || SHADOW){
   if(!SHADOW) document.documentElement.lang = "es";
   setTimeout(reveal, 2500);
-  fetch("i18n/es.json?v=" + (document.documentElement.dataset.i18nv || "1")).then(r => r.json()).then(j => {
+  fetch("/i18n/es.json?v=" + (document.documentElement.dataset.i18nv || "1")).then(r => r.json()).then(j => {
     DICT = new Map(Object.entries(j.d || {}));
     compile(j.p || []);
     const go = () => { start(); reveal(); };

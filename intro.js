@@ -36,7 +36,7 @@ const pips = (n, at) => `<span class="iv-pips">${[1,2,3,4,5].map(i => `<i data-o
 function sceneHtml(s){
   switch(s.id){
   case "intro": return `<div class="iv-center">
-      <img src="brand/mark.svg" alt="" class="iv-mark" data-in=".2" data-fx="pop">
+      <img src="/brand/mark.svg" alt="" class="iv-mark" data-in=".2" data-fx="pop">
       <div class="iv-word" data-in=".55" translate="no">Next<span>Pass</span></div>
       <p class="iv-tag" data-in="1.1">Youth soccer development, from first touch to first offer.</p>
       <div class="iv-chips"><span data-in="1.8" data-fx="pop">Coaches</span><span data-in="2.05" data-fx="pop">Players</span><span data-in="2.3" data-fx="pop">Parents</span></div>
@@ -117,7 +117,7 @@ function sceneHtml(s){
     <div class="iv-toast" data-in="3.1" data-fx="down" style="top:22px"><span class="iv-dot"></span><span><b>A college coach is interested</b><small>Division I · Ohio</small></span></div>
     <div class="iv-toast" data-in="4.3" data-fx="down" style="top:78px"><span class="iv-dot blue"></span><span><b>Club invite</b><small>Training session on Saturday</small></span></div>`;
   case "end": return `<div class="iv-center">
-      <img src="brand/mark.svg" alt="" class="iv-mark sm" data-in=".2" data-fx="pop">
+      <img src="/brand/mark.svg" alt="" class="iv-mark sm" data-in=".2" data-fx="pop">
       <p class="iv-big" data-in=".5">Develop every player.<br><span>Get every player seen.</span></p>
       <p class="iv-tag" data-in="1.3">Coaches · Players · Parents · College coaches · Scouts</p>
       <span class="iv-cta" data-in="2" data-fx="pop">Start your club or join your team today</span>
@@ -150,7 +150,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(_){ return false; } };
 const state = {t:0, playing:true, last:null, raf:null, root:null, visible:true, userPaused:false, sound:false, audio:null};
-const JINGLE = "audio/intro-jingle.mp3?v=4";  /* bump when the jingle changes, so browsers fetch the new one */
+const JINGLE = "/audio/intro-jingle.mp3?v=4";  /* bump when the jingle changes, so browsers fetch the new one */
 
 /* the music only plays after someone turns the sound on. While it plays, the music is the clock and the
    animation follows it. The music is only moved on purpose (sound on, play, chapter, replay), never to chase

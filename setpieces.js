@@ -92,10 +92,11 @@ export function setPieceBoard(type, format){
   const runs = att.filter(r => r.length > 4).map(r => ({from:[r[2], r[3]], to:[r[4], r[5]]}));
   const line = (from, to, kind) => { const [x1, y1] = t.att ? from : flip(from), [x2, y2] = t.att ? to : flip(to); return {kind, x1, y1, x2, y2}; };
   const ball = t.att ? s.ball : flip(s.ball);
+  /* only your own side is drawn: attackers on attacking set pieces, defenders on defending ones */
   return {
     home: t.att ? put(att, false) : put(def, true).map(p => ({...p, pos:DEF_LABEL[p.job] || p.pos})),
-    away: (t.att ? put(def, false) : put(att, true)).map(({pos, x, y}) => ({pos, x, y})),
-    arrows: [line(s.ball, s.aim, t.att ? "pass" : "opp"), ...runs.map(r => line(r.from, r.to, t.att ? "run" : "opp"))],
+    away: [],
+    arrows: t.att ? [line(s.ball, s.aim, "pass"), ...runs.map(r => line(r.from, r.to, "run"))] : [line(s.ball, s.aim, "pass")],
     ball: {x:ball[0], y:ball[1]}
   };
 }
