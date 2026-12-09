@@ -1,3 +1,5 @@
 .DS_Store
 *.zip
 .env
+mobile/google-services.json
+mobile/android/app/google-services.json

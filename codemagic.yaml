@@ -2,6 +2,8 @@
 # No Mac needed: connect this GitHub repo in Codemagic, add your App Store Connect API key
 # under Team settings -> Integrations (name it "NextPass App Store Connect"), then start "NextPass iOS".
 # The app project lives in mobile/ (see mobile/README.md).
+# Notifications: turn on Push Notifications for com.nextpasssoccer.app in Apple Developer -> Identifiers
+# BEFORE the first build, so the signing profile Codemagic makes includes it.
 workflows:
   nextpass-ios:
     name: NextPass iOS
@@ -29,6 +31,8 @@ workflows:
           if [ ! -d ios ]; then npx cap add ios; fi
           npx capacitor-assets generate --ios
           npx cap sync ios
+      - name: Notifications (Push Notifications entitlement and device token hook)
+        script: python3 scripts/ios-push.py
       - name: Permissions text and export compliance
         script: |
           PLIST=ios/App/App/Info.plist

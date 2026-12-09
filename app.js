@@ -596,6 +596,9 @@ async function loadMe(){
   fixView(); render();
   if(S.billingBack){ const b = S.billingBack; S.billingBack = null; billingReturn(b); }
   loadSteps();
+  /* the apps: set up phone notifications once per account, then open a notification that was tapped */
+  if(IN_APP && S.me && S.pushUid !== S.uid){ S.pushUid = S.uid; await pushInit(); }
+  if(IN_APP && S.me) pushOpenNow();
 }
 
 const timers = {};
@@ -792,7 +795,7 @@ function render(){
   else if(S.me && isStaff() && clubWaiting()) body = clubPending();
   else body = viewBody();
   const banners = (S.notice && !S.loading ? `<div class="banner">${esc(S.notice)}</div>` : "");
-  const strip = S.loading || S.publicPage || !S.me ? "" : billBanner();
+  const strip = S.loading || S.publicPage || !S.me ? "" : billBanner() + pushBanner();
   const ci = document.getElementById("chat-input");
   const keep = ci ? {v:ci.value, f:document.activeElement===ci, s:ci.selectionStart, e:ci.selectionEnd, ann:(document.getElementById("chat-ann")||{}).checked} : null;
   const th = document.getElementById("thread");
@@ -2711,6 +2714,7 @@ function settingsView(){
     <div class="card stack"><h2>Newsletter</h2>
       <label class="check" for="set-news"><input type="checkbox" id="set-news" data-change="newsletter" ${S.consent && S.consent.newsletter ? "checked" : ""} ${S.consent === undefined ? "disabled" : ""}> Send me the ${APP_NAME} newsletter with news and training tips</label>
       <p class="small muted">You can turn this off any time. Read how we use your email in the <a href="/privacy">Privacy Policy</a>.</p></div>
+    ${IN_APP ? pushCard() : ""}
     <div class="card stack"><h2>Language</h2><p class="small muted">Choose the language for ${APP_NAME} on this device.</p><div>${langToggle("btn")}</div></div>
     <div class="card stack"><h2>Your account</h2><p><b>${esc(S.me.name || "")}</b> · ${esc(role)}</p>
       ${fam ? `<p class="small muted">Your players' profiles, reviews and messages belong to your account. If a player leaves a club, you keep everything; that club's coaches lose access.</p>` : ""}
@@ -3221,7 +3225,7 @@ const ACTS = {
   },
   delComment: async ds => { await save(() => S.db.doc("comments/" + ds.id).delete(), "Deleted"); },
   leave: async () => { closeModal(); const ok = await save(() => S.db.doc("members/" + S.uid).delete(), "You left the club"); if(ok) await loadMe(); },
-  signOut: async () => { await sb.auth.signOut(); },
+  signOut: async () => { await pushForget(); await sb.auth.signOut(); },
 };
 
 /* team invites: look up the team and club name (works before sign-in) */
@@ -4908,11 +4912,11 @@ function notifPanel(list){
   const seen = S.notifSeenBefore || 0;
   const perm = typeof Notification === "undefined" ? "none" : Notification.permission;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !window.navigator.standalone;
-  const onOff = perm === "default" ? `<div class="notif-perm"><p class="small">Get a notification on this device when a meeting is scheduled, changed or about to start${isStaff() ? "" : ", or your coach posts team highlights or shares a tactic"}.</p><button type="button" class="btn sm primary" data-act="notifAllow">Turn on notifications</button></div>`
+  const onOff = IN_APP ? (S.push ? `<div class="notif-perm">${pushStatusHtml()}</div>` : "") : perm === "default" ? `<div class="notif-perm"><p class="small">Get a notification on this device when a meeting is scheduled, changed or about to start${isStaff() ? "" : ", or your coach posts team highlights or shares a tactic"}.</p><button type="button" class="btn sm primary" data-act="notifAllow">Turn on notifications</button></div>`
     : perm === "denied" ? `<p class="small muted notif-perm">Notifications are blocked for this site. Turn them on in your browser's site settings.</p>`
     : perm === "none" && ios ? `<p class="small muted notif-perm">On iPhone, tap Share → Add to Home Screen and open NextPass from there to get notifications.</p>` : "";
   return `<div class="notif-panel" id="notif-panel" role="region" aria-label="Notifications">
-    <div class="row between"><h2 class="h3" style="margin:0">Notifications</h2>${perm === "granted" ? `<span class="small muted">🔔 On for this device</span>` : ""}</div>
+    <div class="row between"><h2 class="h3" style="margin:0">Notifications</h2>${perm === "granted" && !IN_APP ? `<span class="small muted">🔔 On for this device</span>` : ""}</div>
     ${list.length ? `<ul class="notif-list">${list.map(n => `<li><button type="button" class="notif-item${n.at > seen ? " new" : ""}" data-act="notifOpen" data-key="${esc(n.key)}">
         <span class="ni-ic" aria-hidden="true">${n.icon}</span><span class="ni-body"><b>${esc(n.text)}</b>${n.sub ? `<span class="small">${esc(n.sub)}</span>` : ""}<span class="small muted">${esc(n.pname)}${n.at > seen ? ` · <span class="ni-new">New</span>` : ""}</span></span></button></li>`).join("")}</ul>`
       : `<p class="small muted">Nothing new. ${isStaff() ? "Meeting requests, scheduled times and reminders show up here." : "Meeting updates and reminders, new team highlights and tactics your coach shares show up here."}</p>`}
@@ -4938,6 +4942,97 @@ ACTS.notifOpen = ds => {
   const m = S.meetings.find(x => x.id === (n && n.m ? n.m.id : ds.id)); if(!m) return render();
   S.view = "messages"; S.msgKind = "pm"; S.pmPlayer = m.playerId; S.pmTab = "meetings"; S.meetingId = m.id; S.menuOpen = false; render(); window.scrollTo(0, 0);
 };
+/* ---------- phone notifications (the NextPass iPhone and Android apps only) ----------
+   The app registers this phone with Apple or Google and saves the phone's token (register_push).
+   The database queues an event for each new message, meeting, review, application or recruiting
+   message, and the send-push function delivers it (migration 046). Tapping one opens the right screen. */
+const PUSH_TOKEN = "np-push-token";
+function pushApi(){
+  try { const C = window.Capacitor; if(!IN_APP || !C || !C.isPluginAvailable || !C.isPluginAvailable("PushNotifications")) return null;
+    return (C.Plugins && C.Plugins.PushNotifications) || (C.registerPlugin ? C.registerPlugin("PushNotifications") : null); } catch(_){ return null; }
+}
+const pushPlatform = () => { try { return window.Capacitor.getPlatform() === "ios" ? "ios" : "android"; } catch(_){ return /iP(hone|ad|od)/.test(navigator.userAgent) ? "ios" : "android"; } };
+const PUSH_ERR = "This phone couldn't be signed up for notifications. Try again later.";
+let pushReady = false;
+async function pushInit(){
+  const P = pushApi(); if(!P || !S.uid){ S.push = null; return; }
+  S.push = S.push || {perm:"unknown", on:false};
+  if(!pushReady){ pushReady = true;
+    try {
+      await P.addListener("registration", async t => {
+        const token = t && t.value; if(!token || !S.uid) return;
+        try { await rpc("register_push", {p_token:token, p_platform:pushPlatform(), p_lang:LANG}); localStorage.setItem(PUSH_TOKEN, token); S.push.on = true; S.push.err = null; }
+        catch(e){ S.push.err = PUSH_ERR; console.error("push", e); }
+        render();
+      });
+      await P.addListener("registrationError", e => { if(S.push) S.push.err = PUSH_ERR; console.error("push", e); render(); });
+      /* NextPass is open: iPhone shows its own banner; Android shows nothing, so show a toast. Fetch what changed either way. */
+      await P.addListener("pushNotificationReceived", n => { if(pushPlatform() === "android") toast([n && n.title, n && n.body].filter(Boolean).join(": ") || "New update"); pushRefresh(pushData(n && n.data)); });
+      await P.addListener("pushNotificationActionPerformed", a => { S.pushOpen = pushData(a && a.notification && a.notification.data); pushOpenNow(); });
+    } catch(e){ console.error("push", e); }
+  }
+  if(pushPlatform() === "android"){ try { await P.createChannel({id:"nextpass", name:"Messages and updates", description:"New messages, meeting requests, reviews and application updates", importance:4, visibility:0}); } catch(_){} }
+  let perm = "prompt"; try { perm = (await P.checkPermissions()).receive || "prompt"; } catch(_){}
+  S.push.perm = perm === "granted" ? "granted" : perm === "denied" ? "denied" : "prompt";
+  if(S.push.perm === "granted" && !lsGet("push-off", false)){ try { await P.register(); } catch(e){ S.push.err = PUSH_ERR; console.error("push", e); } }
+  else S.push.on = false;
+  render();
+}
+/* the data comes as an object on iPhone and as text on Android */
+function pushData(raw){
+  let d = raw && raw.np !== undefined ? raw.np : raw;
+  if(typeof d === "string"){ try { d = JSON.parse(d); } catch(_){ d = null; } }
+  return d && typeof d === "object" ? d : null;
+}
+function pushRefresh(d){
+  const keys = {team:["messages"], pm:["pmessages"], meeting:["meetings","pmessages"], net:["net"], oppapps:["apps"], opps:["apps","opps"], recruit:["interest"], review:["reviews","profiles"], roster:["requests"], dash:["requests","players","club"]};
+  ((d && keys[d.v]) || []).forEach(schedule);
+}
+/* open the screen a tapped notification is about, once the account has loaded */
+function pushOpenNow(){
+  const d = S.pushOpen; if(!d || !S.me) return;
+  S.pushOpen = null; pushRefresh(d);
+  closeModal(); S.publicPage = null; S.menuOpen = false; S.navOpen = null; S.notifOpen = false; S.preview = false;
+  if(d.v === "team"){ S.view = "messages"; S.msgKind = "team"; if(d.team) S.chatTeam = d.team; }
+  else if(d.v === "pm" || d.v === "meeting"){ S.view = "messages"; S.msgKind = "pm"; S.pmPlayer = d.player; S.pmTab = d.v === "meeting" ? "meetings" : "chat"; S.meetingId = d.v === "meeting" ? d.meeting || null : null; }
+  else if(d.v === "net" && d.who){ ACTS.netOpen({id:d.who}); return; }
+  else if(d.v === "oppapps"){ S.view = "opps"; fixView(); render(); window.scrollTo(0, 0); if(d.opp) ACTS.oppApps({id:d.opp}); return; }
+  else if(d.v === "opps"){ S.view = "recruit"; fixView(); render(); window.scrollTo(0, 0); const c = document.getElementById("myapps-h"); if(c) c.scrollIntoView({block:"start"}); return; }
+  else if(d.v === "recruit"){ S.view = "recruit"; if(d.sec) S.rsec = d.sec; }
+  else if(d.v === "review"){ S.view = "home"; if(d.player) S.childId = d.player; S.ptab = "dev"; }
+  else if(d.v === "roster"){ S.view = "roster"; S.teamFilter = "all"; }
+  else S.view = "dash";
+  fixView(); render(); window.scrollTo(0, 0);
+}
+ACTS.pushOn = async () => {
+  const P = pushApi(); if(!P || !S.push) return;
+  lsSet("push-off", false); lsSet("push-later", false);
+  let perm = "denied"; try { perm = (await P.requestPermissions()).receive; } catch(_){}
+  S.push.perm = perm === "granted" ? "granted" : perm === "denied" ? "denied" : "prompt";
+  if(S.push.perm === "granted"){ try { await P.register(); toast("Notifications are on for this phone"); } catch(e){ S.push.err = PUSH_ERR; } }
+  else if(S.push.perm === "denied") toast("Notifications are off for NextPass in your phone's settings.", true);
+  render();
+};
+ACTS.pushOff = async () => { lsSet("push-off", true); await pushForget(); toast("Notifications are off for this phone"); render(); };
+ACTS.pushLater = () => { lsSet("push-later", true); render(); };
+/* take this phone off the account (turning off, signing out) */
+async function pushForget(){
+  let token = null; try { token = localStorage.getItem(PUSH_TOKEN); } catch(_){}
+  if(S.push) S.push.on = false;
+  if(!token || !sb) return;
+  try { await rpc("unregister_push", {p_token:token}); localStorage.removeItem(PUSH_TOKEN); } catch(e){ console.error("push", e); }
+}
+const pushBanner = () => IN_APP && S.push && S.push.perm === "prompt" && !lsGet("push-later", false) && !lsGet("push-off", false)
+  ? `<div class="banner push-banner" role="status"><span><b>Turn on notifications?</b> Get a notification when someone messages you, asks to meet, adds a review or answers an application.</span><span class="row"><button type="button" class="btn sm primary" data-act="pushOn">Turn on</button><button type="button" class="btn sm ghost" data-act="pushLater">Not now</button></span></div>` : "";
+function pushStatusHtml(){
+  if(!S.push) return "";
+  if(S.push.perm === "denied") return `<p class="small muted">Notifications are off for NextPass in your phone's settings. To turn them on, open your phone's Settings, find NextPass and allow notifications.</p>`;
+  if(S.push.on) return `<p class="small">🔔 On for this phone.</p><div><button type="button" class="btn sm" data-act="pushOff">Turn off on this phone</button></div>`;
+  return `<p class="small muted">Off on this phone.</p><div><button type="button" class="btn sm primary" data-act="pushOn">Turn on notifications</button></div>`;
+}
+const pushCard = () => S.push ? `<div class="card stack"><h2>Notifications</h2>
+  <p class="small muted">Get notified on this phone about messages, meetings, reviews and applications.</p>
+  ${pushStatusHtml()}${S.push.err ? `<p class="small danger-text" role="alert">${esc(S.push.err)}</p>` : ""}</div>` : "";
 ACTS.notifAllow = async () => {
   try { await Notification.requestPermission(); } catch(_){}
   if(typeof Notification !== "undefined" && Notification.permission === "granted"){ lsSet("notified", allNotices().map(n => n.key)); toast("Notifications are on for this device"); }
@@ -6117,7 +6212,7 @@ async function onSession(session, event){
   S.uid = uid; S.authChecked = true; S.consent = undefined; S.newsList = undefined; S.needTerms = false;
   if(uid) checkTerms(uid);
   if(!uid){
-    subscribeClub(null); S.drillSteps = {}; S.stepsLoaded = false;
+    subscribeClub(null); S.drillSteps = {}; S.stepsLoaded = false; S.push = null; S.pushUid = null;
     S.me = undefined; S.loading = false; S.view = null; S.menuOpen = false; S.find = null; S.childId = null; S.authMode = "signin"; S.ptab = "dev"; S.playerId = null; S.chatTeam = null; S.pub = S.publicSlug ? S.pub : null;
     render();
     if(S.publicSlug && !S.pub) loadPublic(S.publicSlug);

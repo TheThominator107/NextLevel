@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="76">
+<html lang="en" data-i18nv="77">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1797,6 +1797,9 @@ div.tac-saved-row > .row{flex-wrap:wrap;gap:6px}
 .bill-strip{background:var(--warn-soft);border-bottom:1px solid var(--line)}
 .bill-strip .bill-banner{max-width:1120px;margin:0 auto;padding:10px 20px;background:none;border-radius:0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .bill-strip .bill-banner.warn{box-shadow:inset 4px 0 0 var(--accent-fill)}
+.bill-strip .push-banner{max-width:1120px;margin:0 auto;padding:10px 20px;background:none;border-radius:0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--ink);font-weight:400}
+.bill-strip:has(> .push-banner:only-child){background:var(--blue-soft)}
+.bill-strip .bill-banner + .push-banner{border-top:1px solid var(--line)}
 
 /* View session: the team's practice plan, read-only */
 .vs-head .cal-kind{align-self:flex-start}
