@@ -1,0 +1,54 @@
+# Builds the NextPass iPhone app on a cloud Mac (codemagic.io) and sends it to TestFlight.
+# No Mac needed: connect this GitHub repo in Codemagic, add your App Store Connect API key
+# under Team settings -> Integrations (name it "NextPass App Store Connect"), then start "NextPass iOS".
+# The app project lives in mobile/ (see mobile/README.md).
+workflows:
+  nextpass-ios:
+    name: NextPass iOS
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: mobile
+    integrations:
+      app_store_connect: NextPass App Store Connect
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.nextpasssoccer.app
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        # The app's Apple ID: App Store Connect -> your app -> App Information -> Apple ID (a number)
+        APP_STORE_APPLE_ID: "0000000000"
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Install
+        script: npm install
+      - name: Create the iOS project
+        script: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx capacitor-assets generate --ios
+          npx cap sync ios
+      - name: Permissions text and export compliance
+        script: |
+          PLIST=ios/App/App/Info.plist
+          set_str () { /usr/libexec/PlistBuddy -c "Delete :$1" "$PLIST" 2>/dev/null || true; /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$PLIST"; }
+          set_str NSCameraUsageDescription "NextPass uses the camera when you choose to take a photo or video, such as a player photo or a team highlight."
+          set_str NSPhotoLibraryUsageDescription "NextPass opens your photos when you choose a player photo, a highlight or a video to upload."
+          set_str NSMicrophoneUsageDescription "NextPass uses the microphone when you record a video to upload."
+          /usr/libexec/PlistBuddy -c "Delete :ITSAppUsesNonExemptEncryption" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
+      - name: Code signing
+        script: xcode-project use-profiles
+      - name: Build number
+        script: |
+          LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          cd ios/App && agvtool new-version -all $((LATEST + 1))
+      - name: Build
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

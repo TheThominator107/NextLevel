@@ -1,0 +1,33 @@
+{
+  "appId": "com.nextpasssoccer.app",
+  "appName": "NextPass",
+  "webDir": "www",
+  "appendUserAgent": "NextPassApp/1.0",
+  "backgroundColor": "#0b1320",
+  "server": {
+    "url": "https://nextpasssoccer.com",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "nextpasssoccer.com",
+      "*.nextpasssoccer.com",
+      "acooqawdftsqbdrxgepc.supabase.co",
+      "appleid.apple.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b1320"
+  },
+  "android": {
+    "backgroundColor": "#0b1320",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "launchAutoHide": true,
+      "backgroundColor": "#0b1320",
+      "showSpinner": false
+    }
+  }
+}

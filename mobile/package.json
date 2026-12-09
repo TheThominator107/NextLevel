@@ -1,0 +1,23 @@
+{
+  "name": "nextpass-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NextPass for iPhone and Android: the nextpasssoccer.com app in a native shell (Capacitor).",
+  "scripts": {
+    "add:android": "cap add android && capacitor-assets generate --android && cap sync android",
+    "add:ios": "cap add ios && capacitor-assets generate --ios && cap sync ios",
+    "sync": "cap sync",
+    "open:android": "cap open android",
+    "open:ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.0",
+    "@capacitor/core": "^8.5.0",
+    "@capacitor/ios": "^8.5.0",
+    "@capacitor/splash-screen": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.5.0"
+  }
+}

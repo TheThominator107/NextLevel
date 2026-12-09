@@ -261,6 +261,11 @@ const S = {ticks:{},
   messages:[], chatTeam:null, pmessages:[], reactions:[], reactFor:null, opps:[], oppKind:"", oppGender:"", oppQ:"", meetings:[], teamCoaches:[], pmPlayer:null, pmTab:"chat", meetingId:null
 };
 const APP_URL = location.origin + "/";
+/* Inside the NextPass iPhone and Android apps (mobile/ wraps this site): the stores don't allow buying plans
+   outside their own payment systems, so the apps show no prices, plans, checkout or billing links.
+   People buy on nextpasssoccer.com, and everything they paid for works in the app. */
+const IN_APP = /NextPassApp/.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+if(IN_APP) document.documentElement.classList.add("in-app");
 /* invite links: coaches get #coach-join-<club code>, families get #team-<team id> */
 const coachInviteUrl = () => APP_URL + "#coach-join-" + S.club.code;
 const teamInviteUrl = t => APP_URL + "#team-" + t.id;
@@ -401,7 +406,7 @@ function recommendCard(p, opts = {}){
   const R = recommendFor(p.id);
   const head = `<div class="row between rec-head"><h2>${opts.title || "Recommended home drills"}</h2>${opts.picker || ""}<span class="pill good">Based on the coach's review</span></div>`;
   if(!R) return `<div class="card stack rec-card">${head}<p class="muted">Recommendations appear after the coach's first review.</p></div>`;
-  if(opts.locked) return `<div class="locked">${head}<p>${R.picks.length} drills picked for ${esc(p.name)} from the latest review, focusing on ${R.focus.map(f => esc(f.label)).join(", ")}.</p><button class="btn primary" data-act="buyHome">See Full Access</button></div>`;
+  if(opts.locked) return `<div class="locked">${head}<p>${R.picks.length} drills picked for ${esc(p.name)} from the latest review, focusing on ${R.focus.map(f => esc(f.label)).join(", ")}.</p>${IN_APP ? `<p class="small muted">Not included in your account.</p>` : `<button class="btn primary" data-act="buyHome">See Full Access</button>`}</div>`;
   return `<div class="card stack rec-card">${head}
     <p class="small muted">From ${esc(R.last.coachName || "the coach")}'s review on ${fmtDate(R.last.date)}.${R.focus.length ? " Focus areas:" : ""}</p>
     ${R.focus.length ? `<div class="chips">${R.focus.map(f => `<span class="chip imp" title="${esc(f.why.join(", "))}">${esc(f.label)} · ${esc(f.why[0])}</span>`).join("")}</div>` : ""}
@@ -485,7 +490,7 @@ async function save(fn, ok){
 let sb = null, channel = null, loadTimer;
 const TABLE = {clubs:"clubs", teams:"teams", players:"players", reviews:"reviews", assignments:"assignments", drills:"drills",
   members:"members", profiles:"player_profiles", comments:"comments", messages:"messages",
-  pmessages:"private_messages", meetings:"meetings", requests:"join_requests", interest:"recruit_interest", shortlist:"college_shortlist", college:"college_coaches", sessions:"team_sessions", tactics:"team_tactics", teamInstr:"team_instructions", highlights:"team_highlights", reactions:"message_reactions", opps:"opportunities", homeSessions:"home_sessions", apps:"opportunity_applications", net:"network_messages"};
+  pmessages:"private_messages", meetings:"meetings", requests:"join_requests", interest:"recruit_interest", shortlist:"college_shortlist", college:"college_coaches", sessions:"team_sessions", tactics:"team_tactics", teamInstr:"team_instructions", highlights:"team_highlights", reactions:"message_reactions", opps:"opportunities", homeSessions:"home_sessions", apps:"opportunity_applications", net:"network_messages", blocks:"user_blocks", reports:"content_reports"};
 const PK = {profiles:"player_id"};
 const TABLE_TO_KEY = Object.fromEntries(Object.entries(TABLE).map(([k,v]) => [v,k]));
 TABLE_TO_KEY.clubs = "club"; TABLE_TO_KEY.family_links = "links"; TABLE_TO_KEY.team_coaches = "teamCoaches";
@@ -603,10 +608,11 @@ async function loadKey(key){
   const cid = S.subClubId; if(!cid) return;
   const fam = cid.startsWith("fam:"), col = cid.startsWith("college:"), pro = cid.startsWith("pro:"), staffOnly = cid.startsWith("staff:");
   /* a NextPass staff login with no club or family account only loads the approvals */
-  if(staffOnly && !["owner","scouts","clubBilling"].includes(key)) return;
+  if(staffOnly && !["owner","scouts","clubBilling","reports","blocks"].includes(key)) return;
+  if(key === "reports" && !S.owner) return;
   /* college coaches and pro scouts only load their own details, shortlist and messages */
-  if(col && !["college","shortlist","interest","opps","apps","net"].includes(key)) return;
-  if(pro && !["pro","shortlist","interest","opps","apps","net"].includes(key)) return;
+  if(col && !["college","shortlist","interest","opps","apps","net","blocks"].includes(key)) return;
+  if(pro && !["pro","shortlist","interest","opps","apps","net","blocks"].includes(key)) return;
   if(key === "net" && fam) return;
   if((key === "college" && !col) || (key === "pro" && !pro) || (key === "shortlist" && fam) || (key === "sessions" && fam) || (key === "homeSessions" && !fam)) return;
   const byClub = t => fam ? sb.from(t).select("*") : sb.from(t).select("*").eq("club_id", cid);
@@ -617,6 +623,8 @@ async function loadKey(key){
   else if(key === "opps") q = sb.from("opportunities").select("*").gte("starts_on", new Date(Date.now() - 60*86400000).toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1000);
   else if(key === "reactions") q = byClub("message_reactions").order("created_at", {ascending:false}).limit(5000);
   else if(key === "requests") q = byClub("join_requests").order("created_at", {ascending:false}).limit(300);
+  else if(key === "blocks") q = sb.from("user_blocks").select("*").eq("blocker", S.uid);
+  else if(key === "reports") q = sb.from("content_reports").select("*").order("created_at", {ascending:false}).limit(300);
   else if(key === "apps") q = sb.from("opportunity_applications").select("*").order("created_at", {ascending:false}).limit(2000);
   else if(key === "net") q = sb.from("network_messages").select("*").order("created_at", {ascending:false}).limit(3000);
   else if(key === "interest") q = sb.from("recruit_interest").select("*").order("created_at", {ascending:false}).limit(300);
@@ -643,7 +651,7 @@ async function loadKey(key){
     if(key === "highlights"){ S.highlights = []; S.hlMissing = isStaff(); render(); return; } /* not there until database update 038 is run */
     if(key === "reactions"){ S.reactionsMissing = true; render(); return; } /* not there until database update 022 is run */
     if(key === "opps"){ S.oppsMissing = true; render(); return; } /* not there until database update 024 is run */
-    if(key === "apps" || key === "net"){ S[key] = []; return; } /* not there until database update 044 is run */
+    if(key === "apps" || key === "net" || key === "blocks" || key === "reports"){ S[key] = []; return; } /* not there until database updates 044 and 045 are run */
     if(key === "teamCal" || key === "homeSessions"){ S.calMissing = true; render(); return; } /* not there until database update 029 is run */
     if(key === "clubBilling"){ S.clubBilling = []; return; } /* not there until database update 031 is run */
     S.notice = "Some data couldn't load. Reload the page to try again."; render(); return; }
@@ -655,7 +663,7 @@ async function loadKey(key){
   else if(key === "shortlist") S.shortlist = (Array.isArray(data) ? data : []).map(camel);
   else if(key === "college") S.college = data ? camel(data) : null;
   else if(key === "pro"){ S.pro = data ? camel(data) : null; S.proLoaded = true; }
-  else if(key === "owner"){ S.owner = (data || []).length > 0; if(S.owner) loadKey("clubBilling"); }
+  else if(key === "owner"){ S.owner = (data || []).length > 0; if(S.owner){ loadKey("clubBilling"); loadKey("reports"); } }
   else if(key === "scouts") S.scouts = (Array.isArray(data) ? data : []).map(camel);
   else if(key === "teamCoaches") S.teamCoaches = data || [];
   else if(key === "teamCal"){ S.teamCal = (Array.isArray(data) ? data : []).map(camel); S.calMissing = false; S.calReady = true; }
@@ -673,7 +681,7 @@ function subscribeClub(cid){
   S.club = null; S.teams = []; S.players = []; S.reviews = []; S.assignments = []; S.drills = []; S.members = []; S.links = [];
   S.homeSessions = []; S.teamCal = []; S.highlights = []; S.hlAll = null;
   S.tac = null; S.tacSel = null; S.tacEdit = false; S.tacView = null; S.sp = null; S.spSel = null; S.spView = null;
-  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.apps = []; S.net = []; S.netWith = null; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
+  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.apps = []; S.net = []; S.netWith = null; S.blocks = []; S.reports = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
   if(!cid) return;
   ALL_KEYS.forEach(k => loadKey(k));
   channel = sb.channel("club-" + cid)
@@ -689,7 +697,7 @@ function subscribeClub(cid){
     })
     .subscribe();
 }
-const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","apps","net","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions","highlights"];
+const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","apps","net","blocks","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions","highlights"];
 function refreshAll(){ ALL_KEYS.forEach(schedule); }
 function fixView(){
   const staffViews = ["dash","roster","player","sessions","tactics","chat","messages","calendar","drills","recruit","opps","network","plans","club","settings"], famViews = ["dash","home","chat","messages","calendar","training","drills","tactics","recruit","opps","plans","settings"];
@@ -721,7 +729,7 @@ function navItems(){
     const ps = pendingScouts().length;
     const club = {g:"club", l:S.club.name, brand:true, n:req + ps, items:[{v:"club", l:"Club", n:ps}, {v:"roster", team:"all", l:"My Teams", n:req}]
       .concat(list.map(t => ({v:"roster", team:t.id, l:t.name, sub:true})))};
-    return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit, {v:"plans", l:"Pricing"}];
+    return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit].concat(IN_APP ? [] : [{v:"plans", l:"Pricing"}]);
   }
   /* families: Recruiting is one page, with a "what are you looking for" filter on it */
   return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {g:"training", l:"Training", items:[{v:"training", l:"Team Training"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, {v:"recruit", l:"Recruiting", n:newInterest().length + appNews()}];
@@ -901,7 +909,7 @@ function viewBody(){
       case "drills": return drillsView();
       case "sessions": return sessionsView();
       case "tactics": return tacticsView();
-      case "plans": return plansView();
+      case "plans": return IN_APP ? dashView() : plansView();
       case "club": return clubView();
       case "recruit": return staffRecruit();
       case "opps": return oppsView();
@@ -1242,6 +1250,7 @@ function drillHowBtn(d){
   if(st) return `<button type="button" class="btn sm" data-act="modal" data-m="drillHow" data-id="${esc(d.id)}" aria-label="How to do it: ${esc(d.title)}">How to do it</button>`;
   if(S.uid && isStaff() && S.stepsError) return `<span class="small muted">Steps couldn't load</span>`;
   if(S.uid && !S.stepsLoaded) return `<span class="small muted">Loading steps…</span>`;
+  if(IN_APP) return `<span class="small muted">🔒 Steps not included</span>`;
   return S.uid ? `<button type="button" class="btn sm" data-act="buyHome" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</button>` : `<a class="btn sm" href="/pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
 }
 /* video spot on every home drill: a play button and a note until the clips are ready */
@@ -1365,7 +1374,8 @@ function playerDetail(p, mode){
         : `<p class="muted">${fam?"No drills assigned yet. Browse the library under Home Drills.":"No drills assigned yet. Pick one for home practice, or use the suggestions below."}</p>`}
     </div>`;
   } else {
-    drillsCard = `<div class="locked"><h2>Full Access</h2><p>Get the drills your coach picks for you, the full drill library and progress charts over time.</p><button class="btn primary" data-act="buyHome">See Full Access</button></div>`;
+    drillsCard = IN_APP ? `<div class="locked"><h2>Home drills</h2><p>The drills your coach picks, the full drill library and progress charts aren't included in your account.</p></div>`
+      : `<div class="locked"><h2>Full Access</h2><p>Get the drills your coach picks for you, the full drill library and progress charts over time.</p><button class="btn primary" data-act="buyHome">See Full Access</button></div>`;
   }
 
   const progressCard = home ? `<div class="card stack"><h2>Progress over time</h2>${progressSummary(rs)}${chartHtml(rs)}</div>`
@@ -1996,7 +2006,8 @@ function staffRecruit(){
   return `<div class="stack" style="gap:4px"><h1>Youth recruiting</h1><p class="muted small">Find players for your teams in the Youth clubs section. Parents choose to be listed, and can turn it off at any time.</p></div>${tabs}${body}`;
 }
 /* NextPass owners: approve pro scouts */
-function scoutApprovals(){
+function scoutApprovals(){ return S.owner ? scoutApprovalsCard() + reportsCard() : ""; }
+function scoutApprovalsCard(){
   if(!S.owner) return "";
   const all = S.scouts || [], pend = all.filter(x => x.status === "pending"), rest = all.filter(x => x.status !== "pending");
   const row = x => `<div class="req"><div class="stack" style="gap:4px"><span><span class="pill plain">${x.kind === "club" ? "New club" : x.kind === "college" ? "College coach" : "Pro scout"}</span> <b>${esc(x.name)}</b>${x.title ? ", " + esc(x.title) : ""} <span class="pill ${x.status === "approved" ? "good" : x.status === "declined" ? "bad" : "warn"}">${x.status === "approved" ? "Approved" : x.status === "declined" ? "Declined" : "Waiting"}</span></span>
@@ -2064,6 +2075,8 @@ function recruitView(){
   const p = kids.find(k => k.id === S.childId) || kids[0];
   const paths = recPaths(p), kinds = recKindsFor(p);
   const sec = SECTION_KEYS.includes(S.rsec) ? S.rsec : paths[0] || "college";
+  if(!familyHasHome() && IN_APP) return head(p) + `<div class="locked stack"><h2>Recruiting isn't included in your account</h2>
+    <p>Players on a club's team on ${APP_NAME} get Recruiting through their club.</p></div>`;
   if(!familyHasHome()) return head(p) + `<div class="locked stack"><h2>Recruiting comes with your club or Full Access</h2>
     <p>Players on a club's team get Recruiting through the club. Without a club, Full Access (${PRICES.family} a month) adds a Recruitment Profile for college coaches, pro scouts and youth clubs, plus tryouts, camps and showcases from coaches.</p>
     <div><button class="btn primary" data-act="buyHome">See Full Access</button></div></div>`;
@@ -2129,7 +2142,7 @@ function myTeams(){
   const ids = new Set(S.players.filter(p => (S.me.playerIds||[]).includes(p.id)).map(p => p.teamId));
   return teams.filter(t => ids.has(t.id));
 }
-const teamMsgs = tid => S.messages.filter(m => m.teamId === tid);
+const teamMsgs = tid => S.messages.filter(m => m.teamId === tid && !isBlocked(m.authorId));
 function unreadFor(tid){
   const lr = (S.me && S.me.lastRead && S.me.lastRead[tid]) || 0;
   return teamMsgs(tid).filter(m => m.createdAt > lr && m.authorId !== S.uid).length;
@@ -2154,6 +2167,42 @@ function dayLabel(ts){
   const y = new Date(); y.setDate(y.getDate()-1);
   if(d === y.toLocaleDateString("en-CA")) return "Yesterday";
   return new Date(ts).toLocaleDateString(LOC,{weekday:"short",month:"short",day:"numeric"});
+}
+/* ---------- safety: report, block, word filter (App Store 1.2 and Google Play user-generated content rules) ---------- */
+const isBlocked = uid => !!uid && (S.blocks || []).some(b => b.blocked === uid);
+/* swaps common swear words and slurs for asterisks before a message is posted (stored encoded so the list isn't plain text here) */
+const BAD_WORDS = ["shpx","fuvg","ovgpu","phag","nffubyr","fyhg","jubeR","snttbg","snt","avttre","avttn","ergneq","qvpx","chffl","onfgneq","zbgureshpxre"]
+  .map(w => w.replace(/[a-z]/gi, c => String.fromCharCode((c <= "Z" ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26)).toLowerCase());
+const BAD_RE = new RegExp("\\b(" + BAD_WORDS.map(w => w + "(?:s|es|ed|ing|er|ers|y|ty)?").join("|") + ")\\b", "gi");
+const cleanText = t => String(t || "").replace(BAD_RE, w => w[0] + "*".repeat(Math.max(1, w.length - 1)));
+const REPORT_REASONS = [["bullying","Bullying or harassment"],["inappropriate","Sexual or inappropriate"],["child_safety","A child's safety"],["spam","Spam or a scam"],["other","Something else"]];
+function reportItem(kind, id){
+  if(kind === "team"){ const m = (S.messages || []).find(x => x.id === id); return m && {text:m.text, userId:m.authorId, name:m.authorName || "Someone", clubId:m.clubId}; }
+  if(kind === "private"){ const m = (S.pmessages || []).find(x => x.id === id); return m && {text:m.text, userId:m.authorId, name:m.authorName || "Someone", clubId:m.clubId}; }
+  if(kind === "network"){ const m = (S.net || []).find(x => x.id === id), p = m && netWho(m.sender); return m && {text:m.body, userId:m.sender, name:(p && p.name) || "Someone", clubId:null}; }
+  return null;
+}
+const reportBtn = (kind, m) => (m.authorId || m.sender) && (m.authorId || m.sender) !== S.uid
+  ? `<button type="button" class="btn ghost sm msg-report" data-act="modal" data-m="report" data-k="${kind}" data-id="${esc(m.id)}">Report<span class="sr-only"> message from ${esc(m.authorName || "this person")}</span></button>` : "";
+function blockedCard(){
+  const list = S.blocks || [];
+  return `<div class="card stack"><h2>Blocked people</h2>
+    ${list.length ? `<ul class="app-list">${list.map(b => `<li class="app-row"><b>${esc(b.blockedName || "Someone")}</b><button type="button" class="btn sm ghost" data-act="unblockUser" data-id="${esc(b.blocked)}">Unblock<span class="sr-only"> ${esc(b.blockedName || "")}</span></button></li>`).join("")}</ul>`
+      : `<p class="small muted">Nobody. Use Report on any message to report it or block the person who sent it.</p>`}
+    <p class="small muted">You won't see messages from people you block, and they can't send you new coach and scout messages.</p></div>`;
+}
+function reportsCard(){
+  if(!S.owner) return "";
+  const open = (S.reports || []).filter(r => r.status === "open"), done = (S.reports || []).filter(r => r.status !== "open").slice(0, 10);
+  const label = k => (REPORT_REASONS.find(r => r[0] === k) || ["", "Other"])[1];
+  const where = {team:"Team chat", private:"Private messages", network:"Coach and scout messages", opportunity:"Tryout or event", profile:"Profile", other:"Other"};
+  const row = r => `<li class="app-row"><div class="stack" style="gap:4px"><span><span class="pill ${r.reason === "child_safety" ? "bad" : "warn"}">${label(r.reason)}</span> <span class="small muted">${where[r.kind] || r.kind} · ${esc(new Date(r.createdAt).toLocaleString(LOC, {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}))}</span></span>
+      <span class="small"><b>Reported:</b> ${esc(r.reportedName || "Unknown")}</span>${r.excerpt ? `<span class="small">“${esc(r.excerpt)}”</span>` : ""}${r.details ? `<span class="small muted">${esc(r.details)}</span>` : ""}</div>
+    ${r.status === "open" ? `<button type="button" class="btn sm" data-act="reportDone" data-id="${esc(r.id)}">Mark handled</button>` : `<span class="pill good">Handled</span>`}</li>`;
+  return `<div class="card stack reports-card"><h2>Reports ${open.length ? `<span class="badge">${open.length}</span>` : ""}</h2>
+    ${open.length ? `<ul class="app-list">${open.map(row).join("")}</ul>` : `<p class="small muted">No open reports.</p>`}
+    ${done.length ? `<details><summary class="small">Recently handled</summary><ul class="app-list">${done.map(row).join("")}</ul></details>` : ""}
+    <p class="small muted">Respond within 24 hours. For team chat, the club's admins can delete the message; contact them if needed. If a child may be in danger, contact the authorities.</p></div>`;
 }
 /* ---------- applying to tryouts and events ----------
    Families apply for one of their players; the host (whoever listed it, or the club's coaches) accepts or declines.
@@ -2236,7 +2285,7 @@ function appNotices(){
 
 /* ---------- messages between club coaches, college coaches and scouts ---------- */
 const canNet = () => !!S.me && ((isStaff() && !clubWaiting()) || (isCollege() && !!S.college && S.college.status === "approved") || (isPro() && !!S.pro && S.pro.status === "approved"));
-const netUnread = () => canNet() ? (S.net || []).filter(m => m.recipient === S.uid && !m.readAt).length : 0;
+const netUnread = () => canNet() ? (S.net || []).filter(m => m.recipient === S.uid && !m.readAt && !isBlocked(m.sender)).length : 0;
 const NET_KIND = {club:"Club coach", college:"College coach", pro:"Scout"};
 let netNamesBusy = false, netReadBusy = {};
 async function netNames(extra){
@@ -2264,7 +2313,7 @@ function netLabel(p, id){
 }
 function netThreads(){
   const by = {};
-  for(const m of S.net || []){ const other = m.sender === S.uid ? m.recipient : m.sender; (by[other] = by[other] || []).push(m); }
+  for(const m of S.net || []){ const other = m.sender === S.uid ? m.recipient : m.sender; if(isBlocked(other)) continue; (by[other] = by[other] || []).push(m); }
   return Object.entries(by).map(([id, list]) => ({id, last:list[list.length - 1], unread:list.filter(m => m.recipient === S.uid && !m.readAt).length}))
     .sort((a, b) => String(b.last.createdAt).localeCompare(String(a.last.createdAt)));
 }
@@ -2289,8 +2338,8 @@ function networkView(){
   </div>`;
   const msgs = who ? (S.net || []).filter(m => m.sender === who || m.recipient === who) : [];
   const main = who ? `<div class="card stack net-thread">
-      <div class="row between"><div class="stack" style="gap:2px">${netLabel(p, who)}</div><button type="button" class="btn sm ghost net-back" data-act="netBack">All conversations</button></div>
-      <ol class="net-msgs" aria-label="Messages">${msgs.length ? msgs.map(m => `<li class="net-msg${m.sender === S.uid ? " mine" : ""}"><span class="sr-only">${m.sender === S.uid ? "You" : esc((p || {}).name || "They")}: </span>${esc(m.body)}<span class="small muted net-at">${esc(netTime(m.createdAt))}</span></li>`).join("")
+      <div class="row between"><div class="stack" style="gap:2px">${netLabel(p, who)}</div><span class="row" style="gap:6px"><button type="button" class="btn sm ghost" data-act="blockUser" data-id="${esc(who)}" data-name="${esc((p || {}).name || "")}">Block</button><button type="button" class="btn sm ghost net-back" data-act="netBack">All conversations</button></span></div>
+      <ol class="net-msgs" aria-label="Messages">${msgs.length ? msgs.map(m => `<li class="net-msg${m.sender === S.uid ? " mine" : ""}"><span class="sr-only">${m.sender === S.uid ? "You" : esc((p || {}).name || "They")}: </span>${esc(m.body)}<span class="small muted net-at">${esc(netTime(m.createdAt))}</span>${m.sender === S.uid ? "" : reportBtn("network", m)}</li>`).join("")
         : `<li class="small muted">No messages yet. Say hello.</li>`}</ol>
       <form class="stack net-send" data-form="netSend" data-id="${esc(who)}" style="gap:8px"><label class="f" for="net-body">Message<textarea id="net-body" name="body" required maxlength="2000" rows="3" placeholder="Write a message"></textarea></label>
         <div><button class="btn primary" type="submit">Send</button></div></form>
@@ -2398,7 +2447,7 @@ function chatView(o = {}){
     if(m.announce){
       thread += `<div class="msg announce"><div class="row between"><span class="pill warn">Announcement</span><span class="small muted">${esc(m.authorName||"Coach")} · ${msgTime(m.createdAt)}</span></div><div class="bubble"${rAttr("team", m)}>${esc(m.text)}</div>${reactsHtml("team", m, ridx)}${canDel?`<button class="btn ghost sm del" data-act="delMsg" data-id="${esc(m.id)}">Delete</button>`:""}</div>`;
     } else {
-      thread += `<div class="msg${mine?" mine":""}">${grouped?"":`<div class="who">${mine?"":`<b>${esc(m.authorName||"Someone")}</b>${roleTag}`}<span>${msgTime(m.createdAt)}</span></div>`}<div class="bubble"${rAttr("team", m)}>${esc(m.text)}</div>${reactsHtml("team", m, ridx)}${canDel?`<button class="btn ghost sm del" data-act="delMsg" data-id="${esc(m.id)}" aria-label="Delete message">Delete</button>`:""}</div>`;
+      thread += `<div class="msg${mine?" mine":""}">${grouped?"":`<div class="who">${mine?"":`<b>${esc(m.authorName||"Someone")}</b>${roleTag}`}<span>${msgTime(m.createdAt)}</span></div>`}<div class="bubble"${rAttr("team", m)}>${esc(m.text)}</div>${reactsHtml("team", m, ridx)}${canDel?`<button class="btn ghost sm del" data-act="delMsg" data-id="${esc(m.id)}" aria-label="Delete message">Delete</button>`:""}${reportBtn("team", m)}</div>`;
     }
     lastAuthor = m.announce ? "" : m.authorId; lastTs = m.createdAt;
   }
@@ -2479,7 +2528,8 @@ async function loadPublic(slug){
 /* public pages have their own address (/pricing); older #pricing links still work and are tidied to /pricing */
 const pagePath = () => { const m = /^\/([a-z-]+)\/?$/.exec(location.pathname); return m && PAGE_IDS.includes(m[1]) && m[1] !== "for-parents" ? m[1] : null; };
 function readHash(){
-  const h = location.hash.slice(1) || pagePath() || "";
+  let h = location.hash.slice(1) || pagePath() || "";
+  if(IN_APP && h === "pricing") h = "";
   if(readInviteHash(h)){
     S.publicPage = null; S.menuOpen = false; S.publicSlug = null; S.pub = null; S.inviteDone = false;
     if(!S.uid) S.authMode = "signup";
@@ -2500,6 +2550,9 @@ function readHash(){
 
 /* families buy Home Drills access here, on the Home Drills tab (not on a pricing page) */
 function buyHomeCard(){
+  if(IN_APP){ const free = BUILTIN_DRILLS.filter(d => d.free).length;
+    return `<section class="card stack" id="buy-home" tabindex="-1"><div class="row between"><h2>Home drills</h2><span class="pill good">${free} free sample drills</span></div>
+      <p>Try the free samples. Every drill is included when your player is on a club's team on ${APP_NAME}.</p></section>`; }
   const free = BUILTIN_DRILLS.filter(d => d.free).length;
   return `<section class="card stack buy-home" id="buy-home" tabindex="-1" aria-labelledby="buy-home-h">
     <div class="row between"><h2 id="buy-home-h">Get Full Access: Home Drills and Recruiting</h2><span class="pill good">${free} free sample drills</span></div>
@@ -2586,8 +2639,8 @@ function clubView(){
       <p>Coach join code: <span class="code">${esc(S.club.code)}</span> <button class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button> <button class="btn ghost sm" data-act="copy" data-text="${esc(coachInviteUrl())}" data-label="Coach invite link">Copy invite link</button></p>
       <p>Home Drills and Recruiting: <b>included for every family on your teams</b></p>
       ${"colorPrimary" in S.club ? `<div class="row club-cols"><span>Team colors:</span>${[[S.club.colorPrimary, "#c4471c", "NextPass orange"], [S.club.colorSecondary, "#1f5fc9", "NextPass blue"]].map(([c, d, n]) => `<span class="cc-chip"><span class="swatch" style="background:${HEX6.test(c || "") ? c : d}" aria-hidden="true"></span>${esc(HEX6.test(c || "") ? colorName(c) : n)}</span>`).join("")}${admin ? `<button class="btn ghost sm" data-act="modal" data-m="clubSettings">Change colors</button>` : ""}</div>` : ""}
-      ${billLine()}
-      ${(() => { const pi = planInfo(); return `<p>Plan: <b>${planName(pi.plan)}</b> · ${money(pi.cost)} a month for ${pi.n} team${pi.n === 1 ? "" : "s"}${pi.cap ? ` (up to ${pi.cap})` : ""}</p>${pi.best !== pi.plan && pi.save > 0 ? `<p class="small"><b>Tip:</b> ${planName(pi.best)} would save you ${money(pi.save)} a month. <button class="btn ghost sm" data-act="go" data-view="plans">Compare plans</button></p>` : ""}`; })()}
+      ${IN_APP ? "" : billLine()}
+      ${IN_APP ? "" : (() => { const pi = planInfo(); return `<p>Plan: <b>${planName(pi.plan)}</b> · ${money(pi.cost)} a month for ${pi.n} team${pi.n === 1 ? "" : "s"}${pi.cap ? ` (up to ${pi.cap})` : ""}</p>${pi.best !== pi.plan && pi.save > 0 ? `<p class="small"><b>Tip:</b> ${planName(pi.best)} would save you ${money(pi.save)} a month. <button class="btn ghost sm" data-act="go" data-view="plans">Compare plans</button></p>` : ""}`; })()}
       <p class="muted small">${fams.length} famil${fams.length===1?"y":"ies"} connected.</p>
     </div>
     <div class="card stack">
@@ -2661,7 +2714,10 @@ function settingsView(){
     <div class="card stack"><h2>Language</h2><p class="small muted">Choose the language for ${APP_NAME} on this device.</p><div>${langToggle("btn")}</div></div>
     <div class="card stack"><h2>Your account</h2><p><b>${esc(S.me.name || "")}</b> · ${esc(role)}</p>
       ${fam ? `<p class="small muted">Your players' profiles, reviews and messages belong to your account. If a player leaves a club, you keep everything; that club's coaches lose access.</p>` : ""}
-      <div class="row">${isStaff() && S.club ? `<button class="btn danger" data-act="modal" data-m="leave">Leave this club</button>` : ""}<button class="btn" data-act="signOut">Sign out</button></div></div>
+      <div class="row">${isStaff() && S.club ? `<button class="btn danger" data-act="modal" data-m="leave">Leave this club</button>` : ""}<button class="btn" data-act="signOut">Sign out</button></div>
+      <p class="small muted">Deleting your account removes your sign-in and everything that's only yours${fam ? ", including your players' profiles, reviews and messages" : ""}. It can't be undone.</p>
+      <div><button class="btn ghost danger-text" data-act="modal" data-m="deleteAccount">Delete account</button></div></div>
+    ${blockedCard()}
     ${fam ? scoutApprovals() : ""}
   </div>`;
 }
@@ -2785,7 +2841,7 @@ const MODALS = {
     <div class="row"><button class="btn primary" type="submit">Add drill</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`,
   clubSettings: () => { const pi = planInfo(); return `<h2>Club settings</h2><form data-form="clubSettings">
     <label class="f" for="c-name">Club name<input type="text" id="c-name" name="name" required maxlength="80" value="${esc(S.club.name)}"></label>
-    <p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>
+    ${IN_APP ? "" : `<p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>`}
     <section class="stack club-colors" aria-labelledby="cc-h"><h3 id="cc-h">Team colors</h3>
       ${"colorPrimary" in S.club ? `<p class="small muted">Everyone signed in to ${esc(S.club.name)} sees ${APP_NAME} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar, the page titles and the box headers, and the other one makes the line under the menu.</p>
       ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "Buttons, highlights and the glow on numbers")}
@@ -2832,6 +2888,31 @@ const MODALS = {
     <p class="small muted">Families can apply here and you accept or decline them. ${APP_NAME} doesn't take payments: if there's a fee, families pay you directly.</p>
     <p class="small muted">Every signed-in family, player and coach on ${APP_NAME} can see this. It's listed under ${esc(isCollege() ? ((S.college || {}).school || "your school") : isPro() ? ((S.pro || {}).org || "your organization") : (S.club || {}).name || "your club")}.</p>
     <div class="row"><button class="btn primary" type="submit">${o.id ? "Save changes" : "Add it"}</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
+  },
+  report: ds => {
+    const it = reportItem(ds.k, ds.id); if(!it) return "<h2>Message not found</h2><p>It may have been deleted.</p>";
+    const name = esc(it.name), canBlock = it.userId && it.userId !== S.uid && !isBlocked(it.userId);
+    return `<h2>Report this message</h2><form data-form="report" data-k="${esc(ds.k)}" data-id="${esc(ds.id)}" class="stack">
+      <blockquote class="report-quote">${esc(String(it.text).slice(0, 600))}</blockquote><p class="small muted">From ${name}</p>
+      <fieldset class="plain stack" style="gap:6px"><legend class="small"><b>What's wrong?</b></legend>
+        ${REPORT_REASONS.map(([k, l], i) => `<label class="check" for="rr-${k}"><input type="radio" id="rr-${k}" name="reason" value="${k}" ${i === 0 ? "required" : ""}> ${l}</label>`).join("")}</fieldset>
+      <label class="f" for="rr-details">More details (optional)<textarea id="rr-details" name="details" maxlength="1000" rows="3"></textarea></label>
+      ${canBlock ? `<label class="check" for="rr-block"><input type="checkbox" id="rr-block" name="block"> Also block ${name}. You won't see their messages.</label>` : ""}
+      <p class="small muted">${APP_NAME} staff review every report within 24 hours${ds.k === "team" ? ", and your club's admins can remove messages from team chat" : ""}. If a child may be in danger, call 911 or your local police first.</p>
+      <div class="row"><button class="btn primary" type="submit">Send report</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
+  },
+  deleteAccount: () => {
+    const fam = !isStaff() && !isScout();
+    const kids = fam ? S.players.filter(p => (S.me.playerIds || []).includes(p.id)) : [];
+    return `<h2>Delete your account?</h2><form data-form="deleteAccount" class="stack">
+      <p>This removes your sign-in and can't be undone.</p>
+      <ul class="small">${fam ? `<li>${kids.length ? `${esc(kids.map(k => k.name).join(", "))}: profile, reviews, drills, recruiting details and messages are deleted, unless another parent on your account is still connected.` : "Your players and everything about them are deleted."}</li>` : ""}
+        ${isStaff() ? `<li>Your club stays. Reviews and references you wrote stay with the players.</li>` : ""}
+        <li>Messages you sent in team chats stay, shown as "Former member".</li>
+        <li>If you pay for a plan, cancel it in Manage billing first so you aren't charged again.</li></ul>
+      <label class="f" for="del-confirm">Type DELETE to confirm<input type="text" id="del-confirm" name="confirm" required autocomplete="off" autocapitalize="characters"></label>
+      <p class="small" id="del-msg" role="status" style="color:var(--warn)"></p>
+      <div class="row"><button class="btn danger" type="submit">Delete my account</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`;
   },
   applyOpp: ds => {
     const o = (S.opps || []).find(x => x.id === ds.id); if(!o) return "<h2>Event not found</h2><p>It may have been removed.</p>";
@@ -3315,7 +3396,7 @@ const FORMS = {
     const ann = isStaff() && !!fd.get("announce");
     const ta = form.querySelector("#chat-input"); if(ta) ta.value = "";
     const cb = form.querySelector("#chat-ann"); if(cb) cb.checked = false;
-    const ok = await save(() => S.db.collection("messages").doc().set({clubId:(S.teams.find(t => t.id === S.chatTeam) || {}).clubId || S.me.clubId, teamId:S.chatTeam, authorId:S.uid, authorName:S.me.name||"", role:S.me.role, text:text.slice(0,1000), announce:ann, createdAt:Date.now()}));
+    const ok = await save(() => S.db.collection("messages").doc().set({clubId:(S.teams.find(t => t.id === S.chatTeam) || {}).clubId || S.me.clubId, teamId:S.chatTeam, authorId:S.uid, authorName:S.me.name||"", role:S.me.role, text:cleanText(text).slice(0,1000), announce:ann, createdAt:Date.now()}));
     if(!ok){ const t2 = document.getElementById("chat-input"); if(t2 && !t2.value) t2.value = text; }
     const t3 = document.getElementById("chat-input"); if(t3) t3.focus();
   },
@@ -3457,6 +3538,20 @@ ACTS.recFind = async (ds, el) => {
   await saveRec(p, R => k === "college" ? {searchable:on, paths:recPaths(p)} : {[k]:{...(R[k] || {}), searchable:on}, paths:recPaths(p)},
     on ? `${SECTIONS[k].who[0].toUpperCase() + SECTIONS[k].who.slice(1)} can now find this profile` : `Hidden from ${SECTIONS[k].who}`);
   const b = document.getElementById("rf-" + k); if(b) b.focus();
+};
+ACTS.blockUser = async ds => {
+  if(!ds.id || ds.id === S.uid) return;
+  const ok = await save(async () => { const {error} = await sb.from("user_blocks").upsert({blocker:S.uid, blocked:ds.id, blocked_name:String(ds.name || "").slice(0, 120)}, {onConflict:"blocker,blocked"}); if(error) throw error; },
+    `${ds.name || "They"} ${ds.name ? "is" : "are"} blocked. You won't see their messages.`);
+  if(ok){ if(S.netWith === ds.id) S.netWith = null; S.blocks = (S.blocks || []).concat({blocker:S.uid, blocked:ds.id, blockedName:ds.name || ""}); render(); schedule("blocks"); }
+};
+ACTS.unblockUser = async ds => {
+  const ok = await save(async () => { const {error} = await sb.from("user_blocks").delete().eq("blocker", S.uid).eq("blocked", ds.id); if(error) throw error; }, "Unblocked");
+  if(ok){ S.blocks = (S.blocks || []).filter(b => b.blocked !== ds.id); render(); schedule("blocks"); }
+};
+ACTS.reportDone = async ds => {
+  const ok = await save(async () => { const {error} = await sb.from("content_reports").update({status:"handled", handled_at:new Date().toISOString()}).eq("id", ds.id); if(error) throw error; }, "Marked handled");
+  if(ok) loadKey("reports");
 };
 ACTS.oppApps = async ds => { S.appsView = {oppId:ds.id, loading:true}; openModal(MODALS.oppApps()); await loadOppApps(ds.id); };
 ACTS.decideApp = async ds => {
@@ -3880,7 +3975,7 @@ function publicNav(){
       <button type="button" class="nav-dd-btn navlink${feat.some(([id]) => id === cur) ? " cur" : ""}" data-act="navDd" data-g="features" aria-expanded="${open}" aria-controls="dd-features">Features<span class="dd-chev" aria-hidden="true"></span></button>
       <div class="nav-dd-menu" id="dd-features" ${open ? "" : "hidden"}>${feat.map(link).join("")}</div></div>`;
   const rest = PUBLIC_PAGES.filter(([id]) => !FEATURE_PAGES.includes(id));
-  const links = link(rest[0]) + features + rest.slice(1).map(link).join("");   /* How it works, Features, Pricing, Contact */
+  const links = IN_APP ? link(["contact", "Contact"]) : link(rest[0]) + features + rest.slice(1).map(link).join("");   /* How it works, Features, Pricing, Contact (the apps: Contact only) */
   return `<button type="button" class="menu-btn" data-act="menu" aria-expanded="${!!S.menuOpen}" aria-controls="site-nav">${S.menuOpen ? "Close" : "Menu"}</button>
     <nav id="site-nav" class="site-nav${S.menuOpen ? " open" : ""}${S.navQuiet ? " dd-quiet" : ""}" aria-label="Site">${links}${langToggle("navlink")}<a href="#signin" class="btn primary sm nav-signin">Sign in</a></nav>`;
 }
@@ -3890,8 +3985,8 @@ function siteFooter(){
     <div class="fbrand stack" style="gap:8px"><span class="brand small-brand" aria-label="${APP_NAME}">${logoHtml()}</span>
       <p class="small muted">Coach reviews, at-home training and recruiting for youth soccer.</p></div>
     <nav class="fcols" aria-label="Footer">
-      ${col("Product", [["/how-it-works","How it works"],["/drills","Home Drills"],["/team-drills","Team Drills"],["/clubs","Clubs & Teams"],["/recruiting","Recruiting"],["/pricing","Pricing"]])}
-      ${col("Who it's for", [["/clubs","Clubs, leagues & trainers"],["#for-parents","Parents & players"],["#college","College coaches"],["#pro","Pro scouts"]])}
+      ${IN_APP ? "" : col("Product", [["/how-it-works","How it works"],["/drills","Home Drills"],["/team-drills","Team Drills"],["/clubs","Clubs & Teams"],["/recruiting","Recruiting"],["/pricing","Pricing"]])}
+      ${IN_APP ? "" : col("Who it's for", [["/clubs","Clubs, leagues & trainers"],["#for-parents","Parents & players"],["#college","College coaches"],["#pro","Pro scouts"]])}
       ${col("Company", [["/contact","Contact"],["/safety","Safety"],["/accessibility","Accessibility"],["/privacy","Privacy Policy"],["/terms","Terms of Use"]])}
     </nav>
   </div><div class="foot-base"><span class="small muted">© ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.</span><a class="small" href="#signin">Sign in</a></div></footer>`;
@@ -4732,7 +4827,7 @@ function pmPlayers(){
   const last = pid => { const m = S.pmessages.filter(x => x.playerId === pid); return m.length ? m[m.length-1].createdAt : 0; };
   return list.sort((a,b) => (last(b.id) - last(a.id)) || String(a.name).localeCompare(String(b.name)));
 }
-const pmThread = (pid, mid = null) => S.pmessages.filter(m => m.playerId === pid && (mid ? m.meetingId === mid : !m.meetingId));
+const pmThread = (pid, mid = null) => S.pmessages.filter(m => m.playerId === pid && (mid ? m.meetingId === mid : !m.meetingId) && !isBlocked(m.authorId));
 const meetingsFor = pid => S.meetings.filter(m => m.playerId === pid);
 /* ---------- meeting notifications ----------
    The bell lists what changed in your meetings since you last looked, plus reminders
@@ -4926,7 +5021,7 @@ function bubblesHtml(ms, emptyText){
     const mine = m.authorId === S.uid, grouped = m.authorId === lastAuthor && m.createdAt - lastTs < 5*60*1000;
     const canDel = mine || (S.me && S.me.role === "admin");
     const tag = (m.role === "coach" || m.role === "admin") ? `<span class="pill good">Coach</span>` : `<span class="pill plain">Family</span>`;
-    out += `<div class="msg${mine?" mine":""}">${grouped?"":`<div class="who">${mine?"":`<b>${esc(m.authorName||"Someone")}</b>${tag}`}<span>${msgTime(m.createdAt)}</span></div>`}<div class="bubble"${rAttr("private", m)}>${esc(m.text)}</div>${reactsHtml("private", m, ridx)}${canDel?`<button class="btn ghost sm del" data-act="delPm" data-id="${esc(m.id)}" aria-label="Delete message">Delete</button>`:""}</div>`;
+    out += `<div class="msg${mine?" mine":""}">${grouped?"":`<div class="who">${mine?"":`<b>${esc(m.authorName||"Someone")}</b>${tag}`}<span>${msgTime(m.createdAt)}</span></div>`}<div class="bubble"${rAttr("private", m)}>${esc(m.text)}</div>${reactsHtml("private", m, ridx)}${canDel?`<button class="btn ghost sm del" data-act="delPm" data-id="${esc(m.id)}" aria-label="Delete message">Delete</button>`:""}${reportBtn("private", m)}</div>`;
     lastAuthor = m.authorId; lastTs = m.createdAt;
   }
   return out;
@@ -5161,7 +5256,7 @@ async function sendPm(fd, form, meetingId){
   const pl = S.players.find(x => x.id === S.pmPlayer);
   if(!pl || !pl.clubId){ toast("Messages open again once " + (pl ? pl.name : "your player") + " is on a team.", true); return; }
   const ta = form.querySelector("#pm-input"); if(ta) ta.value = "";
-  const ok = await save(() => S.db.collection("pmessages").doc().set({clubId:pl.clubId, playerId:S.pmPlayer, meetingId: meetingId || null, authorId:S.uid, authorName:S.me.name||"", role:S.me.role, text:text.slice(0,2000), createdAt:Date.now()}));
+  const ok = await save(() => S.db.collection("pmessages").doc().set({clubId:pl.clubId, playerId:S.pmPlayer, meetingId: meetingId || null, authorId:S.uid, authorName:S.me.name||"", role:S.me.role, text:cleanText(text).slice(0,2000), createdAt:Date.now()}));
   const t2 = document.getElementById("pm-input"); if(t2){ if(!ok && !t2.value) t2.value = text; t2.focus(); }
 }
 FORMS.pm = (fd, form) => sendPm(fd, form, null);
@@ -5212,6 +5307,29 @@ FORMS.opp = async (fd, form) => {
   const ok = await save(() => editing ? S.db.doc("opps/" + id).update(row) : S.db.collection("opps").doc(id).set({...row, createdBy:S.uid}), editing ? "Changes saved" : "Added. Families see it on their Recruiting page.");
   if(ok) schedule("opps");
 };
+FORMS.report = async (fd, form) => {
+  const it = reportItem(form.dataset.k, form.dataset.id); if(!it) return closeModal();
+  const reason = String(fd.get("reason") || "other"), block = !!fd.get("block");
+  closeModal();
+  const ok = await save(async () => {
+    const {error} = await sb.from("content_reports").insert({reporter:S.uid, kind:form.dataset.k, item_id:form.dataset.id, reported_user:it.userId || null, reported_name:String(it.name || "").slice(0, 120),
+      reason, details:String(fd.get("details") || "").trim().slice(0, 1000), excerpt:String(it.text || "").slice(0, 600), club_id:it.clubId || null, status:"open"});
+    if(error) throw error;
+    if(block && it.userId){ const r = await sb.from("user_blocks").upsert({blocker:S.uid, blocked:it.userId, blocked_name:String(it.name || "").slice(0, 120)}, {onConflict:"blocker,blocked"}); if(r.error) throw r.error;
+      S.blocks = (S.blocks || []).concat({blocker:S.uid, blocked:it.userId, blockedName:it.name || ""}); }
+  }, block ? "Thanks. We'll look at it, and you won't see their messages." : "Thanks. NextPass staff will look at it.");
+  if(ok){ render(); schedule("blocks"); }
+};
+FORMS.deleteAccount = async (fd, form) => {
+  const msg = form.querySelector("#del-msg");
+  if(String(fd.get("confirm") || "").trim().toUpperCase() !== "DELETE"){ if(msg) msg.textContent = "Type DELETE to confirm."; return; }
+  const btn = form.querySelector("button[type=submit]"); if(btn) btn.disabled = true;
+  try { await rpc("delete_my_account", {}); }
+  catch(e){ if(msg) msg.textContent = errMsg(e); if(btn) btn.disabled = false; return; }
+  closeModal();
+  try { await sb.auth.signOut(); } catch(_){}
+  toast("Your account has been deleted.");
+};
 FORMS.applyOpp = async (fd, form) => {
   const pid = String(fd.get("player") || ""), note = String(fd.get("note") || "").trim();
   closeModal();
@@ -5226,7 +5344,7 @@ FORMS.netSearch = async fd => {
 FORMS.netSend = async (fd, form) => {
   const body = String(fd.get("body") || "").trim(), to = form.dataset.id; if(!body || !to) return;
   const btn = form.querySelector("button[type=submit]"); if(btn) btn.disabled = true;
-  const ok = await save(async () => { const {data, error} = await sb.from("network_messages").insert({sender:S.uid, recipient:to, body}).select().maybeSingle(); if(error) throw error;
+  const ok = await save(async () => { const {data, error} = await sb.from("network_messages").insert({sender:S.uid, recipient:to, body:cleanText(body)}).select().maybeSingle(); if(error) throw error;
     if(data) S.net = (S.net || []).concat(camel(data)); }, null);
   if(btn) btn.disabled = false;
   if(ok){ render(); const list = document.querySelector(".net-msgs"); if(list) list.scrollTop = list.scrollHeight; const t = document.getElementById("net-body"); if(t){ t.value = ""; t.focus({preventScroll:true}); } schedule("net"); }
@@ -5776,6 +5894,7 @@ function setupView(){
 }
 function authView(){
   if(!S.portal && S.wantSignin) return `<section class="stack" style="gap:20px"><div class="stack" style="gap:6px"><h1>Sign in to ${APP_NAME}</h1><p class="muted">Choose how you use ${APP_NAME}.</p></div>${portalCards("pickPortal")}</section>`;
+  if(!S.portal && IN_APP) return `<section class="stack app-welcome" style="gap:20px"><div class="stack" style="gap:6px"><h1>Welcome to ${APP_NAME}</h1><p class="muted">Choose how you use ${APP_NAME} to sign in or create an account.</p></div>${portalCards("pickPortal")}</section>`;
   if(!S.portal) return homeView();
   const coach = S.portal === "coach", college = S.portal === "college", pro = S.portal === "pro";
   const mode = S.authMode || "signin";
@@ -6021,6 +6140,7 @@ async function onSession(session, event){
   try { S.portal = localStorage.getItem("np.portal") || null; } catch(_){}
   if(PAGE_IDS.includes(location.hash.slice(1))) S.publicPage = location.hash.slice(1);
   else if(!location.hash && pagePath()) S.publicPage = pagePath();   /* nextpasssoccer.com/pricing */
+  if(IN_APP && S.publicPage === "pricing") S.publicPage = null;   /* no prices in the apps */
   S.routed = true;
   if(location.hash === "#for-parents"){ let n = 0; const go = () => { const sec = document.getElementById("for-parents-sec"); if(sec){ sec.scrollIntoView({block:"start"}); sec.focus({preventScroll:true}); } else if(++n < 30) setTimeout(go, 150); }; setTimeout(go, 150); }
   if(location.hash === "#coach") savePortal("coach");
@@ -6682,6 +6802,10 @@ function billingCard(){
 /* top-of-page notices: trial ending, payment failed, read-only */
 function billBanner(){
   if(isScout()) return "";
+  if(IN_APP){   /* just the facts in the apps: no plan prompts */
+    const ro = isStaff() ? (S.club && S.club.status === "approved" && clubBill().known && !clubBill().comped && !clubBill().paid ? [S.club] : []) : (S.clubs || []).filter(c => c.readOnly);
+    return ro.length ? `<div class="banner bill-banner" role="status"><span><b>Read-only right now:</b> ${esc(ro.map(c => c.name).join(", "))}. You can still see everything.</span></div>` : "";
+  }
   if(!isStaff()){
     const ro = (S.clubs || []).filter(c => c.readOnly);
     return ro.length ? `<div class="banner bill-banner" role="status"><span><b>Read-only right now:</b> ${esc(ro.map(c => c.name).join(", "))}. You can still see everything, but nothing new can be added until the club renews its plan.</span></div>` : "";
