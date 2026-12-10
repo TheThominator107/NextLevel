@@ -266,6 +266,26 @@ const APP_URL = location.origin + "/";
    People buy on nextpasssoccer.com, and everything they paid for works in the app. */
 const IN_APP = /NextPassApp/.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 if(IN_APP) document.documentElement.classList.add("in-app");
+/* Prices, plans and checkout: on the website, and in the iPhone app on the US App Store only. Apple allows links to
+   website checkout there (guideline 3.1.1(a)); other countries and Google Play don't, so the apps show no prices there.
+   The iPhone app's Storefront plugin (mobile/scripts/ios-storefront.py) says which App Store it came from. */
+let NO_PRICES = IN_APP;
+if(NO_PRICES) document.documentElement.classList.add("no-prices");
+(async () => {
+  try { const C = window.Capacitor;
+    if(!IN_APP || !C || !C.getPlatform || C.getPlatform() !== "ios" || !C.isPluginAvailable || !C.isPluginAvailable("Storefront")) return;
+    const P = (C.Plugins && C.Plugins.Storefront) || (C.registerPlugin ? C.registerPlugin("Storefront") : null); if(!P) return;
+    const r = await P.get();
+    if(r && r.countryCode === "USA"){ NO_PRICES = false; document.documentElement.classList.remove("no-prices"); setTimeout(() => { try { render(); } catch(_){} }, 0); }
+  } catch(_){}
+})();
+/* checkout and the billing portal open in Safari from the iPhone app: pick up the new plan on the way back */
+let payAway = false;
+const goPay = url => { if(IN_APP) payAway = true; location.href = url; };
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden || !payAway || !S.me) return; payAway = false;
+  if(isStaff()) billSync(); else loadMe().then(render).catch(() => {});
+});
 /* invite links: coaches get #coach-join-<club code>, families get #team-<team id> */
 const coachInviteUrl = team => APP_URL + "#coach-join-" + S.club.code + (team ? "-" + team.id : "");
 /* a team holds at most 25 players and 3 coaches (update 051 checks it too) */
@@ -408,7 +428,7 @@ function recommendCard(p, opts = {}){
   const R = recommendFor(p.id);
   const head = `<div class="row between rec-head"><h2>${opts.title || "Recommended home drills"}</h2>${opts.picker || ""}<span class="pill good">Based on the coach's review</span></div>`;
   if(!R) return `<div class="card stack rec-card">${head}<p class="muted">Recommendations appear after the coach's first review.</p></div>`;
-  if(opts.locked) return `<div class="locked">${head}<p>${R.picks.length} drills picked for ${esc(p.name)} from the latest review, focusing on ${R.focus.map(f => esc(f.label)).join(", ")}.</p>${IN_APP ? `<p class="small muted">Not included in your account.</p>` : `<button class="btn primary" data-act="buyHome">See Full Access</button>`}</div>`;
+  if(opts.locked) return `<div class="locked">${head}<p>${R.picks.length} drills picked for ${esc(p.name)} from the latest review, focusing on ${R.focus.map(f => esc(f.label)).join(", ")}.</p>${NO_PRICES ? `<p class="small muted">Not included in your account.</p>` : `<button class="btn primary" data-act="buyHome">See Full Access</button>`}</div>`;
   return `<div class="card stack rec-card">${head}
     <p class="small muted">From ${esc(R.last.coachName || "the coach")}'s review on ${fmtDate(R.last.date)}.${R.focus.length ? " Focus areas:" : ""}</p>
     ${R.focus.length ? `<div class="chips">${R.focus.map(f => `<span class="chip imp" title="${esc(f.why.join(", "))}">${esc(f.label)} · ${esc(f.why[0])}</span>`).join("")}</div>` : ""}
@@ -734,7 +754,7 @@ function navItems(){
     const ps = pendingScouts().length;
     const club = {g:"club", l:S.club.name, brand:true, n:req + (isAdmin() ? ps : 0), items:(isAdmin() ? [{v:"club", l:"Club", n:ps}] : []).concat([{v:"roster", team:"all", l:"My Teams", n:req}])
       .concat(list.map(t => ({v:"roster", team:t.id, l:t.name, sub:true})))};
-    return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit].concat(IN_APP ? [] : [{v:"plans", l:"Pricing"}]);
+    return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit].concat(NO_PRICES ? [] : [{v:"plans", l:"Pricing"}]);
   }
   /* families: Recruiting is one page, with a "what are you looking for" filter on it */
   return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {g:"training", l:"Training", items:[{v:"training", l:"Team Training"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, {v:"recruit", l:"Recruiting", n:newInterest().length + appNews()}];
@@ -915,7 +935,7 @@ function viewBody(){
       case "drills": return drillsView();
       case "sessions": return sessionsView();
       case "tactics": return tacticsView();
-      case "plans": return IN_APP ? dashView() : plansView();
+      case "plans": return NO_PRICES ? dashView() : plansView();
       case "club": return isAdmin() ? clubView() : coachHome();
       case "recruit": return staffRecruit();
       case "opps": return oppsView();
@@ -1274,7 +1294,7 @@ function drillHowBtn(d){
   if(st) return `<button type="button" class="btn sm" data-act="modal" data-m="drillHow" data-id="${esc(d.id)}" aria-label="How to do it: ${esc(d.title)}">How to do it</button>`;
   if(S.uid && isStaff() && S.stepsError) return `<span class="small muted">Steps couldn't load</span>`;
   if(S.uid && !S.stepsLoaded) return `<span class="small muted">Loading steps…</span>`;
-  if(IN_APP) return `<span class="small muted">🔒 Steps not included</span>`;
+  if(NO_PRICES) return `<span class="small muted">🔒 Steps not included</span>`;
   return S.uid ? `<button type="button" class="btn sm" data-act="buyHome" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</button>` : `<a class="btn sm" href="/pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
 }
 /* video spot on every home drill: a play button and a note until the clips are ready */
@@ -1398,7 +1418,7 @@ function playerDetail(p, mode){
         : `<p class="muted">${fam?"No drills assigned yet. Browse the library under Home Drills.":"No drills assigned yet. Pick one for home practice, or use the suggestions below."}</p>`}
     </div>`;
   } else {
-    drillsCard = IN_APP ? `<div class="locked"><h2>Home drills</h2><p>The drills your coach picks, the full drill library and progress charts aren't included in your account.</p></div>`
+    drillsCard = NO_PRICES ? `<div class="locked"><h2>Home drills</h2><p>The drills your coach picks, the full drill library and progress charts aren't included in your account.</p></div>`
       : `<div class="locked"><h2>Full Access</h2><p>Get the drills your coach picks for you, the full drill library and progress charts over time.</p><button class="btn primary" data-act="buyHome">See Full Access</button></div>`;
   }
 
@@ -2106,7 +2126,7 @@ function recruitView(){
   const p = kids.find(k => k.id === S.childId) || kids[0];
   const paths = recPaths(p), kinds = recKindsFor(p);
   const sec = SECTION_KEYS.includes(S.rsec) ? S.rsec : paths[0] || "college";
-  if(!familyHasHome() && IN_APP) return head(p) + `<div class="locked stack"><h2>Recruiting isn't included in your account</h2>
+  if(!familyHasHome() && NO_PRICES) return head(p) + `<div class="locked stack"><h2>Recruiting isn't included in your account</h2>
     <p>Players on a club's team on ${APP_NAME} get Recruiting through their club.</p></div>`;
   if(!familyHasHome()) return head(p) + `<div class="locked stack"><h2>Recruiting comes with your club or Full Access</h2>
     <p>Players on a club's team get Recruiting through the club. Without a club, Full Access (${PRICES.family} a month) adds a Recruitment Profile for college coaches, pro scouts and youth clubs, plus tryouts, camps and showcases from coaches.</p>
@@ -2560,7 +2580,7 @@ async function loadPublic(slug){
 const pagePath = () => { const m = /^\/([a-z-]+)\/?$/.exec(location.pathname); return m && PAGE_IDS.includes(m[1]) && m[1] !== "for-parents" ? m[1] : null; };
 function readHash(){
   let h = location.hash.slice(1) || pagePath() || "";
-  if(IN_APP && h === "pricing") h = "";
+  if(NO_PRICES && h === "pricing") h = "";
   if(readInviteHash(h)){
     S.publicPage = null; S.menuOpen = false; S.publicSlug = null; S.pub = null; S.inviteDone = false;
     if(!S.uid) S.authMode = "signup";
@@ -2581,7 +2601,7 @@ function readHash(){
 
 /* families buy Home Drills access here, on the Home Drills tab (not on a pricing page) */
 function buyHomeCard(){
-  if(IN_APP){ const free = BUILTIN_DRILLS.filter(d => d.free).length;
+  if(NO_PRICES){ const free = BUILTIN_DRILLS.filter(d => d.free).length;
     return `<section class="card stack" id="buy-home" tabindex="-1"><div class="row between"><h2>Home drills</h2><span class="pill good">${free} free sample drills</span></div>
       <p>Try the free samples. Every drill is included when your player is on a club's team on ${APP_NAME}.</p></section>`; }
   const free = BUILTIN_DRILLS.filter(d => d.free).length;
@@ -2654,7 +2674,7 @@ function clubPlanCard(k, staff){
   const P = planOf(k), yr = S.billInt === "year", n = staff ? (S.teams || []).length : 0, c = S.club || {};
   const cur = staff && (k === "team" ? !(c.clubPayer && ["t20", "t50"].includes(c.plan)) : c.clubPayer && c.plan === k);
   const btn = !staff ? `<button type="button" class="btn${k === "team" ? " primary" : ""}" data-act="pickPortal" data-id="coach">Start your club</button>`
-    : IN_APP ? "" : k === "team" ? `<button class="btn primary" data-act="openBilling">Pay for a team</button>`
+    : NO_PRICES ? "" : k === "team" ? `<button class="btn primary" data-act="openBilling">Pay for a team</button>`
     : isAdmin() && n >= P.min && !cur ? `<button class="btn primary" data-act="consolidate" data-id="${k}">Switch to ${esc(P.short)}</button>`
     : `<p class="small muted">${n >= P.min ? "Your club admin can switch the club." : `Your club has ${n} team${n === 1 ? "" : "s"}.`}</p>`;
   return `<div class="card plan${cur ? " featured" : ""}">
@@ -2684,7 +2704,7 @@ function clubView(){
       <p>Club code: <span class="code">${esc(S.club.code)}</span> <button class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button> <button class="btn ghost sm" data-act="copy" data-text="${esc(coachInviteUrl())}" data-label="Coach invite link">Copy invite link</button></p>
       <p>Home Drills and Recruiting: <b>included for every family on your teams</b></p>
       ${"colorPrimary" in S.club ? `<div class="row club-cols"><span>Team colors:</span>${[[S.club.colorPrimary, "#c4471c", "NextPass orange"], [S.club.colorSecondary, "#1f5fc9", "NextPass blue"]].map(([c, d, n]) => `<span class="cc-chip"><span class="swatch" style="background:${HEX6.test(c || "") ? c : d}" aria-hidden="true"></span>${esc(HEX6.test(c || "") ? colorName(c) : n)}</span>`).join("")}${admin ? `<button class="btn ghost sm" data-act="modal" data-m="clubSettings">Change colors</button>` : ""}</div>` : ""}
-      ${IN_APP ? "" : billLine()}
+      ${NO_PRICES ? "" : billLine()}
       <p class="muted small">${fams.length} famil${fams.length===1?"y":"ies"} connected.</p>
     </div>
     <div class="card stack">
@@ -2812,7 +2832,7 @@ const MODALS = {
   team: () => `<h2>Add team</h2><form data-form="team">
     <label class="f" for="t-name">Team name<input type="text" id="t-name" name="name" required maxlength="60" placeholder="e.g. U12 Boys Premier"></label>
     <label class="f" for="t-age">Age group<input type="text" id="t-age" name="age" maxlength="20" placeholder="e.g. U12"></label>
-    ${IN_APP ? "" : (() => { const b = clubBill();
+    ${NO_PRICES ? "" : (() => { const b = clubBill();
       if(b.comped) return `<p class="small muted">Included: ${APP_NAME} has made your club free.</p>`;
       return `<p class="small muted">Each team is ${money(planOf("team").price)} a month (or ${money(planOf("team").year)} a year), paid by its coach or the club admin.${b.trialLeft ? ` Free during your club's trial, until ${billDate(b.trialEnd)}.` : mySubLive() ? " You can add it to your subscription right after." : " You can pay for it right after."}</p>`; })()}
     <div class="row"><button class="btn primary" type="submit">Add team</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`,
@@ -2890,7 +2910,7 @@ const MODALS = {
     <div class="row"><button class="btn primary" type="submit">Add drill</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`,
   clubSettings: () => { const pi = planInfo(); return `<h2>Club settings</h2><form data-form="clubSettings">
     <label class="f" for="c-name">Club name<input type="text" id="c-name" name="name" required maxlength="80" value="${esc(S.club.name)}"></label>
-    ${IN_APP ? "" : `<p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>`}
+    ${NO_PRICES ? "" : `<p class="small">Plan: <b>${planName(pi.plan)}</b>. Change your plan and payment on the Pricing page. <button class="btn ghost sm" type="button" data-act="go" data-view="plans">Open Pricing</button></p>`}
     <section class="stack club-colors" aria-labelledby="cc-h"><h3 id="cc-h">Team colors</h3>
       ${"colorPrimary" in S.club ? `<p class="small muted">Everyone signed in to ${esc(S.club.name)} sees ${APP_NAME} in these colors: coaches, players and parents. Pick a color to preview it. The darker of the two colors fills the menu bar, the page titles and the box headers, and the other one makes the line under the menu.</p>
       ${colorPicker("cp", S.club.colorPrimary || "", ["#c4471c", "NextPass orange"], "Main color", "Buttons, highlights and the glow on numbers")}
@@ -3395,7 +3415,7 @@ const FORMS = {
     await loadKey("teams");
     if(isDirector()){ billSync(); teamAddedModal(id); return; }
     await setTeamCoach(id, S.uid, true); billSync();
-    if(!IN_APP && !clubBill().comped && (mySubLive() || !clubBill().paid)) ACTS.payTeam({id});
+    if(!NO_PRICES && !clubBill().comped && (mySubLive() || !clubBill().paid)) ACTS.payTeam({id});
   },
   delTeam: async (fd, form) => {
     const id = form.dataset.id, to = String(fd.get("move") || ""), moving = S.players.filter(p => p.teamId === id);
@@ -4035,7 +4055,7 @@ function publicNav(){
       <button type="button" class="nav-dd-btn navlink${feat.some(([id]) => id === cur) ? " cur" : ""}" data-act="navDd" data-g="features" aria-expanded="${open}" aria-controls="dd-features">Features<span class="dd-chev" aria-hidden="true"></span></button>
       <div class="nav-dd-menu" id="dd-features" ${open ? "" : "hidden"}>${feat.map(link).join("")}</div></div>`;
   const rest = PUBLIC_PAGES.filter(([id]) => !FEATURE_PAGES.includes(id));
-  const links = IN_APP ? link(["contact", "Contact"]) : link(rest[0]) + features + rest.slice(1).map(link).join("");   /* How it works, Features, Pricing, Contact (the apps: Contact only) */
+  const links = NO_PRICES ? link(["contact", "Contact"]) : link(rest[0]) + features + rest.slice(1).map(link).join("");   /* How it works, Features, Pricing, Contact (the apps: Contact only) */
   return `<button type="button" class="menu-btn" data-act="menu" aria-expanded="${!!S.menuOpen}" aria-controls="site-nav">${S.menuOpen ? "Close" : "Menu"}</button>
     <nav id="site-nav" class="site-nav${S.menuOpen ? " open" : ""}${S.navQuiet ? " dd-quiet" : ""}" aria-label="Site">${links}${langToggle("navlink")}<a href="#signin" class="btn primary sm nav-signin">Sign in</a></nav>`;
 }
@@ -4045,8 +4065,8 @@ function siteFooter(){
     <div class="fbrand stack" style="gap:8px"><span class="brand small-brand" aria-label="${APP_NAME}">${logoHtml()}</span>
       <p class="small muted">Coach reviews, at-home training and recruiting for youth soccer.</p></div>
     <nav class="fcols" aria-label="Footer">
-      ${IN_APP ? "" : col("Product", [["/how-it-works","How it works"],["/drills","Home Drills"],["/team-drills","Team Drills"],["/clubs","Clubs & Teams"],["/recruiting","Recruiting"],["/pricing","Pricing"]])}
-      ${IN_APP ? "" : col("Who it's for", [["/clubs","Clubs, leagues & trainers"],["#for-parents","Parents & players"],["#college","College coaches"],["#pro","Pro scouts"]])}
+      ${NO_PRICES ? "" : col("Product", [["/how-it-works","How it works"],["/drills","Home Drills"],["/team-drills","Team Drills"],["/clubs","Clubs & Teams"],["/recruiting","Recruiting"],["/pricing","Pricing"]])}
+      ${NO_PRICES ? "" : col("Who it's for", [["/clubs","Clubs, leagues & trainers"],["#for-parents","Parents & players"],["#college","College coaches"],["#pro","Pro scouts"]])}
       ${col("Company", [["/contact","Contact"],["/safety","Safety"],["/accessibility","Accessibility"],["/privacy","Privacy Policy"],["/terms","Terms of Use"]])}
     </nav>
   </div><div class="foot-base"><span class="small muted">© ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.</span><a class="small" href="#signin">Sign in</a></div></footer>`;
@@ -6367,7 +6387,7 @@ async function onSession(session, event){
   S.prelaunch = true;   /* until site_status says otherwise (update 049) */
   if(PAGE_IDS.includes(location.hash.slice(1))) S.publicPage = location.hash.slice(1);
   else if(!location.hash && pagePath()) S.publicPage = pagePath();   /* nextpasssoccer.com/pricing */
-  if(IN_APP && S.publicPage === "pricing") S.publicPage = null;   /* no prices in the apps */
+  if(NO_PRICES && S.publicPage === "pricing") S.publicPage = null;   /* no prices in the apps */
   S.routed = true;
   if(location.hash === "#for-parents"){ let n = 0; const go = () => { const sec = document.getElementById("for-parents-sec"); if(sec){ sec.scrollIntoView({block:"start"}); sec.focus({preventScroll:true}); } else if(++n < 30) setTimeout(go, 150); }; setTimeout(go, 150); }
   if(location.hash === "#coach") savePortal("coach");
@@ -7012,7 +7032,7 @@ const memberById = id => id === S.uid ? S.me : (S.members || []).find(m => m.id 
 const payerLive = id => { const m = id && memberById(id); return !!m && LIVE_BILL.includes(m.teamBillingStatus); };
 const mySubLive = () => !!S.me && LIVE_BILL.includes(S.me.teamBillingStatus);
 const myTier = () => S.club && S.club.clubPayer === S.uid && ["t20", "t50"].includes(S.club.plan) ? S.club.plan : "team";
-const canPayTeam = t => isStaff() && !IN_APP && (isAdmin() || myCoachTeamIds().includes(t.id));
+const canPayTeam = t => isStaff() && !NO_PRICES && (isAdmin() || myCoachTeamIds().includes(t.id));
 function teamPay(t){
   const b = clubBill(), live = payerLive(t.paidBy), m = live ? memberById(t.paidBy) : null;
   return {live, mine:live && t.paidBy === S.uid, by:live ? (t.paidBy === S.uid ? "you" : (m && m.name) || "a coach") : "", comped:b.comped,
@@ -7054,7 +7074,7 @@ ACTS.payTeamGo = async (ds, el) => {
   if(el){ el.disabled = true; el.dataset.label = el.textContent; el.textContent = "One moment…"; }
   try {
     const r = await billing({action:"teams_pay", teams:String(ds.ids).split(","), interval:S.billInt === "year" ? "year" : "month"});
-    if(r.url){ location.href = r.url; return; }
+    if(r.url){ goPay(r.url); return; }
     closeModal(); toast("Done. The team is paid for."); await Promise.all([loadMe(), loadKey("teams"), loadKey("members")]); render();
   } catch(e){ toast(errMsg(e), true); if(el){ el.disabled = false; el.textContent = el.dataset.label; } }
 };
@@ -7085,7 +7105,7 @@ ACTS.consolidateGo = async (ds, el) => {
   if(el){ el.disabled = true; }
   try {
     const r = await billing({action:"consolidate", plan:ds.id, interval:S.billInt === "year" ? "year" : "month"});
-    if(r.url){ location.href = r.url; return; }
+    if(r.url){ goPay(r.url); return; }
     closeModal(); toast(`Done. Your club is on ${planName(ds.id)}.`); await Promise.all([loadMe(), loadKey("club"), loadKey("teams"), loadKey("members")]); render();
   } catch(e){ toast(errMsg(e), true); if(el) el.disabled = false; }
 };
@@ -7099,7 +7119,7 @@ function billingSettings(){
   const status = b.comped ? `<div class="card stack"><h2>${APP_NAME} has made ${esc(S.club.name)} free</h2><p>No payment needed for any team.</p></div>`
     : b.trialLeft ? `<div class="banner" role="note"><span><b>Free trial: ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left</b> (until ${billDate(b.trialEnd)}). Every team works until then. Pay for your teams before it ends to keep them running.</span></div>` : "";
   const billed = live ? Math.max(mine.length, P.min) : 0;
-  const subCard = IN_APP ? `<div class="card stack"><h2>Your subscription</h2><p>${live ? `You pay for ${mine.length} team${mine.length === 1 ? "" : "s"}.` : "You don't pay for any teams."} Manage payments on nextpasssoccer.com.</p></div>`
+  const subCard = NO_PRICES ? `<div class="card stack"><h2>Your subscription</h2><p>${live ? `You pay for ${mine.length} team${mine.length === 1 ? "" : "s"}.` : "You don't pay for any teams."}</p></div>`
     : `<div class="card stack"><h2>Your subscription</h2>
     ${live ? `<p><b>${mine.length} team${mine.length === 1 ? "" : "s"}</b>${k === "team" ? "" : ` on ${esc(P.name)}`} · ${yr ? `${money(Math.round(billed * P.year * 100) / 100)} a year` : `${money(Math.round(billed * P.price * 100) / 100)} a month`}${billed > mine.length ? ` (billed for ${P.min} teams, the plan's minimum)` : ""}</p>
       <p class="small muted">${me.teamBillingStatus === "past_due" ? `<span style="color:var(--warn)">Your last payment didn't go through. Update your card.</span>` : me.teamBillingStatus === "trialing" && end > Date.now() ? `Free until ${billDate(end)}${me.teamCancelAtPeriodEnd ? ". You cancelled, so you won't be charged." : `, then ${yr ? "yearly" : "monthly"}.`}` : end ? `${me.teamCancelAtPeriodEnd ? "Ends" : "Renews"} on ${billDate(end)}.` : ""}</p>
@@ -7110,7 +7130,7 @@ function billingSettings(){
   const myUnpaid = teams.filter(t => canPayTeam(t) && !teamPay(t).live && myCoachTeamIds().includes(t.id));
   const rows = teams.map(t => { const x = teamPay(t), coach = myCoachTeamIds().includes(t.id);
     return `<div class="bill-team row between"><span><b>${esc(t.name)}</b>${coach ? ` <span class="small muted">· you coach</span>` : ""}<br>${teamPayPill(t) || `<span class="small muted">Included</span>`}</span>
-      <span class="row">${x.mine && !IN_APP ? `<button class="btn ghost sm" data-act="unpayTeam" data-id="${esc(t.id)}">Stop paying</button>` : ""}${!x.mine && x.live && isAdmin() && !IN_APP ? `<button class="btn ghost sm" data-act="unpayTeam" data-id="${esc(t.id)}">Remove payer</button>` : ""}${payBtn(t, " sm" + (x.ok ? "" : " primary"))}</span></div>`; }).join("");
+      <span class="row">${x.mine && !NO_PRICES ? `<button class="btn ghost sm" data-act="unpayTeam" data-id="${esc(t.id)}">Stop paying</button>` : ""}${!x.mine && x.live && isAdmin() && !NO_PRICES ? `<button class="btn ghost sm" data-act="unpayTeam" data-id="${esc(t.id)}">Remove payer</button>` : ""}${payBtn(t, " sm" + (x.ok ? "" : " primary"))}</span></div>`; }).join("");
   const teamsCard = `<div class="card stack"><h2>Teams in ${esc(S.club.name)}</h2>
     <p class="small muted">Each team is paid for by one of its coaches or the club admin. ${isAdmin() ? "You can pay for any team." : "You can pay for the teams you coach."}</p>
     <div class="list">${rows || `<p class="muted">No teams yet.</p>`}</div>
@@ -7121,7 +7141,7 @@ function billingSettings(){
 /* the club admin: the club plan offer, from 10 teams */
 function clubPlanOffer(){
   const n = (S.teams || []).length, c = S.club || {}, onPlan = c.clubPayer === S.uid && ["t20", "t50"].includes(c.plan) && mySubLive();
-  if(IN_APP) return "";
+  if(NO_PRICES) return "";
   if(onPlan) return `<div class="card stack"><h2>Club plan: ${esc(planName(c.plan))}</h2><p>You pay for every team at ${money(planOf(c.plan).price)} per team a month.${c.plan === "t20" && n >= 30 ? "" : ""}</p>
     ${c.plan === "t20" && n >= 30 ? `<p><b>Your club has ${n} teams.</b> Club Unlimited is ${money(planOf("t50").price)} per team.</p><div><button class="btn primary" data-act="consolidate" data-id="t50">Switch to Club Unlimited</button></div>` : ""}</div>`;
   const k = n >= 30 ? "t50" : n >= 10 ? "t20" : "", save = P => Math.round((1 - P.price / planOf("team").price) * 100);
@@ -7134,7 +7154,7 @@ function clubPlanOffer(){
 }
 function familyBilling(){
   const m = S.me || {}, on = !!m.familyPlan, end = m.familyPeriodEnd ? new Date(m.familyPeriodEnd).getTime() : 0;
-  if(IN_APP) return `<div class="card stack"><h2>Full Access</h2><p>${on ? "Full Access is on." : "Full Access is off."} Manage payments on nextpasssoccer.com.</p></div>`;
+  if(NO_PRICES) return `<div class="card stack"><h2>Full Access</h2><p>${on ? "Full Access is on." : "Full Access is off."}</p></div>`;
   return `<div class="card stack"><h2>Full Access</h2>
     ${on ? `<p><b>Full Access is on</b>, billed ${m.familyInterval === "year" ? "yearly" : "monthly"}.</p><p class="small muted">${m.familyBillingStatus === "trialing" && end > Date.now() ? `Free until ${billDate(end)}.` : end ? `${m.familyCancelAtPeriodEnd ? "Ends" : "Renews"} on ${billDate(end)}.` : ""}</p>
       <div class="row"><button class="btn" data-act="billPortal">Manage billing</button></div>`
@@ -7153,7 +7173,7 @@ function directorSetup(full){
     [S.teams.length > 0, "Add your teams", "One for each team, training group or camp. Each holds up to 25 players and 3 coaches.", `<button class="btn sm" data-act="modal" data-m="team">Add a team</button>`],
     [S.teams.length > 0 && !cl.length, "Give every team a coach", cl.length && S.teams.length ? `${cl.length === 1 ? `${esc(cl[0].name)} has` : `${cl.length} teams have`} no coach yet. Send each team its coach invite link: the coach joins straight onto that team.` : "Send each team its coach invite link: the coach joins straight onto that team.", S.teams.length ? `<button class="btn sm" data-act="homeTab" data-id="teams">Invite coaches</button>` : ""],
     [S.players.length > 0, "Get families to join", "Each team's coach (or you) shares the team's family invite link. Families sign up with the team already picked.", setupFamBtn()],
-    [b.comped || (S.teams.length > 0 && !up.length), "Set up payment", `Each team is ${money(planOf("team").price)} a month. Pay for every team yourself, or let each team's coach pay for their own team.${S.teams.length >= 10 ? " With 10 teams or more, a club plan costs less per team." : ""}`, IN_APP ? "" : `<button class="btn sm" data-act="openBilling">Open Billing</button>`]];
+    [b.comped || (S.teams.length > 0 && !up.length), "Set up payment", `Each team is ${money(planOf("team").price)} a month. Pay for every team yourself, or let each team's coach pay for their own team.${S.teams.length >= 10 ? " With 10 teams or more, a club plan costs less per team." : ""}`, NO_PRICES ? "" : `<button class="btn sm" data-act="openBilling">Open Billing</button>`]];
   const done = steps.filter(x => x[0]).length;
   if(done === steps.length) return "";
   const bar = `<div class="setup-bar" role="progressbar" aria-label="Getting started" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}"><i style="width:${done / steps.length * 100}%"></i></div>`;
@@ -7171,8 +7191,8 @@ function clubAttention(){
   const cl = coachlessTeams(), up = clubBill().paid ? [] : unpaidTeams(), b = clubBill();
   const soon = b.trialLeft && b.trialLeft <= 14 ? unpaidTeams() : [], items = [];
   if(cl.length) items.push(`<li><b>${cl.length === 1 ? `${esc(cl[0].name)} has no coach` : `${cl.length} teams have no coach`}</b> <button class="btn sm" data-act="homeTab" data-id="teams">Invite coaches</button></li>`);
-  if(up.length && !IN_APP) items.push(`<li><b>${up.length === 1 ? `${esc(up[0].name)} isn't paid for` : `${up.length} teams aren't paid for`}</b> and ${up.length === 1 ? "is" : "are"} read-only <button class="btn sm primary" data-act="openBilling">Pay now</button></li>`);
-  else if(soon.length && !IN_APP) items.push(`<li><b>Free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}:</b> ${soon.length} team${soon.length === 1 ? "" : "s"} still need a payer <button class="btn sm" data-act="openBilling">Open Billing</button></li>`);
+  if(up.length && !NO_PRICES) items.push(`<li><b>${up.length === 1 ? `${esc(up[0].name)} isn't paid for` : `${up.length} teams aren't paid for`}</b> and ${up.length === 1 ? "is" : "are"} read-only <button class="btn sm primary" data-act="openBilling">Pay now</button></li>`);
+  else if(soon.length && !NO_PRICES) items.push(`<li><b>Free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}:</b> ${soon.length} team${soon.length === 1 ? "" : "s"} still need a payer <button class="btn sm" data-act="openBilling">Open Billing</button></li>`);
   const full = (S.teams || []).filter(t => S.players.filter(p => p.teamId === t.id).length >= TEAM_MAX);
   if(full.length) items.push(`<li><b>${esc(full.map(t => t.name).join(", "))}</b> ${full.length === 1 ? "is" : "are"} full (${TEAM_MAX} players)</li>`);
   return items.length ? `<section class="card stack club-attn" aria-labelledby="attn-h"><h2 id="attn-h" class="h3">Needs your attention</h2><ul class="attn-list">${items.join("")}</ul></section>` : "";
@@ -7199,7 +7219,7 @@ function clubTeamsCard(){
 /* after a director adds a team: its coach link right away (and paying, when it's needed) */
 function teamAddedModal(id){
   const t = S.teams.find(x => x.id === id); if(!t) return;
-  const b = clubBill(), pay = !IN_APP && !b.comped && (mySubLive() || !b.paid);
+  const b = clubBill(), pay = !NO_PRICES && !b.comped && (mySubLive() || !b.paid);
   openModal(`<h2>${esc(t.name)} is ready</h2>
     <p>Next, send its coach this link. They join ${esc(S.club.name)} straight onto ${esc(t.name)}.</p>
     <div class="invite-row"><label class="f" for="ta-coach">Coach invite link<input type="text" readonly id="ta-coach" value="${esc(coachInviteUrl(t))}" data-select-all></label>
@@ -7225,7 +7245,7 @@ function billLine(){
 }
 /* the Pricing page, for coaches: where to pay */
 function billingCard(){
-  if(IN_APP) return "";
+  if(NO_PRICES) return "";
   return `<section class="card row between bill-card" aria-label="Billing"><p><b>Pay for your teams</b> and manage billing in Settings > Billing.</p><button class="btn primary" data-act="openBilling">Open Billing</button></section>`;
 }
 ACTS.openBilling = () => { S.setTab = "billing"; ACTS.go({view:"settings"}); };
@@ -7239,16 +7259,16 @@ function billBanner(){
   }
   if(!S.club || S.club.status !== "approved") return "";
   const b = clubBill(); if(!b.known || b.comped) return "";
-  const btn = l => !IN_APP && !(S.view === "settings" && S.setTab === "billing") ? ` <button class="btn sm" data-act="openBilling">${l}</button>` : "";
-  if(mySubLive() && S.me.teamBillingStatus === "past_due") return `<div class="banner bill-banner warn" role="status"><span><b>Your last payment didn't go through.</b> Update your card to keep your teams running.</span>${IN_APP ? "" : ` <button class="btn sm" data-act="billPortal">Update card</button>`}</div>`;
+  const btn = l => !NO_PRICES && !(S.view === "settings" && S.setTab === "billing") ? ` <button class="btn sm" data-act="openBilling">${l}</button>` : "";
+  if(mySubLive() && S.me.teamBillingStatus === "past_due") return `<div class="banner bill-banner warn" role="status"><span><b>Your last payment didn't go through.</b> Update your card to keep your teams running.</span>${NO_PRICES ? "" : ` <button class="btn sm" data-act="billPortal">Update card</button>`}</div>`;
   const mineUnpaid = (S.teams || []).filter(t => myCoachTeamIds().includes(t.id) && !payerLive(t.paidBy));
-  if(!b.paid && mineUnpaid.length) return `<div class="banner bill-banner warn" role="status"><span><b>${esc(mineUnpaid.map(t => t.name).join(", "))} ${mineUnpaid.length === 1 ? "isn't" : "aren't"} paid for, so ${mineUnpaid.length === 1 ? "it's" : "they're"} read-only.</b> ${IN_APP ? "Pay on nextpasssoccer.com." : "Pay to add reviews, drills, sessions and messages again."}</span>${btn("Pay now")}</div>`;
+  if(!b.paid && mineUnpaid.length) return `<div class="banner bill-banner warn" role="status"><span><b>${esc(mineUnpaid.map(t => t.name).join(", "))} ${mineUnpaid.length === 1 ? "isn't" : "aren't"} paid for, so ${mineUnpaid.length === 1 ? "it's" : "they're"} read-only.</b> ${NO_PRICES ? "" : "Pay to add reviews, drills, sessions and messages again."}</span>${btn("Pay now")}</div>`;
   if(b.trialLeft && b.trialLeft <= 7 && mineUnpaid.length) return `<div class="banner bill-banner" role="status"><span><b>Your free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}.</b> Pay for your teams to keep them running.</span>${btn("Pay for my teams")}</div>`;
   return "";
 }
 /* the club admin's notice: the club reached 10 or 30 teams (also emailed by the billing function) */
 function billNotices(){
-  if(!isAdmin() || !S.club || IN_APP) return [];
+  if(!isAdmin() || !S.club || NO_PRICES) return [];
   const c = S.club, n = (S.teams || []).length, k = n >= 30 ? "t50" : n >= 10 ? "t20" : "";
   if(!k || (c.clubPayer === S.uid && (c.plan === "t50" || c.plan === k) && mySubLive())) return [];
   const id = "disc-" + c.id + "-" + k; let at = lsGet(id, 0); if(!at){ at = Date.now(); lsSet(id, at); }
@@ -7270,12 +7290,12 @@ async function billing(body){
 ACTS.billInt = ds => { S.billInt = ds.id === "year" ? "year" : "month"; render(); const b = document.querySelector(`[data-act="billInt"][data-id="${S.billInt}"]`); if(b) b.focus(); };
 ACTS.checkout = async (ds, el) => {
   if(el){ el.disabled = true; el.dataset.label = el.textContent; el.textContent = "Opening secure checkout…"; }
-  try { const r = await billing({action:"checkout", kind:ds.kind, plan:ds.plan, interval:S.billInt === "year" ? "year" : "month"}); if(r.url) location.href = r.url; }
+  try { const r = await billing({action:"checkout", kind:ds.kind, plan:ds.plan, interval:S.billInt === "year" ? "year" : "month"}); if(r.url) goPay(r.url); }
   catch(e){ toast(errMsg(e), true); if(el){ el.disabled = false; el.textContent = el.dataset.label; } }
 };
 ACTS.billPortal = async (ds, el) => {
   if(el){ el.disabled = true; }
-  try { const r = await billing({action:"portal"}); if(r.url) location.href = r.url; }
+  try { const r = await billing({action:"portal"}); if(r.url) goPay(r.url); }
   catch(e){ toast(errMsg(e), true); if(el) el.disabled = false; }
 };
 ACTS.planChange = ds => {
@@ -7293,7 +7313,7 @@ ACTS.planChangeGo = async (ds, el) => {
 };
 /* per-team plans: keep the number of teams on the subscription in step (quietly) */
 /* after teams are added or deleted: every subscription in the club in step, and the 10/30-team check (quietly) */
-function billSync(){ if(isStaff() && !IN_APP) billing({action:"sync"}).then(() => Promise.all([loadMe(), loadKey("club")])).then(render).catch(() => {}); }
+function billSync(){ if(isStaff() && !NO_PRICES) billing({action:"sync"}).then(() => Promise.all([loadMe(), loadKey("club")])).then(render).catch(() => {}); }
 /* back from Stripe: the webhook can take a few seconds */
 function billingReturn(kind){
   if(kind === "cancel"){ toast("Checkout cancelled. Nothing was charged."); return; }

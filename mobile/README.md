@@ -3,9 +3,17 @@
 The apps are a native shell (Capacitor 8) around nextpasssoccer.com. Website updates show up in
 the apps straight away; you only send a new app version when this folder changes.
 
-Inside the apps, the site switches to app mode (it sees `NextPassApp` in the browser name):
-no prices, plans, checkout or billing links, because the stores don't allow paying outside their
-own systems. People buy on nextpasssoccer.com, and what they paid for works in the app.
+Inside the apps, the site switches to app mode (it sees `NextPassApp` in the browser name).
+People buy on nextpasssoccer.com, and what they paid for works in the app.
+
+- **iPhone, US App Store:** Pricing, plans and billing show as on the website. Apple allows
+  links to website checkout on the US App Store (guideline 3.1.1(a)). Checkout and the billing
+  portal open in Safari; the app picks up the new plan when you switch back to it.
+- **iPhone in other countries, and Android:** no prices, plans, checkout or billing links,
+  because those stores don't allow pointing to payment outside their own systems.
+
+The app tells the site its App Store country through a small `Storefront` plugin that
+`scripts/ios-storefront.py` adds (Codemagic runs it). Without it, the app shows no prices.
 
 | | |
 |---|---|
@@ -35,6 +43,7 @@ in `APP_STORE_APPLE_ID`, then start **NextPass iOS**.
 
 With a Mac instead: `npm install`, `npm run add:ios`, `npm run open:ios`, then Product → Archive in Xcode.
 Add the camera, photo library and microphone descriptions from `codemagic.yaml` to `ios/App/App/Info.plist`.
+(`npm run add:ios` already runs `scripts/ios-push.py` and `scripts/ios-storefront.py`.)
 
 ## Notifications
 

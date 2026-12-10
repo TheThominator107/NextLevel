@@ -33,6 +33,8 @@ workflows:
           npx cap sync ios
       - name: Notifications (Push Notifications entitlement and device token hook)
         script: python3 scripts/ios-push.py
+      - name: App Store country (prices and website checkout on the US App Store only)
+        script: python3 scripts/ios-storefront.py
       - name: Permissions text and export compliance
         script: |
           PLIST=ios/App/App/Info.plist

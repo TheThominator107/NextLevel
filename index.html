@@ -2118,9 +2118,9 @@ html main h1{letter-spacing:.01em}
 body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 html.in-app header.top{padding-top:max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px))}
 html.in-app body{padding-bottom:max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px))}
-/* inside the iPhone and Android apps: nothing to buy (the stores' payment rules) */
-html.in-app [data-act=checkout],html.in-app [data-act=billPortal],html.in-app [data-act=buyHome],html.in-app [data-act=go][data-view=plans],
-html.in-app a[href="/pricing"],html.in-app a[href="#pricing"],html.in-app .offer-note,html.in-app .renew-note,html.in-app .bill-card{display:none!important}
+/* inside the apps: nothing to buy (the stores' payment rules), except the iPhone app on the US App Store (see NO_PRICES in app.js) */
+html.no-prices [data-act=checkout],html.no-prices [data-act=billPortal],html.no-prices [data-act=buyHome],html.no-prices [data-act=go][data-view=plans],
+html.no-prices a[href="/pricing"],html.no-prices a[href="#pricing"],html.no-prices .offer-note,html.no-prices .renew-note,html.no-prices .bill-card{display:none!important}
 /* report, block, delete account */
 .msg-report{padding:2px 6px;font-size:.75rem;font-weight:600;opacity:.75}
 .msg:hover .msg-report,.msg-report:focus-visible,.net-msg:hover .msg-report{opacity:1}
