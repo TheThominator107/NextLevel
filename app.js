@@ -708,7 +708,7 @@ function fixView(){
   if(S.view === "account") S.view = "settings";   /* the old Account tab */
   if(isScout()){ if(!["dash","scout","shortlist","opps","network","settings"].includes(S.view)) S.view = "dash"; return; }
   const ok = isStaff() ? staffViews : famViews;
-  if(!ok.includes(S.view)) S.view = "dash";
+  if(!ok.includes(S.view) || (S.view === "club" && !isAdmin())) S.view = "dash";   /* Club: the club admin only */
 }
 
 /* ---------- views ---------- */
@@ -730,7 +730,7 @@ function navItems(){
     const req = pendingRequests().length;
     /* the club's own name heads the menu: Club, My Teams and each team */
     const ps = pendingScouts().length;
-    const club = {g:"club", l:S.club.name, brand:true, n:req + ps, items:[{v:"club", l:"Club", n:ps}, {v:"roster", team:"all", l:"My Teams", n:req}]
+    const club = {g:"club", l:S.club.name, brand:true, n:req + (isAdmin() ? ps : 0), items:(isAdmin() ? [{v:"club", l:"Club", n:ps}] : []).concat([{v:"roster", team:"all", l:"My Teams", n:req}])
       .concat(list.map(t => ({v:"roster", team:t.id, l:t.name, sub:true})))};
     return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit].concat(IN_APP ? [] : [{v:"plans", l:"Pricing"}]);
   }
@@ -914,7 +914,7 @@ function viewBody(){
       case "sessions": return sessionsView();
       case "tactics": return tacticsView();
       case "plans": return IN_APP ? dashView() : plansView();
-      case "club": return clubView();
+      case "club": return isAdmin() ? clubView() : coachHome();
       case "recruit": return staffRecruit();
       case "opps": return oppsView();
       case "network": return networkView();
@@ -1081,9 +1081,9 @@ function inviteCard(team){
   const linkRow = (id, label, url, extra) => `<div class="invite-row"><label class="f" for="${id}">${label}${extra || ""}<input type="text" readonly id="${id}" value="${esc(url)}" data-select-all aria-describedby="${id}-h"></label><button type="button" class="btn sm primary" data-act="copyField" data-for="${id}" data-label="${esc(label)}">Copy link</button></div>`;
   return `<section class="card invite-box" aria-labelledby="inv-h">
     <div class="row between"><h2 id="inv-h" class="h3" style="margin:0">Invite people</h2>
-      <div class="invite-code small">Club code <b class="code">${esc(S.club.code)}</b><button type="button" class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button></div></div>
-    ${linkRow("inv-coach", "Coach invite link", coachInviteUrl())}
-    <p class="small muted" id="inv-coach-h" style="margin:-6px 0 0">Coaches who open it sign up with the club code already filled in.</p>
+      ${isAdmin() ? `<div class="invite-code small">Club code <b class="code">${esc(S.club.code)}</b><button type="button" class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button></div>` : ""}</div>
+    ${isAdmin() ? `${linkRow("inv-coach", "Coach invite link", coachInviteUrl())}
+    <p class="small muted" id="inv-coach-h" style="margin:-6px 0 0">Coaches who open it sign up with the club code already filled in.</p>` : `<p class="small muted">To add another coach to ${esc(S.club.name)}, ask your club admin.</p>`}
     ${ft ? `${linkRow("inv-fam", team ? `Family invite link for ${esc(team.name)}` : "Family invite link", teamInviteUrl(ft), !team && teams.length > 1 ? `<select class="inv-team" aria-label="Team for the family invite link" data-change="invTeam">${teams.map(t => `<option value="${esc(t.id)}" ${t.id === ft.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : !team ? ` (${esc(ft.name)})` : "")}
     <p class="small muted" id="inv-fam-h" style="margin:-6px 0 0">Families who open it sign up with ${esc(ft.name)} already picked. You approve each request here.</p>`
       : `<p class="small muted">Add a team to get a family invite link.</p>`}
@@ -1174,7 +1174,7 @@ function rosterView(){
   return `
   <div class="row between">
     <div class="stack" style="gap:4px"><h1>${team ? esc(team.name) : "All teams"}</h1>${team ? `<p class="muted small">${players.length} player${players.length===1?"":"s"}${team.ageGroup ? " · " + esc(team.ageGroup) : ""}</p>` : ""}</div>
-    <div class="row"><button class="btn" data-act="modal" data-m="team">Add team</button></div>
+    <div class="row">${team && !isAdmin() ? (() => { const mine = coachesOfTeam(team.id).some(m => m.id === S.uid); return `<button class="btn" data-act="selfCoach" data-id="${esc(team.id)}" data-on="${mine ? "0" : "1"}">${mine ? "Leave team" : "I coach this team"}</button>`; })() : ""}<button class="btn" data-act="modal" data-m="team">Add team</button></div>
   </div>
   ${tabRow("Team sections", "rosterTab", rtab, [["players", `Players (${players.length})`], ["invite", "Invite people"], team ? ["hl", "Team highlights"] : null])}
   ${requestsCard()}
@@ -2651,7 +2651,7 @@ function clubView(){
   <div class="grid2">
     <div class="card stack">
       <div class="row between"><h2>${esc(S.club.name)}</h2>${admin?`<button class="btn sm" data-act="modal" data-m="clubSettings">Edit</button>`:""}</div>
-      <p>Coach join code: <span class="code">${esc(S.club.code)}</span> <button class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button> <button class="btn ghost sm" data-act="copy" data-text="${esc(coachInviteUrl())}" data-label="Coach invite link">Copy invite link</button></p>
+      <p>Club code: <span class="code">${esc(S.club.code)}</span> <button class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button> <button class="btn ghost sm" data-act="copy" data-text="${esc(coachInviteUrl())}" data-label="Coach invite link">Copy invite link</button></p>
       <p>Home Drills and Recruiting: <b>included for every family on your teams</b></p>
       ${"colorPrimary" in S.club ? `<div class="row club-cols"><span>Team colors:</span>${[[S.club.colorPrimary, "#c4471c", "NextPass orange"], [S.club.colorSecondary, "#1f5fc9", "NextPass blue"]].map(([c, d, n]) => `<span class="cc-chip"><span class="swatch" style="background:${HEX6.test(c || "") ? c : d}" aria-hidden="true"></span>${esc(HEX6.test(c || "") ? colorName(c) : n)}</span>`).join("")}${admin ? `<button class="btn ghost sm" data-act="modal" data-m="clubSettings">Change colors</button>` : ""}</div>` : ""}
       ${IN_APP ? "" : billLine()}

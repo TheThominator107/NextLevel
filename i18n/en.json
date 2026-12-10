@@ -270,7 +270,6 @@
 "791": "Coach Rivera",
 "792": "Coach comments & references",
 "793": "Coach invite link",
-"794": "Coach join code:",
 "795": "Coach references",
 "796": "Coach review",
 "797": "Coach reviews and notes",
@@ -7231,5 +7230,7 @@
 "9579": "setup",
 "9580": "slides",
 "9581": "train",
-"9582": "Best formations"
+"9582": "Best formations",
+"9583": "Club code:",
+"9584": "To add another coach to {0}, ask your club admin."
 }
