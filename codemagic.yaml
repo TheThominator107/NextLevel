@@ -50,7 +50,12 @@ workflows:
         script: xcode-project use-profiles
       - name: Build number
         script: |
-          LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          # one higher than any build Apple already has (TestFlight and App Store); Apple refuses a number twice
+          num() { case "$1" in ''|*[!0-9]*) echo 0;; *) echo "$1";; esac; }
+          TF=$(num "$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null | tail -1)")
+          AS=$(num "$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" 2>/dev/null | tail -1)")
+          LATEST=$(( TF > AS ? TF : AS ))
+          echo "Latest build at Apple: $LATEST. This build: $((LATEST + 1))"
           cd ios/App && agvtool new-version -all $((LATEST + 1))
       - name: Build
         script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
