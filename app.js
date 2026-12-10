@@ -267,12 +267,14 @@ const APP_URL = location.origin + "/";
 const IN_APP = /NextPassApp/.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 if(IN_APP) document.documentElement.classList.add("in-app");
 /* invite links: coaches get #coach-join-<club code>, families get #team-<team id> */
-const coachInviteUrl = () => APP_URL + "#coach-join-" + S.club.code;
+const coachInviteUrl = team => APP_URL + "#coach-join-" + S.club.code + (team ? "-" + team.id : "");
+/* a team holds at most 25 players and 3 coaches (update 051 checks it too) */
+const TEAM_MAX = 25, COACH_MAX = 3;
 const teamInviteUrl = t => APP_URL + "#team-" + t.id;
 function saveInvite(v){ S.invite = v || null; try { v ? localStorage.setItem("np-invite", JSON.stringify(v)) : localStorage.removeItem("np-invite"); } catch(_){} }
 function readInviteHash(h){
-  let m = /^coach-join-([A-Za-z0-9]{4,12})$/.exec(h || "");
-  if(m){ saveInvite({kind:"coach", code:m[1].toUpperCase()}); savePortal("coach"); return true; }
+  let m = /^coach-join-([A-Za-z0-9]{4,12})(?:-([0-9a-fA-F-]{36}))?$/.exec(h || "");
+  if(m){ saveInvite({kind:"coach", code:m[1].toUpperCase(), teamId:m[2] ? m[2].toLowerCase() : null}); savePortal("coach"); return true; }
   m = /^team-([0-9a-fA-F-]{36})$/.exec(h || "");
   if(m){ saveInvite({kind:"team", teamId:m[1].toLowerCase()}); savePortal("family"); return true; }
   return false;
@@ -1082,8 +1084,18 @@ function inviteCard(team){
   return `<section class="card invite-box" aria-labelledby="inv-h">
     <div class="row between"><h2 id="inv-h" class="h3" style="margin:0">Invite people</h2>
       ${isAdmin() ? `<div class="invite-code small">Club code <b class="code">${esc(S.club.code)}</b><button type="button" class="btn ghost sm" data-act="copy" data-text="${esc(S.club.code)}">Copy code</button></div>` : ""}</div>
-    ${isAdmin() ? `${linkRow("inv-coach", "Coach invite link", coachInviteUrl())}
-    <p class="small muted" id="inv-coach-h" style="margin:-6px 0 0">Coaches who open it sign up with the club code already filled in.</p>` : `<p class="small muted">To add another coach to ${esc(S.club.name)}, ask your club admin.</p>`}
+    ${(() => {
+      /* coaches: a link for one team (its coaches and the admin can share it; up to 3 coaches a team), or the club-wide link for the admin */
+      if(team && (isAdmin() || myCoachTeamIds().includes(team.id))){
+        const nc = coachesOfTeam(team.id).length;
+        return nc >= COACH_MAX ? `<p class="small muted">${esc(team.name)} has ${COACH_MAX} coaches, the most a team can have.</p>`
+          : `${linkRow("inv-coach", `Coach invite link for ${esc(team.name)}`, coachInviteUrl(team))}
+    <p class="small muted" id="inv-coach-h" style="margin:-6px 0 0">Coaches who open it join ${esc(S.club.name)} and become a coach of ${esc(team.name)} (${nc} of ${COACH_MAX} coaches now).</p>`;
+      }
+      return isAdmin() ? `${linkRow("inv-coach", "Coach invite link", coachInviteUrl())}
+    <p class="small muted" id="inv-coach-h" style="margin:-6px 0 0">Coaches who open it sign up with the club code already filled in. Open a team first to get a link that also adds them to that team.</p>`
+        : `<p class="small muted">To add a coach, open one of your teams and share its coach invite link, or ask your club admin.</p>`;
+    })()}
     ${ft ? `${linkRow("inv-fam", team ? `Family invite link for ${esc(team.name)}` : "Family invite link", teamInviteUrl(ft), !team && teams.length > 1 ? `<select class="inv-team" aria-label="Team for the family invite link" data-change="invTeam">${teams.map(t => `<option value="${esc(t.id)}" ${t.id === ft.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : !team ? ` (${esc(ft.name)})` : "")}
     <p class="small muted" id="inv-fam-h" style="margin:-6px 0 0">Families who open it sign up with ${esc(ft.name)} already picked. You approve each request here.</p>`
       : `<p class="small muted">Add a team to get a family invite link.</p>`}
@@ -1173,8 +1185,8 @@ function rosterView(){
   /* tabs: Players · Invite people · Team highlights (one team picked). Join requests stay above the tabs so they're never missed. */
   return `
   <div class="row between">
-    <div class="stack" style="gap:4px"><h1>${team ? esc(team.name) : "All teams"}</h1>${team ? `<p class="muted small">${players.length} player${players.length===1?"":"s"}${team.ageGroup ? " · " + esc(team.ageGroup) : ""}</p>` : ""}</div>
-    <div class="row">${team && !isAdmin() ? (() => { const mine = coachesOfTeam(team.id).some(m => m.id === S.uid); return `<button class="btn" data-act="selfCoach" data-id="${esc(team.id)}" data-on="${mine ? "0" : "1"}">${mine ? "Leave team" : "I coach this team"}</button>`; })() : ""}<button class="btn" data-act="modal" data-m="team">Add team</button></div>
+    <div class="stack" style="gap:4px"><h1>${team ? esc(team.name) : "All teams"}</h1>${team ? `<p class="muted small">${players.length} of ${TEAM_MAX} players · ${coachesOfTeam(team.id).length} of ${COACH_MAX} coaches${team.ageGroup ? " · " + esc(team.ageGroup) : ""}</p>${teamPayPill(team) ? `<p class="small">${teamPayPill(team)}</p>` : ""}` : ""}</div>
+    <div class="row">${team ? payBtn(team, " primary") : ""}${team && !isAdmin() ? (() => { const mine = coachesOfTeam(team.id).some(m => m.id === S.uid); return `<button class="btn" data-act="selfCoach" data-id="${esc(team.id)}" data-on="${mine ? "0" : "1"}">${mine ? "Leave team" : "I coach this team"}</button>`; })() : ""}<button class="btn" data-act="modal" data-m="team">Add team</button></div>
   </div>
   ${tabRow("Team sections", "rosterTab", rtab, [["players", `Players (${players.length})`], ["invite", "Invite people"], team ? ["hl", "Team highlights"] : null])}
   ${requestsCard()}
@@ -2553,7 +2565,7 @@ function readHash(){
   if(PAGE_IDS.includes(h)){ S.publicPage = h; S.menuOpen = false; S.navQuiet = S.navOpen === "features" || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".nav-dd")); S.navOpen = null; S.publicSlug = null; S.pub = null; if(h !== "contact") S.contactSent = null; render(); window.scrollTo(0,0);
     if(h === "for-parents"){ const sec = document.getElementById("for-parents-sec"); if(sec){ sec.scrollIntoView({block:"start"}); sec.focus({preventScroll:true}); } }
     return; }
-  const bm = /^billing=(done|cancel|back)$/.exec(h);
+  const bm = /^billing=(done|cancel|back|club)$/.exec(h);
   if(bm){ try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} if(S.me) billingReturn(bm[1]); else S.billingBack = bm[1]; return; }
   if(h === "signin" || h === ""){ S.wantSignin = h === "signin"; S.publicPage = null; S.menuOpen = false; if(S.publicSlug){ S.publicSlug = null; S.pub = null; } render(); window.scrollTo(0,0); return; }
   if(h === "coach" || h === "parent" || h === "college" || h === "pro"){ savePortal(h === "coach" ? "coach" : h === "college" ? "college" : h === "pro" ? "pro" : "family"); S.publicPage = null; if(S.publicSlug){ S.publicSlug = null; S.pub = null; } if(!S.uid){ S.authMode = "signin"; } render(); return; }
@@ -2623,8 +2635,7 @@ function plansView(){
    A club already on a club plan opens on Club plans. */
 function planTabNow(staff){
   if(S.planTab === "team" || S.planTab === "club") return S.planTab;
-  const cb = staff && S.club ? clubBill() : {};
-  return staff && S.club && (cb.subLive || cb.comped) && planInfo().plan !== "team" ? "club" : "team";
+  return staff && S.club && S.club.clubPayer && ["t20", "t50"].includes(S.club.plan) ? "club" : "team";
 }
 function planTabs(staff){
   const tab = planTabNow(staff), keys = tab === "team" ? ["team"] : ["t20", "t50"];
@@ -2635,20 +2646,19 @@ function planTabs(staff){
 }
 const planContact = () => `<p class="plan-contact">Questions? <a href="/contact">Contact us</a> for more information.</p>`;
 function clubPlanCard(k, staff){
-  const P = planOf(k), pi = staff ? planInfo() : null, admin = staff && isAdmin(), fits = !pi || planFits(k, pi.n), yr = S.billInt === "year";
-  const cb = staff ? clubBill() : {}, cur = !!(pi && pi.plan === k && (cb.subLive || cb.comped));
-  return `<div class="card plan${cur || (pi && !cb.subLive && fits && pi.best === k && pi.n) ? " featured" : ""}">
-    <div class="row between"><span class="pill plain">${P.min > 1 ? `Minimum ${P.min} teams` : "Any number of teams"}</span>${cur ? `<span class="pill good">✓ Your plan${cb.subLive ? cb.interval === "year" ? ", yearly" : ", monthly" : ""}</span>` : pi && fits && pi.best === k && pi.n ? `<span class="pill good">Best value for your club</span>` : ""}</div>
+  const P = planOf(k), yr = S.billInt === "year", n = staff ? (S.teams || []).length : 0, c = S.club || {};
+  const cur = staff && (k === "team" ? !(c.clubPayer && ["t20", "t50"].includes(c.plan)) : c.clubPayer && c.plan === k);
+  const btn = !staff ? `<button type="button" class="btn${k === "team" ? " primary" : ""}" data-act="pickPortal" data-id="coach">Start your club</button>`
+    : IN_APP ? "" : k === "team" ? `<button class="btn primary" data-act="openBilling">Pay for a team</button>`
+    : isAdmin() && n >= P.min && !cur ? `<button class="btn primary" data-act="consolidate" data-id="${k}">Switch to ${esc(P.short)}</button>`
+    : `<p class="small muted">${n >= P.min ? "Your club admin can switch the club." : `Your club has ${n} team${n === 1 ? "" : "s"}.`}</p>`;
+  return `<div class="card plan${cur ? " featured" : ""}">
+    <div class="row between"><span class="pill plain">${k === "team" ? "Any number of teams" : `From ${P.min} teams`}</span>${cur ? `<span class="pill good">✓ ${k === "team" ? "Your club" : "Your plan"}</span>` : ""}</div>
     <h2>${P.name}</h2>
     <div class="price-row"><span class="price">${money(teamRate(k, yr))}</span> <span class="muted">per team / month</span></div>
     <p class="small muted bill-how">${yr ? `${money(P.year)} per team, paid in full yearly · save 10%` : "Billed monthly"}</p>
-    ${k === "team" ? "" : `<p class="per-team">Save <b>${Math.round((1 - P.price / PLANS[0].price) * 100)}%</b> per team <span class="muted">vs. Team</span></p>`}
-    ${pi ? `<p class="small">For your ${pi.n} team${pi.n === 1 ? "" : "s"}: <b>${money(clubPerMonth(k, pi.n, yr))}</b> / month${pi.n < P.min ? ` <span class="muted">(billed as ${P.min} teams, the plan's minimum)</span>` : ""}</p>`
-      : ""}
-    <div style="margin-top:auto">${staff ? (admin && fits && !cb.comped && !(cur && cb.interval === S.billInt) ? (cb.subLive
-          ? `<button class="btn" data-act="planChange" data-id="${k}">${cur ? `Switch to ${yr ? "yearly" : "monthly"}` : `Switch to ${P.short}`}</button>`
-          : `<button class="btn${pi.best === k ? " primary" : ""}" data-act="checkout" data-kind="club" data-plan="${k}">Choose ${P.short}</button>`) : "")
-      : `<button type="button" class="btn${k === "team" ? " primary" : ""}" data-act="pickPortal" data-id="coach">Start your club</button>`}</div>
+    ${k === "team" ? `<p class="small">Paid by each team's coach or the club admin.</p>` : `<p class="per-team">Save <b>${Math.round((1 - P.price / PLANS[0].price) * 100)}%</b> per team <span class="muted">vs. Team</span></p><p class="small">Every team on the club admin's account, billed for at least ${P.min} teams.</p>`}
+    <div style="margin-top:auto">${btn}</div>
   </div>`;
 }
 const clubIncludes = () => `<section class="card stack plan-includes" aria-labelledby="h-incl"><h2 id="h-incl">Every plan includes everything for players and coaches</h2><ul class="ticks two-col">${CLUB_FEATURES}</ul></section>`;
@@ -2670,7 +2680,6 @@ function clubView(){
       <p>Home Drills and Recruiting: <b>included for every family on your teams</b></p>
       ${"colorPrimary" in S.club ? `<div class="row club-cols"><span>Team colors:</span>${[[S.club.colorPrimary, "#c4471c", "NextPass orange"], [S.club.colorSecondary, "#1f5fc9", "NextPass blue"]].map(([c, d, n]) => `<span class="cc-chip"><span class="swatch" style="background:${HEX6.test(c || "") ? c : d}" aria-hidden="true"></span>${esc(HEX6.test(c || "") ? colorName(c) : n)}</span>`).join("")}${admin ? `<button class="btn ghost sm" data-act="modal" data-m="clubSettings">Change colors</button>` : ""}</div>` : ""}
       ${IN_APP ? "" : billLine()}
-      ${IN_APP ? "" : (() => { const pi = planInfo(); return `<p>Plan: <b>${planName(pi.plan)}</b> · ${money(pi.cost)} a month for ${pi.n} team${pi.n === 1 ? "" : "s"}${pi.cap ? ` (up to ${pi.cap})` : ""}</p>${pi.best !== pi.plan && pi.save > 0 ? `<p class="small"><b>Tip:</b> ${planName(pi.best)} would save you ${money(pi.save)} a month. <button class="btn ghost sm" data-act="go" data-view="plans">Compare plans</button></p>` : ""}`; })()}
       <p class="muted small">${fams.length} famil${fams.length===1?"y":"ies"} connected.</p>
     </div>
     <div class="card stack">
@@ -2722,7 +2731,11 @@ function settingsView(){
   const scout = isScout(), fam = !isStaff() && !scout;
   const role = isStaff() ? (isAdmin() ? "Club admin" : "Coach") + (S.club ? " · " + S.club.name : "") : isPro() ? "Pro scout" : isCollege() ? "College coach" : "Parent / player account";
   const kids = fam ? S.players.filter(p => (S.me.playerIds||[]).includes(p.id)) : [];
-  return `<h1>Account settings</h1>
+  /* tabs: Account · Billing (coaches, club admins and families) */
+  const stab = !scout && S.setTab === "billing" ? "billing" : "account";
+  const head = `<h1>Account settings</h1>${scout ? "" : tabRow("Settings sections", "setTab", stab, [["account", "Account"], ["billing", "Billing"]])}`;
+  if(stab === "billing") return head + billingSettings();
+  return `${head}
   <div class="grid2 settings-grid">
     ${isPro() ? proForm() : isCollege() ? collegeForm() : ""}
     ${fam ? `<div class="card stack"><h2>Your players</h2>
@@ -2793,10 +2806,9 @@ const MODALS = {
   team: () => `<h2>Add team</h2><form data-form="team">
     <label class="f" for="t-name">Team name<input type="text" id="t-name" name="name" required maxlength="60" placeholder="e.g. U12 Boys Premier"></label>
     <label class="f" for="t-age">Age group<input type="text" id="t-age" name="age" maxlength="20" placeholder="e.g. U12"></label>
-    ${(() => { const pi = planInfo(), P = planOf(pi.plan), next = planCost(pi.plan, pi.n + 1);
-      if(pi.n + 1 <= P.min) return `<p class="small muted">Included: ${P.name} is billed for at least ${P.min} teams, and this is team ${pi.n + 1}.</p>`;
-      const best = PLANS.slice().sort((a, b) => planCost(a.k, pi.n + 1) - planCost(b.k, pi.n + 1))[0], save = Math.round((next - planCost(best.k, pi.n + 1)) * 100) / 100;
-      return `<p class="small muted">Adds ${money(P.price)} a month: ${pi.n + 1} team${pi.n ? "s" : ""} on ${P.name} = ${money(next)} a month.${best.k !== pi.plan && save > 0 ? ` ${best.name} would be ${money(save)} a month cheaper.` : ""}</p>`; })()}
+    ${IN_APP ? "" : (() => { const b = clubBill();
+      if(b.comped) return `<p class="small muted">Included: ${APP_NAME} has made your club free.</p>`;
+      return `<p class="small muted">Each team is ${money(planOf("team").price)} a month (or ${money(planOf("team").year)} a year), paid by its coach or the club admin.${b.trialLeft ? ` Free during your club's trial, until ${billDate(b.trialEnd)}.` : mySubLive() ? " You can add it to your subscription right after." : " You can pay for it right after."}</p>`; })()}
     <div class="row"><button class="btn primary" type="submit">Add team</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`,
   editPlayer: (ds) => { const p = S.players.find(x=>x.id===ds.player); if(!p) return "<p>Player not found.</p>"; return `<h2>Edit ${esc(p.name)}</h2><form data-form="editPlayer" data-id="${esc(p.id)}">
     <p class="small muted">${p.birthDate ? "Born " + esc(fmtDob(p.birthDate)) + ". " : p.birthYear ? "Born " + esc(p.birthYear) + ". " : ""}The family manages the name, date of birth and profile.</p>
@@ -3310,8 +3322,9 @@ const FORMS = {
   },
   joinCoach: async fd => {
     let name = "";
+    const tid = S.invite && S.invite.kind === "coach" ? S.invite.teamId : null;
     const ok = await save(async () => { name = await rpc("join_club", {club_code:fd.get("code").trim(), my_name:fd.get("name").trim()}); });
-    if(ok){ saveInvite(null); toast("Welcome to " + name); await loadMe(); }
+    if(ok){ saveInvite(null); toast("Welcome to " + name); await loadMe(); if(tid){ await loadKey("teams"); await setTeamCoach(tid, S.uid, true); S.teamFilter = tid; S.view = "roster"; render(); } }
   },
   familyStart: async (fd, form) => {
     const r = await createPlayerFromForm(fd, form, String(fd.get("name")).trim());
@@ -3371,7 +3384,8 @@ const FORMS = {
   team: async fd => {
     closeModal(); const id = crypto.randomUUID();
     const ok = await save(() => S.db.collection("teams").doc(id).set({clubId:S.me.clubId, name:fd.get("name").trim(), ageGroup:fd.get("age").trim(), createdAt:Date.now()}), "Team added. You're its coach.");
-    if(ok){ await loadKey("teams"); await setTeamCoach(id, S.uid, true); billSync(); }
+    if(ok){ await loadKey("teams"); await setTeamCoach(id, S.uid, true); billSync();
+      if(!IN_APP && !clubBill().comped && (mySubLive() || !clubBill().paid)) ACTS.payTeam({id}); }
   },
   delTeam: async (fd, form) => {
     const id = form.dataset.id, to = String(fd.get("move") || ""), moving = S.players.filter(p => p.teamId === id);
@@ -4979,7 +4993,7 @@ function teamNotices(){
   out.forEach(n => n.key = n.id + ":" + n.kind + ":" + n.at);
   return out;
 }
-const allNotices = () => meetingNotices().concat(teamNotices(), appNotices()).sort((a, b) => b.at - a.at);
+const allNotices = () => meetingNotices().concat(teamNotices(), appNotices(), billNotices()).sort((a, b) => b.at - a.at);
 const noticesUnread = list => { const seen = lsGet("notif-seen", 0); return list.filter(n => n.at > seen).length; };
 /* the envelope: every chat in one place, with what's unread */
 const inboxUnread = () => totalUnread() + totalPmUnread() + totalMeetingRequests() + (isStaff() ? netUnread() : 0);
@@ -5028,6 +5042,7 @@ ACTS.notifToggle = () => {
 };
 ACTS.notifOpen = ds => {
   const n = ds.key ? allNotices().find(x => x.key === ds.key) : null; S.notifOpen = false; S.menuOpen = false;
+  if(n && n.kind === "disc"){ ACTS.openBilling(); return; }
   if(n && n.kind === "hl"){
     const kid = calKids().find(p => p.teamId === n.teamId); if(kid) S.childId = kid.id;
     S.view = "dash"; render();
@@ -6346,7 +6361,7 @@ async function onSession(session, event){
   if(location.hash === "#pro") savePortal("pro");
   try { S.invite = JSON.parse(localStorage.getItem("np-invite") || "null"); } catch(_){ S.invite = null; }
   if(readInviteHash(location.hash.slice(1))){ S.authMode = "signup"; try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} }
-  { const bm = /^#billing=(done|cancel|back)$/.exec(location.hash); if(bm){ S.billingBack = bm[1]; try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} } }
+  { const bm = /^#billing=(done|cancel|back|club)$/.exec(location.hash); if(bm){ S.billingBack = bm[1]; try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} } }
   if(!cfg.supabaseUrl || !cfg.supabaseKey || /YOUR_/.test(cfg.supabaseUrl + cfg.supabaseKey)){
     S.loading = false; S.noConfig = true; render(); return;
   }
@@ -6970,60 +6985,184 @@ function intervalToggle(save = "Save 10%"){
     <button type="button" class="btn sm${y ? "" : " on"}" data-act="billInt" data-id="month" aria-pressed="${!y}">Monthly</button>
     <button type="button" class="btn sm${y ? " on" : ""}" data-act="billInt" data-id="year" aria-pressed="${y}">Yearly <span class="bill-save">${save}</span></button></div>`;
 }
+/* ---------- paying per team (updates 051 and 052) ----------
+   Every team is paid for by one of its coaches or the club admin, with their own card, at the Team price.
+   A club with 10 (or 30) teams can move every team onto the admin's account at the Club Limited
+   (or Club Unlimited) price; the admin is told by email and in NextPass when the club gets there.
+   Settings > Billing is where all of it happens. */
+const memberById = id => id === S.uid ? S.me : (S.members || []).find(m => m.id === id);
+const payerLive = id => { const m = id && memberById(id); return !!m && LIVE_BILL.includes(m.teamBillingStatus); };
+const mySubLive = () => !!S.me && LIVE_BILL.includes(S.me.teamBillingStatus);
+const myTier = () => S.club && S.club.clubPayer === S.uid && ["t20", "t50"].includes(S.club.plan) ? S.club.plan : "team";
+const canPayTeam = t => isStaff() && !IN_APP && (isAdmin() || myCoachTeamIds().includes(t.id));
+function teamPay(t){
+  const b = clubBill(), live = payerLive(t.paidBy), m = live ? memberById(t.paidBy) : null;
+  return {live, mine:live && t.paidBy === S.uid, by:live ? (t.paidBy === S.uid ? "you" : (m && m.name) || "a coach") : "", comped:b.comped,
+    trialLeft:b.trialLeft, trialEnd:b.trialEnd, ok:b.paid || live};
+}
+function teamPayPill(t){
+  const x = teamPay(t);
+  if(x.comped) return "";
+  if(x.live) return `<span class="pill good">Paid by ${esc(x.by)}</span>`;
+  if(x.trialLeft) return `<span class="pill plain">Free trial · ${x.trialLeft} day${x.trialLeft === 1 ? "" : "s"} left</span>`;
+  return x.ok ? "" : `<span class="pill warn">Not paid · read-only</span>`;
+}
+const payBtn = (t, cls = "") => canPayTeam(t) && !teamPay(t).live && !teamPay(t).comped ? `<button class="btn${cls}" data-act="payTeam" data-id="${esc(t.id)}">Pay for this team</button>` : "";
+const paidTeamsOf = mid => (S.teams || []).filter(t => t.paidBy === mid);
+const yrPrice = (k, yr) => yr ? `${money(planOf(k).year)} per team, paid in full yearly · save 10%` : `${money(planOf(k).price)} per team / month`;
+
+/* the pay window: one click when you already pay for a team, otherwise one step to Stripe */
+ACTS.payTeam = ds => {
+  const ids = String(ds.ids || ds.id || "").split(",").filter(Boolean), teams = ids.map(id => S.teams.find(t => t.id === id)).filter(Boolean);
+  if(!teams.length) return;
+  const names = teams.map(t => t.name).join(", "), n = teams.length, b = clubBill();
+  if(mySubLive()){
+    const yr = S.me.teamInterval === "year", k = myTier();
+    openModal(`<h2>Add ${esc(names)} to your subscription?</h2>
+      <p>${n === 1 ? "It's" : "They're"} added to the teams you already pay for: <b>${yr ? money(planOf(k).year) + " a year" : money(planOf(k).price) + " a month"}</b> per team${k === "team" ? "" : ` (${esc(planName(k))})`}.</p>
+      <p class="small muted">Stripe adjusts your next payment for the part of this period that's left. Stop any time in Settings > Billing.</p>
+      <div class="row"><button class="btn primary" data-act="payTeamGo" data-ids="${esc(ids.join(","))}">Add to my subscription</button><button class="btn" data-act="close">Cancel</button></div>`);
+    return;
+  }
+  const yr = S.billInt === "year", free = b.trialLeft ? b.trialEnd : 0;
+  openModal(`<h2>Pay for ${esc(names)}</h2>
+    ${intervalToggle()}
+    <p class="pay-price"><b>${yrPrice("team", yr)}</b>${n > 1 ? ` · ${n} teams` : ""}</p>
+    ${offerOn() ? `<p class="small"><b>Your first 3 months are free</b> (through March 31). Add a card now; nothing is charged until they end.</p>` : free ? `<p class="small">Nothing is charged until your club's free trial ends on ${billDate(free)}.</p>` : ""}
+    <p class="small muted">It's billed to you, with your card, and renews until you cancel in Settings > Billing. Payments are non-refundable (<a href="/terms">Terms</a>).</p>
+    <div class="row"><button class="btn primary" data-act="payTeamGo" data-ids="${esc(ids.join(","))}">Continue to secure checkout</button><button class="btn" data-act="close">Cancel</button></div>`);
+};
+ACTS.payTeamGo = async (ds, el) => {
+  if(el){ el.disabled = true; el.dataset.label = el.textContent; el.textContent = "One moment…"; }
+  try {
+    const r = await billing({action:"teams_pay", teams:String(ds.ids).split(","), interval:S.billInt === "year" ? "year" : "month"});
+    if(r.url){ location.href = r.url; return; }
+    closeModal(); toast("Done. The team is paid for."); await Promise.all([loadMe(), loadKey("teams"), loadKey("members")]); render();
+  } catch(e){ toast(errMsg(e), true); if(el){ el.disabled = false; el.textContent = el.dataset.label; } }
+};
+ACTS.unpayTeam = ds => {
+  const t = S.teams.find(x => x.id === ds.id); if(!t) return;
+  openModal(`<h2>Stop paying for ${esc(t.name)}?</h2>
+    <p>${esc(t.name)} comes off your subscription now. ${clubBill().trialLeft ? "It keeps working during the club's free trial." : "Unless someone else pays for it, the team becomes read-only: everyone can still see everything, but nothing new can be added."}</p>
+    <p class="small muted">${paidTeamsOf(S.uid).length === 1 && t.paidBy === S.uid ? "It's your only team, so your subscription stops at the end of the period you've paid for." : "Stripe lowers your next payment."}</p>
+    <div class="row"><button class="btn danger" data-act="unpayTeamGo" data-id="${esc(t.id)}">Stop paying</button><button class="btn" data-act="close">Cancel</button></div>`);
+};
+ACTS.unpayTeamGo = async (ds, el) => {
+  if(el) el.disabled = true;
+  const ok = await save(() => billing({action:"team_unpay", team:ds.id}), "Done");
+  closeModal(); if(ok){ await Promise.all([loadMe(), loadKey("teams"), loadKey("members")]); render(); }
+};
+/* the club admin: every team onto one club plan */
+ACTS.consolidate = ds => {
+  const k = ds.id, P = planOf(k), n = S.teams.length, yr = S.billInt === "year", billed = Math.max(n, P.min);
+  const others = [...new Set(S.teams.map(t => t.paidBy).filter(id => id && id !== S.uid && payerLive(id)))].map(id => (memberById(id) || {}).name || "a coach");
+  openModal(`<h2>Move every team onto ${esc(P.name)}?</h2>
+    ${intervalToggle()}
+    <p>All ${n} teams on one subscription in your name: <b>${yr ? `${money(P.year)} per team a year (${money(Math.round(billed * P.year * 100) / 100)} a year)` : `${money(P.price)} per team a month (${money(Math.round(billed * P.price * 100) / 100)} a month)`}</b>${billed > n ? `, billed for ${P.min} teams, the plan's minimum` : ""}.</p>
+    ${others.length ? `<p>${esc(others.join(", "))} ${others.length === 1 ? "pays" : "pay"} for some teams now. ${others.length === 1 ? "That subscription ends" : "Those subscriptions end"} when you switch, and Stripe credits any unused paid time to ${others.length === 1 ? "their" : "each coach's"} Stripe account.</p>` : ""}
+    <p class="small muted">You can manage or cancel it any time in Settings > Billing.</p>
+    <div class="row"><button class="btn primary" data-act="consolidateGo" data-id="${k}">${mySubLive() ? `Switch to ${esc(P.name)}` : "Continue to secure checkout"}</button><button class="btn" data-act="close">Cancel</button></div>`);
+};
+ACTS.consolidateGo = async (ds, el) => {
+  if(el){ el.disabled = true; }
+  try {
+    const r = await billing({action:"consolidate", plan:ds.id, interval:S.billInt === "year" ? "year" : "month"});
+    if(r.url){ location.href = r.url; return; }
+    closeModal(); toast(`Done. Your club is on ${planName(ds.id)}.`); await Promise.all([loadMe(), loadKey("club"), loadKey("teams"), loadKey("members")]); render();
+  } catch(e){ toast(errMsg(e), true); if(el) el.disabled = false; }
+};
+
+/* Settings > Billing */
+function billingSettings(){
+  if(!isStaff()) return familyBilling();
+  const b = clubBill(), teams = (S.teams || []).slice().sort((a, c) => String(a.name).localeCompare(String(c.name)));
+  const mine = paidTeamsOf(S.uid), me = S.me, live = mySubLive(), yr = me.teamInterval === "year", k = myTier(), P = planOf(k);
+  const end = me.teamPeriodEnd ? new Date(me.teamPeriodEnd).getTime() : 0;
+  const status = b.comped ? `<div class="card stack"><h2>${APP_NAME} has made ${esc(S.club.name)} free</h2><p>No payment needed for any team.</p></div>`
+    : b.trialLeft ? `<div class="banner" role="note"><span><b>Free trial: ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left</b> (until ${billDate(b.trialEnd)}). Every team works until then. Pay for your teams before it ends to keep them running.</span></div>` : "";
+  const billed = live ? Math.max(mine.length, P.min) : 0;
+  const subCard = IN_APP ? `<div class="card stack"><h2>Your subscription</h2><p>${live ? `You pay for ${mine.length} team${mine.length === 1 ? "" : "s"}.` : "You don't pay for any teams."} Manage payments on nextpasssoccer.com.</p></div>`
+    : `<div class="card stack"><h2>Your subscription</h2>
+    ${live ? `<p><b>${mine.length} team${mine.length === 1 ? "" : "s"}</b>${k === "team" ? "" : ` on ${esc(P.name)}`} · ${yr ? `${money(Math.round(billed * P.year * 100) / 100)} a year` : `${money(Math.round(billed * P.price * 100) / 100)} a month`}${billed > mine.length ? ` (billed for ${P.min} teams, the plan's minimum)` : ""}</p>
+      <p class="small muted">${me.teamBillingStatus === "past_due" ? `<span style="color:var(--warn)">Your last payment didn't go through. Update your card.</span>` : me.teamBillingStatus === "trialing" && end > Date.now() ? `Free until ${billDate(end)}${me.teamCancelAtPeriodEnd ? ". You cancelled, so you won't be charged." : `, then ${yr ? "yearly" : "monthly"}.`}` : end ? `${me.teamCancelAtPeriodEnd ? "Ends" : "Renews"} on ${billDate(end)}.` : ""}</p>
+      <div class="row"><button class="btn${me.teamBillingStatus === "past_due" ? " primary" : ""}" data-act="billPortal">Manage billing</button></div>
+      <p class="small muted">Manage billing opens Stripe: change your card, see invoices, or cancel.</p>`
+      : `<p>You don't pay for any teams yet. Pick a team below: ${money(planOf("team").price)} per team a month, or ${money(planOf("team").year)} a year (save 10%).</p>${me.stripeCustomerId ? `<div class="row"><button class="btn" data-act="billPortal">Past invoices</button></div>` : ""}`}
+  </div>`;
+  const myUnpaid = teams.filter(t => canPayTeam(t) && !teamPay(t).live && myCoachTeamIds().includes(t.id));
+  const rows = teams.map(t => { const x = teamPay(t), coach = myCoachTeamIds().includes(t.id);
+    return `<div class="bill-team row between"><span><b>${esc(t.name)}</b>${coach ? ` <span class="small muted">· you coach</span>` : ""}<br>${teamPayPill(t) || `<span class="small muted">Included</span>`}</span>
+      <span class="row">${x.mine && !IN_APP ? `<button class="btn ghost sm" data-act="unpayTeam" data-id="${esc(t.id)}">Stop paying</button>` : ""}${!x.mine && x.live && isAdmin() && !IN_APP ? `<button class="btn ghost sm" data-act="unpayTeam" data-id="${esc(t.id)}">Remove payer</button>` : ""}${payBtn(t, " sm" + (x.ok ? "" : " primary"))}</span></div>`; }).join("");
+  const teamsCard = `<div class="card stack"><h2>Teams in ${esc(S.club.name)}</h2>
+    <p class="small muted">Each team is paid for by one of its coaches or the club admin. ${isAdmin() ? "You can pay for any team." : "You can pay for the teams you coach."}</p>
+    <div class="list">${rows || `<p class="muted">No teams yet.</p>`}</div>
+    ${myUnpaid.length > 1 ? `<div><button class="btn primary" data-act="payTeam" data-ids="${esc(myUnpaid.map(t => t.id).join(","))}">Pay for all ${myUnpaid.length} of my unpaid teams</button></div>` : ""}</div>`;
+  return status + `<div class="grid2 settings-grid">${subCard}${isAdmin() ? clubPlanOffer() : ""}</div>` + teamsCard
+    + `<p class="plan-contact">Questions? <a href="/contact">Contact us</a> for more information.</p>`;
+}
+/* the club admin: the club plan offer, from 10 teams */
+function clubPlanOffer(){
+  const n = (S.teams || []).length, c = S.club || {}, onPlan = c.clubPayer === S.uid && ["t20", "t50"].includes(c.plan) && mySubLive();
+  if(IN_APP) return "";
+  if(onPlan) return `<div class="card stack"><h2>Club plan: ${esc(planName(c.plan))}</h2><p>You pay for every team at ${money(planOf(c.plan).price)} per team a month.${c.plan === "t20" && n >= 30 ? "" : ""}</p>
+    ${c.plan === "t20" && n >= 30 ? `<p><b>Your club has ${n} teams.</b> Club Unlimited is ${money(planOf("t50").price)} per team.</p><div><button class="btn primary" data-act="consolidate" data-id="t50">Switch to Club Unlimited</button></div>` : ""}</div>`;
+  const k = n >= 30 ? "t50" : n >= 10 ? "t20" : "", save = P => Math.round((1 - P.price / planOf("team").price) * 100);
+  if(!k) return `<div class="card stack"><h2>Club plans</h2><p>At <b>10 teams</b> your club can switch to Club Limited: ${money(planOf("t20").price)} per team a month (save ${save(planOf("t20"))}%), with every team on your account. At 30 teams, Club Unlimited is ${money(planOf("t50").price)} per team.</p><p class="small muted">Your club has ${n} team${n === 1 ? "" : "s"}. We'll email you when you get there.</p></div>`;
+  const P = planOf(k);
+  return `<div class="card stack bill-offer"><h2>Your club qualifies for ${esc(P.name)}</h2>
+    <p><b>${n} teams</b>: switch to ${money(P.price)} per team a month instead of ${money(planOf("team").price)} (save ${save(P)}%).</p>
+    <p class="small muted">Every team moves onto one subscription in your name, and your coaches' own team subscriptions end. Nothing changes until you choose to.</p>
+    <div><button class="btn primary" data-act="consolidate" data-id="${k}">Switch to ${esc(P.name)}</button></div></div>`;
+}
+function familyBilling(){
+  const m = S.me || {}, on = !!m.familyPlan, end = m.familyPeriodEnd ? new Date(m.familyPeriodEnd).getTime() : 0;
+  if(IN_APP) return `<div class="card stack"><h2>Full Access</h2><p>${on ? "Full Access is on." : "Full Access is off."} Manage payments on nextpasssoccer.com.</p></div>`;
+  return `<div class="card stack"><h2>Full Access</h2>
+    ${on ? `<p><b>Full Access is on</b>, billed ${m.familyInterval === "year" ? "yearly" : "monthly"}.</p><p class="small muted">${m.familyBillingStatus === "trialing" && end > Date.now() ? `Free until ${billDate(end)}.` : end ? `${m.familyCancelAtPeriodEnd ? "Ends" : "Renews"} on ${billDate(end)}.` : ""}</p>
+      <div class="row"><button class="btn" data-act="billPortal">Manage billing</button></div>`
+      : `<p>Full Access is included free when your player is on a club's team. For players without a club: ${money(4.99)} per player a month, or ${money(FULL_YEAR)} a year.</p><div class="row"><button class="btn primary" data-act="go" data-view="drills">See Full Access</button>${m.stripeCustomerId ? `<button class="btn" data-act="billPortal">Past invoices</button>` : ""}</div>`}
+  </div><p class="plan-contact">Questions? <a href="/contact">Contact us</a> for more information.</p>`;
+}
+
 /* one line on the Club page */
 function billLine(){
   const b = clubBill(); if(!b.known) return "";
-  const txt = b.comped ? `Billing: <b>free</b>, set by ${APP_NAME}`
-    : b.subLive && b.c.billingStatus === "trialing" && b.periodEnd > Date.now() ? `Billing: <b>free until ${billDate(b.periodEnd)}</b>, then ${b.interval === "year" ? "yearly" : "monthly"}`
-    : b.subLive ? `Billing: <b>${b.interval === "year" ? "yearly" : "monthly"}</b>${b.pastDue ? ` · <span style="color:var(--warn)">last payment failed</span>` : ""}${b.periodEnd ? ` · ${b.ending ? "ends" : "renews"} ${billDate(b.periodEnd)}` : ""}`
-    : b.trialLeft ? `Free trial: <b>${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left</b>`
-    : `Billing: <b style="color:var(--warn)">no plan, read-only</b>`;
-  return `<p>${txt}${isAdmin() ? ` <button class="btn ghost sm" data-act="go" data-view="plans">Pricing</button>` : ""}</p>`;
+  const paid = (S.teams || []).filter(t => payerLive(t.paidBy)).length, n = (S.teams || []).length;
+  const txt = b.comped ? `Billing: <b>free</b>, set by ${APP_NAME}` : b.trialLeft ? `Free trial: <b>${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left</b> · ${paid} of ${n} teams paid for`
+    : `Billing: <b>${paid} of ${n} team${n === 1 ? "" : "s"} paid for</b>${paid < n ? ` <span style="color:var(--warn)">(the others are read-only)</span>` : ""}`;
+  return `<p>${txt} <button class="btn ghost sm" data-act="openBilling">Billing</button></p>`;
 }
-/* the club's payment status on the Pricing page */
+/* the Pricing page, for coaches: where to pay */
 function billingCard(){
-  const b = clubBill(), pi = planInfo(), admin = isAdmin();
-  if(!b.known) return planSummary();
-  let head, body = "", acts = "", body0 = "";
-  if(b.comped){ head = `${APP_NAME} has made your club free`; body = `No payment needed. You're on ${planName(pi.plan)}.`; }
-  else if(b.subLive){
-    head = `${planName(pi.plan)}, billed ${b.interval === "year" ? "yearly" : "monthly"}`;
-    const m = clubPerMonth(pi.plan, pi.n, b.interval === "year");
-    body0 = `${money(m)} / month (${money(teamRate(pi.plan, b.interval === "year"))} per team)${b.interval === "year" ? `, billed ${money(clubYear(pi.plan, pi.n))} yearly` : ""}.`;
-    body = b.pastDue ? `Your last payment didn't go through. Stripe will try again; update your card so the club keeps running.`
-      : b.c.billingStatus === "trialing" && Math.max(b.trialEnd, b.periodEnd) > Date.now() ? (b.ending ? `Free until ${billDate(Math.max(b.trialEnd, b.periodEnd))}. You cancelled, so you won't be charged.` : `Free until ${billDate(Math.max(b.trialEnd, b.periodEnd))}. Your card is first charged on that day.`)
-      : b.periodEnd ? `${b.ending ? "Cancelled. Your plan ends on" : "Renews on"} ${billDate(b.periodEnd)}.` : "";
-    if(admin && b.c.stripeCustomerId) acts = `<button class="btn${b.pastDue ? " primary" : ""}" data-act="billPortal">${b.pastDue ? "Update card" : "Manage billing"}</button>`;
-  } else if(b.trialLeft){
-    head = `Free trial: ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left`;
-    body = `Your trial ends on ${billDate(b.trialEnd)}. ${admin ? "Choose a plan below to keep everything running. You won't be charged until the trial ends." : "Your club admin chooses a plan."}`;
-  } else {
-    head = "Your club is read-only";
-    body = admin ? "Your trial or plan has ended. Everyone can still see everything, but nothing new can be added. Choose a plan below to unlock the club." : "Your trial or plan has ended. Everyone can still see everything, but nothing new can be added until your club admin chooses a plan.";
-  }
-  return `<section class="card stack bill-card${b.paid && !b.pastDue ? "" : " bill-warn"}" aria-labelledby="bill-h">
-    <h2 id="bill-h">${head}</h2>${body0 ? `<p><b>${body0}</b></p>` : ""}${body ? `<p>${body}</p>` : ""}
-    <p class="small muted">${pi.n} team${pi.n === 1 ? "" : "s"}${pi.billed > pi.n ? `, billed as ${pi.billed} (${planName(pi.plan)}'s minimum)` : ""}.${admin ? "" : " Only the club admin can change the plan."}</p>
-    ${acts ? `<div class="row">${acts}</div>` : ""}</section>`;
+  if(IN_APP) return "";
+  return `<section class="card row between bill-card" aria-label="Billing"><p><b>Pay for your teams</b> and manage billing in Settings > Billing.</p><button class="btn primary" data-act="openBilling">Open Billing</button></section>`;
 }
-/* top-of-page notices: trial ending, payment failed, read-only */
+ACTS.openBilling = () => { S.setTab = "billing"; ACTS.go({view:"settings"}); };
+ACTS.setTab = ds => { S.setTab = ds.id; render(); };
+/* top-of-page notices: teams not paid for, trial ending, payment failed */
 function billBanner(){
   if(isScout()) return "";
-  if(IN_APP){   /* just the facts in the apps: no plan prompts */
-    const ro = isStaff() ? (S.club && S.club.status === "approved" && clubBill().known && !clubBill().comped && !clubBill().paid ? [S.club] : []) : (S.clubs || []).filter(c => c.readOnly);
-    return ro.length ? `<div class="banner bill-banner" role="status"><span><b>Read-only right now:</b> ${esc(ro.map(c => c.name).join(", "))}. You can still see everything.</span></div>` : "";
-  }
   if(!isStaff()){
     const ro = (S.clubs || []).filter(c => c.readOnly);
-    return ro.length ? `<div class="banner bill-banner" role="status"><span><b>Read-only right now:</b> ${esc(ro.map(c => c.name).join(", "))}. You can still see everything, but nothing new can be added until the club renews its plan.</span></div>` : "";
+    return ro.length ? `<div class="banner bill-banner" role="status"><span><b>Read-only right now:</b> ${esc(ro.map(c => c.name).join(", "))}. You can still see everything, but nothing new can be added until the team is paid for.</span></div>` : "";
   }
   if(!S.club || S.club.status !== "approved") return "";
-  const b = clubBill(), admin = isAdmin(), btn = l => admin && S.view !== "plans" ? ` <button class="btn sm" data-act="go" data-view="plans">${l}</button>` : "";
-  if(!b.known || b.comped) return "";
-  if(!b.paid) return `<div class="banner bill-banner warn" role="status"><span><b>${esc(S.club.name)} is read-only.</b> ${admin ? "Choose a plan to add reviews, drills, sessions and messages again." : "Everyone can still see everything, but nothing new can be added until your club admin chooses a plan."}</span>${btn("Choose a plan")}</div>`;
-  if(admin && b.pastDue) return `<div class="banner bill-banner warn" role="status"><span><b>Your last payment didn't go through.</b> Update your card to keep the club running.</span>${S.club.stripeCustomerId ? ` <button class="btn sm" data-act="billPortal">Update card</button>` : ""}</div>`;
-  if(admin && !b.subLive && b.trialLeft && b.trialLeft <= 7) return `<div class="banner bill-banner" role="status"><span><b>Your free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}.</b> Choose a plan to keep everything running.</span>${btn("Choose a plan")}</div>`;
+  const b = clubBill(); if(!b.known || b.comped) return "";
+  const btn = l => !IN_APP && !(S.view === "settings" && S.setTab === "billing") ? ` <button class="btn sm" data-act="openBilling">${l}</button>` : "";
+  if(mySubLive() && S.me.teamBillingStatus === "past_due") return `<div class="banner bill-banner warn" role="status"><span><b>Your last payment didn't go through.</b> Update your card to keep your teams running.</span>${IN_APP ? "" : ` <button class="btn sm" data-act="billPortal">Update card</button>`}</div>`;
+  const mineUnpaid = (S.teams || []).filter(t => myCoachTeamIds().includes(t.id) && !payerLive(t.paidBy));
+  if(!b.paid && mineUnpaid.length) return `<div class="banner bill-banner warn" role="status"><span><b>${esc(mineUnpaid.map(t => t.name).join(", "))} ${mineUnpaid.length === 1 ? "isn't" : "aren't"} paid for, so ${mineUnpaid.length === 1 ? "it's" : "they're"} read-only.</b> ${IN_APP ? "Pay on nextpasssoccer.com." : "Pay to add reviews, drills, sessions and messages again."}</span>${btn("Pay now")}</div>`;
+  if(b.trialLeft && b.trialLeft <= 7 && mineUnpaid.length) return `<div class="banner bill-banner" role="status"><span><b>Your free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}.</b> Pay for your teams to keep them running.</span>${btn("Pay for my teams")}</div>`;
   return "";
+}
+/* the club admin's notice: the club reached 10 or 30 teams (also emailed by the billing function) */
+function billNotices(){
+  if(!isAdmin() || !S.club || IN_APP) return [];
+  const c = S.club, n = (S.teams || []).length, k = n >= 30 ? "t50" : n >= 10 ? "t20" : "";
+  if(!k || (c.clubPayer === S.uid && (c.plan === "t50" || c.plan === k) && mySubLive())) return [];
+  const id = "disc-" + c.id + "-" + k; let at = lsGet(id, 0); if(!at){ at = Date.now(); lsSet(id, at); }
+  const P = planOf(k), save = Math.round((1 - P.price / planOf("team").price) * 100);
+  return [{id, kind:"disc", at, icon:"💰", text:`${c.name} has ${n} teams: switch to ${P.name} and save ${save}% per team`, sub:"Open Settings > Billing", pname:"", key:id + ":disc:" + at}];
 }
 /* the billing function */
 async function billing(body){
@@ -7062,14 +7201,16 @@ ACTS.planChangeGo = async (ds, el) => {
   closeModal(); if(ok){ await loadKey("club"); render(); }
 };
 /* per-team plans: keep the number of teams on the subscription in step (quietly) */
-function billSync(){ const b = clubBill(); if(isAdmin() && b.subLive) billing({action:"sync"}).catch(() => {}); }
+/* after teams are added or deleted: every subscription in the club in step, and the 10/30-team check (quietly) */
+function billSync(){ if(isStaff() && !IN_APP) billing({action:"sync"}).then(() => Promise.all([loadMe(), loadKey("club")])).then(render).catch(() => {}); }
 /* back from Stripe: the webhook can take a few seconds */
 function billingReturn(kind){
   if(kind === "cancel"){ toast("Checkout cancelled. Nothing was charged."); return; }
-  if(kind === "done") toast("Thanks! Your plan is set up. It can take a few seconds to show here, with the date of your first payment.");
-  S.view = isStaff() ? "plans" : "drills"; render();
+  if(kind === "done") toast("Thanks! You're all set. It can take a few seconds to show here, with the date of your first payment.");
+  S.view = "settings"; S.setTab = "billing"; render();
+  if(kind === "club") return;
   let n = 0;
-  const again = async () => { n++; if(isStaff()) await loadKey("club"); else await loadMe(); render(); if(n < 6) setTimeout(again, 2500); };
+  const again = async () => { n++; await loadMe(); if(isStaff()){ await Promise.all([loadKey("club"), loadKey("teams"), loadKey("members")]); if(n === 2) billSync(); } render(); if(n < 6) setTimeout(again, 2500); };
   setTimeout(again, 1500);
 }
 /* NextPass staff: who pays for what, and making a club free */

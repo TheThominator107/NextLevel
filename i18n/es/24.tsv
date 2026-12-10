@@ -1120,3 +1120,126 @@
 9593|para más información.
 9594|vs. Equipo
 9595|{0} por equipo, pagado completo al año · ahorra 10%
+9596|(se cobra por {0} equipos, el mínimo del plan)
+9597|(los demás son solo de lectura)
+9598|(hasta el 31 de marzo). Agrega una tarjeta ahora; no se cobra nada hasta que terminen.
+9599|(hasta el {0}). Todos los equipos funcionan hasta entonces. Paga por tus equipos antes de que termine para que sigan funcionando.
+9600|, se cobra por {0} equipos, el mínimo del plan
+9601|, se cobra {0}.
+9602|, luego {0}.
+9603|. Cancelaste, así que no se te cobrará.
+9604|10 equipos
+9605|: cambia a {0} por equipo al mes en vez de {1} (ahorra {2}%).
+9607|Cuenta
+9608|Agregar a mi suscripción
+9609|¿Agregar {0} a tu suscripción?
+9610|Los {0} equipos en una sola suscripción a tu nombre:
+9611|Con
+9612|Facturación
+9613|Club Unlimited cuesta {0} por equipo.
+9614|Plan de club: {0}
+9615|Enlace de invitación de entrenador para {0}
+9616|Los entrenadores que lo abran se unen a {0} y pasan a ser entrenadores de {1} ({2} de {3} entrenadores ahora).
+9617|Los entrenadores que lo abran se registran con el código del club ya escrito. Abre un equipo primero para obtener un enlace que también los agregue a ese equipo.
+9618|Continuar al pago seguro
+9619|Listo. El equipo está pagado.
+9620|Listo. Tu club está en {0}.
+9621|Cada equipo lo paga uno de sus entrenadores o el administrador del club. {0}
+9622|Cada equipo cuesta {0} al mes (o {1} al año) y lo paga su entrenador o el administrador del club.{2}
+9623|Termina
+9624|Todos los equipos pasan a una sola suscripción a tu nombre, y las suscripciones propias de tus entrenadores terminan. Nada cambia hasta que tú lo decidas.
+9625|Todos los equipos en la cuenta del administrador del club, con cobro mínimo de {0} equipos.
+9626|Gratis durante la prueba de tu club, hasta el {0}.
+9627|Prueba gratis · quedan {0} día{1}
+9628|Gratis hasta el {0}.
+9629|Gratis hasta el {0}{1}
+9630|Desde {0} equipos
+9631|Full Access es gratis cuando tu jugador está en un equipo de un club. Para jugadores sin club: {0} por jugador al mes, o {1} al año.
+9632|Full Access está desactivado.
+9633|Full Access está activado.
+9634|Incluido
+9635|Incluido: {0} hizo tu club gratis.
+9636|Sigue funcionando durante la prueba gratis del club.
+9637|Se
+9638|Es tu único equipo, así que tu suscripción termina al final del período que ya pagaste.
+9639|Administrar facturación abre Stripe: cambia tu tarjeta, ve tus facturas o cancela.
+9640|¿Pasar todos los equipos a {0}?
+9641|No hace falta pagar por ningún equipo.
+9642|Sin pagar · solo lectura
+9643|No se cobra nada hasta que termine la prueba gratis de tu club el {0}.
+9644|Un momento…
+9645|Abrir Facturación
+9646|Lo paga el entrenador de cada equipo o el administrador del club.
+9647|Pagado por {0}
+9648|Facturas anteriores
+9649|Pagar un equipo
+9650|Pagar los {0} equipos míos sin pagar
+9651|Pagar mis equipos
+9652|Pagar este equipo
+9653|Paga por tus equipos
+9654|Paga por tus equipos para que sigan funcionando.
+9655|Pagar {0}
+9656|Pagar ahora
+9657|Paga en nextpasssoccer.com.
+9658|Paga para volver a agregar evaluaciones, ejercicios, sesiones y mensajes.
+9659|Quitar pagador
+9660|Se renueva
+9661|Secciones de configuración
+9662|Dejar de pagar
+9663|¿Dejar de pagar {0}?
+9664|Stripe reduce tu próximo pago.
+9665|Cambiar a Club Unlimited
+9666|Equipos de {0}
+9667|¡Gracias! Todo listo. Puede tardar unos segundos en aparecer aquí, con la fecha de tu primer pago.
+9668|Esa suscripción termina
+9669|Se
+9671|Para agregar un entrenador, abre uno de tus equipos y comparte su enlace de invitación de entrenador, o pídeselo al administrador de tu club.
+9672|A menos que otra persona lo pague, el equipo pasa a ser solo de lectura: todos pueden ver todo, pero no se puede agregar nada nuevo.
+9673|Actualiza tu tarjeta para que tus equipos sigan funcionando.
+9674|Puedes agregarlo a tu suscripción justo después.
+9675|Puedes pagar por cualquier equipo.
+9676|Puedes pagarlo justo después.
+9677|Puedes pagar por los equipos que entrenas.
+9678|Todavía no pagas por ningún equipo. Elige un equipo abajo: {0} por equipo al mes, o {1} al año (ahorra 10%).
+9679|No pagas por ningún equipo.
+9680|Pagas por todos los equipos a {0} por equipo al mes.{1}
+9681|Pagas por {0} equipo{1}.
+9682|Tu club
+9683|El administrador de tu club puede cambiar el club.
+9684|Tu club tiene {0} equipos.
+9685|Tu club tiene {0} equipo{1}.
+9686|Tu club tiene {0} equipo{1}. Te avisaremos por correo cuando llegues.
+9687|Tu club califica para {0}
+9688|Tus primeros 3 meses son gratis
+9689|Tu último pago no se procesó. Actualiza tu tarjeta.
+9690|Tu plan
+9691|Tu suscripción
+9692|un entrenador
+9693|al mes
+9694|al año
+9698|de cada entrenador
+9701|pagan
+9702|paga
+9703|por equipo{0}.
+9704|su
+9706|tu club puede cambiar a Club Limited: {0} por equipo al mes (ahorra {1}%), con todos los equipos en tu cuenta. Con 30 equipos, Club Unlimited cuesta {2} por equipo.
+9707|{0} Administra los pagos en nextpasssoccer.com.
+9708|{0} al mes
+9709|{0} al año
+9710|{0} se agrega a los equipos que ya pagas:
+9711|{0} sale de tu suscripción ahora. {1}
+9712|{0} hizo {1} gratis
+9713|{0} tiene {1} entrenadores, el máximo por equipo.
+9714|{0} tiene {1} equipos: cambia a {2} y ahorra {3}% por equipo
+9715|{0} de {1} equipo{2} pagados
+9716|{0} por equipo / mes
+9717|{0} por equipo al mes ({1} al mes)
+9718|{0} por equipo al año ({1} al año)
+9719|{0} equipos
+9720|{0} equipo{1}
+9721|{0} {1} algunos equipos ahora. {2} cuando cambies, y Stripe acredita el tiempo pagado sin usar a {3} cuenta de Stripe.
+9722|{0} no está pagado, así que es solo de lectura.
+9723|{0}. Todavía puedes ver todo, pero no se puede agregar nada nuevo hasta que el equipo esté pagado.
+9724|· tú lo entrenas
+9725|· {0} de {1} equipos pagados
+9726|· {0} equipos

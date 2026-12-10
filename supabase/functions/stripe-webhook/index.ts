@@ -55,6 +55,33 @@ async function applySubscription(sub: Stripe.Subscription) {
     }
     return;
   }
+  // a coach or club admin paying for their teams (billing update 051)
+  if (sub.metadata?.kind === "payer" && sub.metadata.member_id) {
+    const { data: m } = await db.from("members").select("id, team_sub_id").eq("id", sub.metadata.member_id).maybeSingle();
+    if (!m) return;
+    if (!live && m.team_sub_id && m.team_sub_id !== sub.id) return;
+    const { error } = await db.from("members").update({
+      team_sub_id: sub.id, team_billing_status: sub.status, team_interval: interval, team_period_end: end,
+      team_cancel_at_period_end: !!sub.cancel_at_period_end,
+      stripe_customer_id: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
+    }).eq("id", m.id);
+    if (error) throw error;
+    // the club admin moved the club onto a club plan: they pay for every team, the coaches' own subscriptions end
+    const cp = sub.metadata?.club_plan || "";
+    if (live && (cp === "t20" || cp === "t50") && sub.metadata.club_id) {
+      const { data: club } = await db.from("clubs").select("id, plan, club_payer").eq("id", sub.metadata.club_id).maybeSingle();
+      if (club && (club.club_payer !== m.id || club.plan !== cp)) {
+        await db.from("clubs").update({ plan: cp, club_payer: m.id }).eq("id", club.id);
+        await db.from("teams").update({ paid_by: m.id }).eq("club_id", club.id);
+        const { data: others } = await db.from("members").select("id, team_sub_id").eq("club_id", club.id).neq("id", m.id).not("team_sub_id", "is", null);
+        for (const o of others ?? []) {
+          try { const os = await stripe.subscriptions.retrieve(o.team_sub_id); if (LIVE.includes(os.status)) await stripe.subscriptions.cancel(os.id, { prorate: true }); }
+          catch (e) { console.error("cancel coach subscription", o.id, e); }
+        }
+      }
+    }
+    return;
+  }
   if (sub.metadata?.kind === "family" && sub.metadata.member_id) {
     const { data: m } = await db.from("members").select("id, stripe_subscription_id").eq("id", sub.metadata.member_id).maybeSingle();
     if (!m) return;
@@ -77,6 +104,13 @@ async function syncQuantity(subId: string) {
   let q = 1;
   if (sub.metadata?.kind === "club" && sub.metadata.club_id) q = Math.max(Number(item.price.metadata?.min_units || 1), await teamCount(sub.metadata.club_id), 1);
   else if (sub.metadata?.kind === "family" && sub.metadata.member_id) q = Math.max(1, await familyPlayers(sub.metadata.member_id));
+  else if (sub.metadata?.kind === "payer" && sub.metadata.member_id) {
+    const { count } = await db.from("teams").select("id", { count: "exact", head: true }).eq("paid_by", sub.metadata.member_id);
+    q = count ?? 0;
+    if (q === 0) return;   // the billing function stops a subscription with no teams at the end of its period
+    const cp = sub.metadata?.club_plan || "";
+    if (cp === "t20") q = Math.max(q, 10); else if (cp === "t50") q = Math.max(q, 30);
+  }
   if (q !== item.quantity) await stripe.subscriptions.update(sub.id, { items: [{ id: item.id, quantity: q }], proration_behavior: "none" });
 }
 
