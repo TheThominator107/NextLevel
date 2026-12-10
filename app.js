@@ -1036,6 +1036,10 @@ function onboarding(){
         <p class="small muted">For club directors setting up ${APP_NAME} for the first time. We check every new club before families can join.</p>
         <label class="f" for="cc-name">Your name<input type="text" id="cc-name" name="name" required maxlength="60" autocomplete="name"></label>
         <label class="f" for="cc-club">Club or team name<input type="text" id="cc-club" name="club" required maxlength="80"></label>
+        <fieldset class="f cc-coach"><legend>Will you also coach a team?</legend>
+          <label class="check" for="cc-coach-y"><input type="radio" id="cc-coach-y" name="coaches" value="yes" checked> Yes, I coach a team</label>
+          <label class="check" for="cc-coach-n"><input type="radio" id="cc-coach-n" name="coaches" value="no"> No, I run the club (director or admin)</label>
+          <span class="small muted">You can change this later in Settings.</span></fieldset>
         <div><button class="btn primary" type="submit">Create club</button></div>
       </form>
       ${S.invite && S.invite.kind === "coach" ? "" : joinCoachForm()}
@@ -1110,6 +1114,7 @@ function setupHidden(){ try { return !!S.club && localStorage.getItem("np-setup-
 function setupCard(full){
   if(!isStaff() || !S.club) return "";
   const hidden = !full && setupHidden();
+  if(isDirector()) return directorSetup(full);
   const steps = [
     [S.teams.length > 0, "Add your teams", "One for each team, training group or camp.", `<button class="btn sm" data-act="modal" data-m="team">Add a team</button>`],
     [S.players.length > 0, "Get families to join", `Send each team's family invite link. Families sign up with the team already picked, and you approve them here.`, setupFamBtn()],
@@ -1186,7 +1191,7 @@ function rosterView(){
   return `
   <div class="row between">
     <div class="stack" style="gap:4px"><h1>${team ? esc(team.name) : "All teams"}</h1>${team ? `<p class="muted small">${players.length} of ${TEAM_MAX} players · ${coachesOfTeam(team.id).length} of ${COACH_MAX} coaches${team.ageGroup ? " · " + esc(team.ageGroup) : ""}</p>${teamPayPill(team) ? `<p class="small">${teamPayPill(team)}</p>` : ""}` : ""}</div>
-    <div class="row">${team ? payBtn(team, " primary") : ""}${team && !isAdmin() ? (() => { const mine = coachesOfTeam(team.id).some(m => m.id === S.uid); return `<button class="btn" data-act="selfCoach" data-id="${esc(team.id)}" data-on="${mine ? "0" : "1"}">${mine ? "Leave team" : "I coach this team"}</button>`; })() : ""}<button class="btn" data-act="modal" data-m="team">Add team</button></div>
+    <div class="row">${team ? payBtn(team, " primary") : ""}${team && isStaff() ? (() => { const mine = coachesOfTeam(team.id).some(m => m.id === S.uid); return `<button class="btn" data-act="selfCoach" data-id="${esc(team.id)}" data-on="${mine ? "0" : "1"}">${mine ? "Leave team" : "I coach this team"}</button>`; })() : ""}<button class="btn" data-act="modal" data-m="team">Add team</button></div>
   </div>
   ${tabRow("Team sections", "rosterTab", rtab, [["players", `Players (${players.length})`], ["invite", "Invite people"], team ? ["hl", "Team highlights"] : null])}
   ${requestsCard()}
@@ -2745,6 +2750,7 @@ function settingsView(){
         <span class="row"><button class="btn ghost sm" data-act="modal" data-m="editMine" data-player="${esc(k.id)}">Edit</button>${k.clubId ? `<button class="btn ghost sm" data-act="modal" data-m="leaveTeam" data-player="${esc(k.id)}">Leave team</button>` : pend ? "" : `<button class="btn sm" data-act="findTeam" data-player="${esc(k.id)}">Find team</button>`}</span></div>`; }).join("") || '<p class="muted">None yet.</p>'}</div>
       <div><button class="btn" data-act="modal" data-m="addChild">Add another player</button></div>
     </div>` : ""}
+    ${adminRoleCard()}
     ${detailsCard(!scout)}
     <form class="card stack" data-form="changePass"><h2>Password</h2>
       <label class="f" for="cp-pass">New password<input type="password" id="cp-pass" name="password" required minlength="8" autocomplete="new-password"></label>
@@ -3318,6 +3324,7 @@ async function rpc(name, args){
 const FORMS = {
   createClub: async fd => {
     const ok = await save(() => rpc("create_club", {club_name:fd.get("club").trim(), my_name:fd.get("name").trim()}), "Club created. We'll check it shortly.");
+    if(ok && fd.get("coaches") === "no") await sb.from("members").update({coaches_teams:false}).eq("id", S.uid);
     if(ok){ S.view = "roster"; await loadMe(); }   /* a new club starts on My Teams, where teams are added */
   },
   joinCoach: async fd => {
@@ -3383,9 +3390,12 @@ const FORMS = {
   },
   team: async fd => {
     closeModal(); const id = crypto.randomUUID();
-    const ok = await save(() => S.db.collection("teams").doc(id).set({clubId:S.me.clubId, name:fd.get("name").trim(), ageGroup:fd.get("age").trim(), createdAt:Date.now()}), "Team added. You're its coach.");
-    if(ok){ await loadKey("teams"); await setTeamCoach(id, S.uid, true); billSync();
-      if(!IN_APP && !clubBill().comped && (mySubLive() || !clubBill().paid)) ACTS.payTeam({id}); }
+    const ok = await save(() => S.db.collection("teams").doc(id).set({clubId:S.me.clubId, name:fd.get("name").trim(), ageGroup:fd.get("age").trim(), createdAt:Date.now()}), isDirector() ? "Team added." : "Team added. You're its coach.");
+    if(!ok) return;
+    await loadKey("teams");
+    if(isDirector()){ billSync(); teamAddedModal(id); return; }
+    await setTeamCoach(id, S.uid, true); billSync();
+    if(!IN_APP && !clubBill().comped && (mySubLive() || !clubBill().paid)) ACTS.payTeam({id});
   },
   delTeam: async (fd, form) => {
     const id = form.dataset.id, to = String(fd.get("move") || ""), moving = S.players.filter(p => p.teamId === id);
@@ -3940,6 +3950,11 @@ document.addEventListener("change", ev => {
     return;
   }
   if(ev.target.dataset && ev.target.dataset.change === "skillFilter"){ S.skillFilter = ev.target.value || null; render(); const el = document.getElementById("skill-filter"); if(el) el.focus(); return; }
+  if(ev.target.dataset && ev.target.dataset.change === "coachesTeams"){
+    const on = ev.target.checked;
+    save(() => S.db.doc("members/" + S.uid).update({coachesTeams:on}), on ? "Saved. Teams you add will list you as a coach." : "Saved. Home now shows what the club needs.")
+      .then(async ok => { if(ok){ S.homeTab = null; await loadMe(); render(); const el = document.getElementById("set-coaches"); if(el) el.focus(); } });
+    return; }
   if(ev.target.dataset && ev.target.dataset.change === "pmPlayer"){ S.pmPlayer = ev.target.value; S.meetingId = null; render(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "invTeam"){ S.invTeam = ev.target.value; render(); const el = document.querySelector(".inv-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "childSel"){
@@ -6899,21 +6914,24 @@ function coachHome(){
        ${recs.length ? `<ul class="home-list">${recs.map(x => `<li class="home-dr"><span class="home-ev-t">${esc(x.d.title)}</span><span class="small muted">${esc(x.d.phase)} · ${esc(x.d.minutes)} min</span>
          <button class="btn ghost sm" data-act="modal" data-m="tdrill" data-id="${esc(x.d.id)}" aria-label="Details for ${esc(x.d.title)}">Details</button></li>`).join("")}</ul>` : ""}`
     : `<p class="muted">Add a team to get drill picks.</p>`;
-  /* tabs: Getting started (until it's all done) · Overview · Reviews to do · Team drills */
-  const setup = setupCard(true);
-  const tabs = [setup ? "setup" : null, "overview", "reviews", "drills"].filter(Boolean);
-  const tab = tabs.includes(S.homeTab) ? S.homeTab : setup && !setupHidden() ? "setup" : "overview";
-  const alert = req ? `<div class="card home-alert row between"><p><b>${req}</b> ${req === 1 ? "player asked" : "players asked"} to join a team.</p><button class="btn primary" data-act="go" data-view="roster">See requests</button></div>` : "";
-  const body = tab === "setup" ? setup
-    : tab === "reviews" ? `<div class="home-grid one">${homeCard("rev", "clip", "Reviews to do", reviews, `<button class="btn" data-act="go" data-view="roster">See all players</button>`, due.length ? "rust" : "")}</div>`
-    : tab === "drills" ? `<div class="home-grid one">${homeCard("drills", "ball", "Recommended team drills", drills, `<button class="btn primary" data-act="homeDrills">Open Team Drills</button>`, "turf")}</div>`
-    : `<div class="grid3 tiles-row">${tile(teams.length, teams.length === 1 ? "Team" : "Teams")}${tile(players.length, players.length === 1 ? "Player" : "Players")}${tile(due.length, "Need a review", true)}</div>
+  /* tabs: Getting started (until it's all done) · Overview · Teams (club admins) · Reviews to do · Team drills (not for directors) */
+  const overviewHtml = () => `<div class="grid3 tiles-row">${tile(teams.length, teams.length === 1 ? "Team" : "Teams")}${tile(players.length, players.length === 1 ? "Player" : "Players")}${tile(due.length, "Need a review", true)}</div>
   <div class="home-grid">
     ${homeCard("cal", "cal", "Coming up", homeComing(3), `<button class="btn primary" data-act="go" data-view="calendar">Open calendar</button><button class="btn" data-act="calPlan">Plan a team session</button>`)}
     ${homeCard("msg", "chat", "Messages", homeMessages(), `<button class="btn" data-act="openInbox">Open messages</button>`)}
   </div>`;
+  const setup = setupCard(true), admin = isAdmin(), dir = isDirector();
+  const tabs = [setup ? "setup" : null, "overview", admin ? "teams" : null, "reviews", dir ? null : "drills"].filter(Boolean);
+  const tab = tabs.includes(S.homeTab) ? S.homeTab : setup && !setupHidden() ? "setup" : "overview";
+  const alert = req ? `<div class="card home-alert row between"><p><b>${req}</b> ${req === 1 ? "player asked" : "players asked"} to join a team.</p><button class="btn primary" data-act="go" data-view="roster">See requests</button></div>` : "";
+  const body = tab === "setup" ? setup
+    : tab === "teams" ? clubTeamsCard()
+    : tab === "overview" && admin ? clubAttention() + overviewHtml()
+    : tab === "reviews" ? `<div class="home-grid one">${homeCard("rev", "clip", "Reviews to do", reviews, `<button class="btn" data-act="go" data-view="roster">See all players</button>`, due.length ? "rust" : "")}</div>`
+    : tab === "drills" ? `<div class="home-grid one">${homeCard("drills", "ball", "Recommended team drills", drills, `<button class="btn primary" data-act="homeDrills">Open Team Drills</button>`, "turf")}</div>`
+    : overviewHtml();
   return homeHead((S.club || {}).name || "")
-    + tabRow("Home sections", "homeTab", tab, [setup ? ["setup", "Getting started"] : null, ["overview", "Overview"], ["reviews", `Reviews to do${due.length ? ` (${due.length})` : ""}`], ["drills", "Team drills"]])
+    + tabRow("Home sections", "homeTab", tab, [setup ? ["setup", "Getting started"] : null, ["overview", "Overview"], admin ? ["teams", `Teams (${S.teams.length})`] : null, ["reviews", `Reviews to do${due.length ? ` (${due.length})` : ""}`], dir ? null : ["drills", "Team drills"]])
     + alert + body;
 }
 
@@ -7124,6 +7142,79 @@ function familyBilling(){
   </div><p class="plan-contact">Questions? <a href="/contact">Contact us</a> for more information.</p>`;
 }
 
+/* ---------- club admins who run the club but don't coach (update 053) ----------
+   They aren't made coach of the teams they add; Home gives them a Teams tab and things to sort out. */
+const isDirector = () => isAdmin() && !!S.me && S.me.coachesTeams === false;
+const coachlessTeams = () => (S.teams || []).filter(t => !coachesOfTeam(t.id).length);
+const unpaidTeams = () => clubBill().comped ? [] : (S.teams || []).filter(t => !payerLive(t.paidBy));
+function directorSetup(full){
+  const b = clubBill(), cl = coachlessTeams(), up = unpaidTeams(), t0 = S.teams.slice().sort((a, c) => String(a.name).localeCompare(String(c.name)))[0];
+  const steps = [
+    [S.teams.length > 0, "Add your teams", "One for each team, training group or camp. Each holds up to 25 players and 3 coaches.", `<button class="btn sm" data-act="modal" data-m="team">Add a team</button>`],
+    [S.teams.length > 0 && !cl.length, "Give every team a coach", cl.length && S.teams.length ? `${cl.length === 1 ? `${esc(cl[0].name)} has` : `${cl.length} teams have`} no coach yet. Send each team its coach invite link: the coach joins straight onto that team.` : "Send each team its coach invite link: the coach joins straight onto that team.", S.teams.length ? `<button class="btn sm" data-act="homeTab" data-id="teams">Invite coaches</button>` : ""],
+    [S.players.length > 0, "Get families to join", "Each team's coach (or you) shares the team's family invite link. Families sign up with the team already picked.", setupFamBtn()],
+    [b.comped || (S.teams.length > 0 && !up.length), "Set up payment", `Each team is ${money(planOf("team").price)} a month. Pay for every team yourself, or let each team's coach pay for their own team.${S.teams.length >= 10 ? " With 10 teams or more, a club plan costs less per team." : ""}`, IN_APP ? "" : `<button class="btn sm" data-act="openBilling">Open Billing</button>`]];
+  const done = steps.filter(x => x[0]).length;
+  if(done === steps.length) return "";
+  const bar = `<div class="setup-bar" role="progressbar" aria-label="Getting started" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}"><i style="width:${done / steps.length * 100}%"></i></div>`;
+  if(!full && setupHidden()) return `<section class="card setup-card setup-mini" aria-labelledby="setup-h"><div class="row between"><div class="stack" style="gap:6px;flex:1;min-width:180px"><h2 id="setup-h" class="h3">Getting started <span class="small muted">· ${done} of ${steps.length} done</span></h2>${bar}</div><button type="button" class="btn sm" data-act="showSetup" aria-expanded="false">Show steps</button></div></section>`;
+  return `<section class="card stack setup-card" aria-labelledby="setup-h">
+    <div class="row between"><div class="stack" style="gap:2px"><h2 id="setup-h">Getting started</h2><p class="small muted">Set up ${esc(S.club.name)}: ${done} of ${steps.length} done</p></div>
+      <button type="button" class="btn ghost sm" data-act="hideSetup" aria-expanded="true">Hide steps</button></div>
+    ${bar}
+    <ol class="setup-list">${steps.map(([ok, t, x, btn], i) => `<li class="${ok ? "done" : ""}"><span class="tick" aria-hidden="true">${ok ? "✓" : i + 1}</span>
+      <span class="what"><b>${t}</b><span class="sr-only">${ok ? " (done)" : " (to do)"}</span><br><span class="small muted">${x}</span></span>${ok ? "" : btn}</li>`).join("")}</ol>
+  </section>`;
+}
+/* the club admin's Home: what needs sorting out */
+function clubAttention(){
+  const cl = coachlessTeams(), up = clubBill().paid ? [] : unpaidTeams(), b = clubBill();
+  const soon = b.trialLeft && b.trialLeft <= 14 ? unpaidTeams() : [], items = [];
+  if(cl.length) items.push(`<li><b>${cl.length === 1 ? `${esc(cl[0].name)} has no coach` : `${cl.length} teams have no coach`}</b> <button class="btn sm" data-act="homeTab" data-id="teams">Invite coaches</button></li>`);
+  if(up.length && !IN_APP) items.push(`<li><b>${up.length === 1 ? `${esc(up[0].name)} isn't paid for` : `${up.length} teams aren't paid for`}</b> and ${up.length === 1 ? "is" : "are"} read-only <button class="btn sm primary" data-act="openBilling">Pay now</button></li>`);
+  else if(soon.length && !IN_APP) items.push(`<li><b>Free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}:</b> ${soon.length} team${soon.length === 1 ? "" : "s"} still need a payer <button class="btn sm" data-act="openBilling">Open Billing</button></li>`);
+  const full = (S.teams || []).filter(t => S.players.filter(p => p.teamId === t.id).length >= TEAM_MAX);
+  if(full.length) items.push(`<li><b>${esc(full.map(t => t.name).join(", "))}</b> ${full.length === 1 ? "is" : "are"} full (${TEAM_MAX} players)</li>`);
+  return items.length ? `<section class="card stack club-attn" aria-labelledby="attn-h"><h2 id="attn-h" class="h3">Needs your attention</h2><ul class="attn-list">${items.join("")}</ul></section>` : "";
+}
+/* every team in one list: coaches, players, who pays, and the next thing to do */
+function clubTeamsCard(){
+  const teams = (S.teams || []).slice().sort((a, c) => String(a.name).localeCompare(String(c.name)));
+  const rows = teams.map(t => {
+    const cs = coachesOfTeam(t.id), np = S.players.filter(p => p.teamId === t.id).length;
+    return `<div class="team-row">
+      <div class="tr-main"><button type="button" class="linkish tr-name" data-act="go" data-view="roster" data-team="${esc(t.id)}">${esc(t.name)}</button>${t.ageGroup ? ` <span class="small muted">${esc(t.ageGroup)}</span>` : ""}
+        <div class="small ${cs.length ? "muted" : "warn-t"}">${cs.length ? `Coach${cs.length === 1 ? "" : "es"}: ${esc(cs.map(m => m.name || "Coach").join(", "))} (${cs.length} of ${COACH_MAX})` : "No coach yet"}</div>
+        <div class="small muted">${np} of ${TEAM_MAX} players</div>
+        <div>${teamPayPill(t) || `<span class="small muted">Included</span>`}</div></div>
+      <div class="tr-acts">${cs.length < COACH_MAX ? `<button class="btn sm${cs.length ? "" : " primary"}" data-act="copy" data-text="${esc(coachInviteUrl(t))}" data-label="Coach invite link for ${esc(t.name)}">Copy coach invite link</button>` : ""}
+        <button class="btn sm" data-act="copy" data-text="${esc(teamInviteUrl(t))}" data-label="Family invite link for ${esc(t.name)}">Copy family link</button>
+        ${payBtn(t, " sm")}</div>
+    </div>`; }).join("");
+  return `<section class="card stack" aria-labelledby="ct-h">
+    <div class="row between"><h2 id="ct-h">Teams in ${esc(S.club.name)}</h2><button class="btn primary" data-act="modal" data-m="team">Add team</button></div>
+    <p class="small muted">Send a coach their team's coach invite link: they join ${esc(S.club.name)} straight onto that team. Each team holds up to ${TEAM_MAX} players and ${COACH_MAX} coaches.</p>
+    <div class="team-rows">${rows || `<p class="muted">No teams yet. Add your first team.</p>`}</div></section>`;
+}
+/* after a director adds a team: its coach link right away (and paying, when it's needed) */
+function teamAddedModal(id){
+  const t = S.teams.find(x => x.id === id); if(!t) return;
+  const b = clubBill(), pay = !IN_APP && !b.comped && (mySubLive() || !b.paid);
+  openModal(`<h2>${esc(t.name)} is ready</h2>
+    <p>Next, send its coach this link. They join ${esc(S.club.name)} straight onto ${esc(t.name)}.</p>
+    <div class="invite-row"><label class="f" for="ta-coach">Coach invite link<input type="text" readonly id="ta-coach" value="${esc(coachInviteUrl(t))}" data-select-all></label>
+      <button type="button" class="btn" data-act="copy" data-text="${esc(coachInviteUrl(t))}" data-label="Coach invite link for ${esc(t.name)}">Copy link</button></div>
+    ${pay ? `<p class="small muted">${b.trialLeft ? "" : "The team is read-only until someone pays for it."} You can pay for it, or let its coach pay.</p>` : b.trialLeft ? `<p class="small muted">Free during your club's trial, until ${billDate(b.trialEnd)}. Then you or its coach pays for it.</p>` : ""}
+    <div class="row">${pay ? `<button class="btn primary" data-act="payTeam" data-id="${esc(t.id)}">Pay for this team</button>` : ""}<button class="btn${pay ? "" : " primary"}" data-act="close">Done</button></div>`);
+}
+/* Settings: do I coach? */
+function adminRoleCard(){
+  if(!isAdmin()) return "";
+  const on = !isDirector();
+  return `<div class="card stack"><h2>Your role</h2><p>You're the club admin of <b>${esc(S.club.name)}</b>.</p>
+    <label class="check" for="set-coaches"><input type="checkbox" id="set-coaches" data-change="coachesTeams" ${on ? "checked" : ""}> I also coach teams</label>
+    <p class="small muted">${on ? "Teams you add list you as a coach." : "You run the club: teams you add don't list you as a coach, and Home shows what the club needs. You can still coach any team from its team page."}</p></div>`;
+}
 /* one line on the Club page */
 function billLine(){
   const b = clubBill(); if(!b.known) return "";

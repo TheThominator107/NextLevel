@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="84">
+<html lang="en" data-i18nv="85">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2255,6 +2255,20 @@ html body .subtabs.subtabs button:focus-visible{outline:3px solid var(--accent-e
 html.club-bg body main .subtabs.subtabs button{background:var(--c-surface,var(--surface));color:var(--c-ink,var(--ink));border-color:var(--c-line,var(--line))}
 html.club-bg body main .subtabs.subtabs button[aria-selected="true"]{background:var(--c-fill);border-color:var(--c-fill);color:var(--c-fill-ink)}
 @media (max-width:520px){ html body .subtabs.subtabs{gap:6px} html body .subtabs.subtabs button{padding:8px 13px;font-size:.86rem} }
+
+/* club admin: Teams list and what needs attention (Home) */
+.team-rows{display:flex;flex-direction:column}
+.team-row{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.team-row:first-child{border-top:0}
+.tr-main{display:flex;flex-direction:column;gap:4px;min-width:200px}
+.tr-name{font-size:1.05rem;text-decoration:none;align-self:flex-start;text-align:left}
+.tr-acts{display:flex;flex-wrap:wrap;gap:8px}
+.warn-t{color:var(--warn)}
+.attn-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.attn-list li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.club-attn{border-left:4px solid var(--accent-fill)}
+.cc-coach{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.cc-coach legend{font-weight:600;margin-bottom:4px}
 </style>
 </head>
 <body>
