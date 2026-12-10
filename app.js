@@ -1176,8 +1176,8 @@ function rosterView(){
     <div class="stack" style="gap:4px"><h1>${team ? esc(team.name) : "All teams"}</h1>${team ? `<p class="muted small">${players.length} player${players.length===1?"":"s"}${team.ageGroup ? " · " + esc(team.ageGroup) : ""}</p>` : ""}</div>
     <div class="row"><button class="btn" data-act="modal" data-m="team">Add team</button></div>
   </div>
-  ${requestsCard()}
   ${tabRow("Team sections", "rosterTab", rtab, [["players", `Players (${players.length})`], ["invite", "Invite people"], team ? ["hl", "Team highlights"] : null])}
+  ${requestsCard()}
   ${rtab === "invite" ? inviteCard(team) : rtab === "hl" ? hlGallery(team.id, {limit:12}) : tiles + table}`;
 }
 
@@ -1438,8 +1438,8 @@ function familyHome(){
     <div class="phead"><div class="avatar">${esc(initials(p.name))}</div><div class="stack" style="gap:2px"><h1>${esc(p.name)}</h1><p class="muted">${esc(line || "Not on a team yet")}</p></div></div>
     ${playerSelect(kids, p, true)}
   </div></div>
-  ${teamStatusHtml(p)}
   ${subtabs()}
+  ${teamStatusHtml(p)}
   ${ptabNow() === "profile" ? profileHtml(p, {editable:canEditProfile(p)}) : playerDetail(p, "family") + (ptabNow() === "dev" && p.clubId && p.teamId ? hlGallery(p.teamId, {limit:6}) : "")}`;
 }
 
@@ -2594,9 +2594,10 @@ function drillsView(){
   if(own) recs = `<div class="card row between buy-on"><span><b>Full Access is on</b> <span class="muted">· ${S.me.familyBillingStatus === "trialing" && S.me.familyPeriodEnd && !S.me.familyCancelAtPeriodEnd ? `free until ${fmtDate(new Date(S.me.familyPeriodEnd).toLocaleDateString("en-CA"))}, then ${S.me.familyInterval === "year" ? "billed yearly" : "billed monthly"}` : `${S.me.familyInterval === "year" ? "billed yearly" : "billed monthly"}${S.me.familyPeriodEnd ? ` · ${S.me.familyCancelAtPeriodEnd ? "ends" : "renews"} ${fmtDate(new Date(S.me.familyPeriodEnd).toLocaleDateString("en-CA"))}` : ""}`}</span>${S.me.familyBillingStatus === "past_due" ? `<br><span class="small" style="color:var(--warn)">Your last payment didn't go through. Update your card to keep Full Access.</span>` : ""}${(S.clubs || []).length ? `<br><span class="small muted">Your player is on a club's team, so Full Access is already included. You can cancel in Manage billing.</span>` : ""}</span>${S.me.stripeCustomerId ? `<button class="btn ghost sm" data-act="billPortal">Manage billing</button>` : ""}</div>` + recs;
   return `<div class="row between"><div class="stack" style="gap:4px"><h1>Home Drills</h1><p class="muted small">${staff?"Solo drills for home practice, plus any your club adds. For team practices, see Training → Team Drills.":"Drills you can do at home with a ball and a little space."}</p></div>
     ${staff?`<button class="btn primary" data-act="modal" data-m="drill">Add club drill</button>`:""}</div>
+  ${locked ? "" : drillLibraryHtml(list, {tabsOnly:true})}
   ${recs}
   <h2>${staff ? "All drills by level and skill" : "All home drills by level and skill"}</h2>
-  ${drillLibraryHtml(list, {assignable:staff})}`;
+  ${drillLibraryHtml(list, {assignable:staff, noTabs:!locked})}`;
 }
 
 function plansView(){
@@ -5638,6 +5639,7 @@ function drillLibraryHtml(list, opts = {}){
   const shown = matching.filter(d => levelOf(d) === lvl);
   const tabs = `<div class="subtabs level-tabs" role="tablist" aria-label="Drill level">${LEVELS.map(l => `<button role="tab" data-act="drillLevel" data-id="${l}" aria-selected="${l===lvl}"><span class="lvl-dot lvl-${l.toLowerCase()}" aria-hidden="true"></span>${l} <span class="small muted">${count(l)}</span></button>`).join("")}</div>
     <p class="small muted lvl-note">${esc(LEVEL_NOTE[lvl])}</p>`;
+  if(opts.tabsOnly) return tabs;
   const section = (key, label, drills, sub) => {
     const n = drills.length; if(!n) return "";
     const free = drills.filter(d => d.free && stepsLocked()).length;
@@ -5654,7 +5656,7 @@ function drillLibraryHtml(list, opts = {}){
     if(parts) html += `<div class="skill-group"><h3 class="sg-title">${g.gk ? "🧤 Goalkeepers" : esc(g.name)}${g.gk ? "" : ` <span class="small muted">· field players</span>`}</h3>${parts}</div>`;
   }
   const total = shown.length;
-  return `${tabs}<div class="lib-tools row between">
+  return `${opts.noTabs ? "" : tabs}<div class="lib-tools row between">
       <label class="f small search-f" for="drill-search">Find a drill<input type="search" id="drill-search" data-input="drillSearch" value="${esc(S.drillSearch || "")}" placeholder="Search by name, skill or equipment, e.g. wall, shooting, cones"></label>
       <div class="row" style="gap:6px"><button type="button" class="btn sm" data-act="skillsAll" data-open="1">Open all</button><button type="button" class="btn sm" data-act="skillsAll" data-open="0">Close all</button></div>
     </div>
@@ -6880,9 +6882,9 @@ function coachHome(){
     ${homeCard("cal", "cal", "Coming up", homeComing(3), `<button class="btn primary" data-act="go" data-view="calendar">Open calendar</button><button class="btn" data-act="calPlan">Plan a team session</button>`)}
     ${homeCard("msg", "chat", "Messages", homeMessages(), `<button class="btn" data-act="openInbox">Open messages</button>`)}
   </div>`;
-  return homeHead((S.club || {}).name || "") + alert
+  return homeHead((S.club || {}).name || "")
     + tabRow("Home sections", "homeTab", tab, [setup ? ["setup", "Getting started"] : null, ["overview", "Overview"], ["reviews", `Reviews to do${due.length ? ` (${due.length})` : ""}`], ["drills", "Team drills"]])
-    + body;
+    + alert + body;
 }
 
 /* college coaches and pro scouts */
@@ -7136,7 +7138,7 @@ function tacShown(t){
 function tacticsView(){
   const staff = isStaff(), tab = S.tacTab === "set" ? "set" : "board";
   const tabBtn = (k, l) => `<button type="button" data-act="tacTab" data-id="${k}" class="${tab === k ? "on" : ""}" aria-pressed="${tab === k}">${l}</button>`;
-  const tabs = `<div class="seg tac-tabs" role="group" aria-label="Tactics sections">${tabBtn("board", "Formations")}${tabBtn("set", "Set pieces")}</div>`;
+  const tabs = tacTabRow(tacNow(), staff, tab === "set" ? "set" : null);
   if(tab === "set") return `<div class="stack" style="gap:4px"><h1>Tactics</h1>
     <p class="muted small">${staff ? "Plan corners, free kicks, throw-ins and penalties. Drag players and the ball, draw runs and passes, give each player a job and save it for your team." : "Your coach's set pieces: where everyone stands at corners, free kicks, throw-ins and penalties, and what each player does."}</p></div>
     ${S.tacticsMissing ? `<div class="banner" role="status"><b>One step left:</b> run database updates 032 to 037 (or <code>supabase/all_updates.sql</code>) in Supabase so set pieces can be saved.</div>` : ""}` + tabs + setPiecesView(staff);
@@ -7145,7 +7147,7 @@ function tacticsView(){
     <p class="muted small">${staff ? "Pick a formation and your squad's level. Click a jersey to see that position's tasks, objectives and movements. Move jerseys to make your own formation, add and remove runs and passes, and save it as a tactic for your team." : "Your own board to try formations, runs and passes, and the tactics your coach shares with your team. Click a jersey to see what that position does."}</p></div>
     ${S.tacticsMissing ? `<div class="banner" role="status"><b>One step left:</b> run database updates 032 to 037 (or <code>supabase/all_updates.sql</code>) in Supabase so tactics can be saved.</div>` : ""}`;
   const edit = tacEditable();
-  return head + tabs + (staff ? tacTopBar(t) : edit ? tacTopBar(t, true) : tacFamilyBar(t)) + `<div class="tac-grid">${tacBoardCard(t, edit)}<div class="stack">${tacSidebar(t, staff)}</div></div>`;
+  return head + tabs + (staff ? tacTopBar(t) : edit ? tacTopBar(t, true) : tacFamilyBar(t)) + `<div class="tac-grid">${tacBoardCard(t, edit)}<div class="stack" id="tac-panel">${tacSidebar(t, staff)}</div></div>`;
 }
 function tacTopBar(t, fam){
   const teams = fam ? [] : tacTeams();
@@ -7473,7 +7475,7 @@ document.addEventListener("keydown", ev => {
 });
 /* the panel beside the board, in tabs: Positions · Formations · Training · Slideshow · Saved (coaches);
    Positions · Slideshow · From your coach (players and parents). Clicking a jersey opens Positions. */
-function tacSidebar(t, staff){
+function tacSidebar(t, staff, opts){
   const picked = S.tacSel != null && t.home[S.tacSel];
   const hint = `<section class="card stack"><h2 class="h3">Positions</h2><p class="small muted">Click a jersey on the field to see that position's objective, tasks and movements.</p></section>`;
   let parts;
@@ -7494,14 +7496,25 @@ function tacSidebar(t, staff){
       <div class="row"><button type="button" class="btn sm" data-act="tacOpen" data-id="${esc(x.id)}" aria-label="Open ${esc(x.title)}">Open</button><button type="button" class="btn sm${x.shared ? "" : " primary"}" data-act="tacShare" data-id="${esc(x.id)}" data-on="${x.shared ? "" : "1"}" aria-label="${x.shared ? `Stop sharing ${esc(x.title)}` : `Share ${esc(x.title)} with the team`}">${x.shared ? "Stop sharing" : "Share with team"}</button>${x.createdBy === S.uid || isAdmin() ? `<button type="button" class="btn ghost sm" data-act="tacDel" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button>` : ""}</div></div>`).join("")}</div>`
       : `<p class="small">Nothing saved for this team yet. Set up the board and click Save tactics.</p>`}
   </section>`;
-    parts = [["pos", "Positions", picked ? tacPanelHtml(t, staff) : hint], ["recs", "Formations", tacRecsCard(t)], ["train", "Training", tacTrainCard(t)],
+    parts = [["pos", "Positions", picked ? tacPanelHtml(t, staff) : hint], ["recs", "Best formations", tacRecsCard(t)], ["train", "Training", tacTrainCard(t)],
       ["slides", "Slideshow", tacSlidesCard(t, true)], ["saved", `Saved${list.length ? ` (${list.length})` : ""}`, saved]];
   }
   parts = parts.filter(x => x[2]);
   const cur = picked ? "pos" : parts.some(x => x[0] === S.tacSide) ? S.tacSide : "pos";
-  return tabRow("Board panel", "tacSide", cur, parts.map(x => [x[0], x[1]])) + parts.find(x => x[0] === cur)[2];
+  return opts && opts.list ? {parts, cur} : parts.find(x => x[0] === cur)[2];
 }
-ACTS.tacSide = ds => { S.tacSide = ds.id; if(ds.id !== "pos") S.tacSel = null; render(); };
+/* the Tactics tabs, under the page header: the board panels, then Set pieces */
+function tacTabRow(t, staff, set){
+  const {parts, cur} = tacSidebar(t, staff, {list:true});
+  return tabRow("Tactics sections", "tacSide", set || cur, parts.map(x => [x[0], x[1]]).concat([["set", "Set pieces"]]));
+}
+ACTS.tacSide = ds => {
+  if(ds.id === "set"){ S.tacTab = "set"; S.spSel = null; render(); return; }
+  const was = S.tacTab; S.tacTab = "board"; S.tacSide = ds.id; if(ds.id !== "pos") S.tacSel = null; render();
+  /* on a phone the panel sits under the board: bring it into view */
+  const pnl = document.getElementById("tac-panel");
+  if(was !== "set" && pnl && innerWidth <= 820) pnl.scrollIntoView({behavior:"smooth", block:"start"});
+};
 function tacPanelHtml(t, staff){
   const i = S.tacSel, p = t.home[i], lv = p.level || t.level, T = tacInstr(p, lv, t.teamId);
   const head = `<div class="row between"><h2 id="tac-pos-h" class="h3"><span>${esc(positionLabel(p.pos))}</span> <span class="muted">(${esc(p.pos)})</span></h2><button type="button" class="btn ghost sm" data-act="tacDeselect">Close</button></div>`;

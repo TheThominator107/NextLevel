@@ -6514,7 +6514,6 @@
 "8790": "Drag on the field to add a run for your team.",
 "8791": "Drag players and the ball to move them. Click an orange jersey to see and edit that player's job.",
 "8792": "For {0}. Soccer content only: match and training photos, goals and highlight clips, game film, team documents. The team's players and parents will see it.",
-"8793": "Formations",
 "8795": "Job",
 "8796": "Link (YouTube, Vimeo, Hudl, Veo, an article…)",
 "8797": "New set piece",
@@ -7215,7 +7214,6 @@
 "9561": "{0} session{1}",
 "9562": "↑ Up",
 "9563": "↓ Down",
-"9564": "Board panel",
 "9565": "Home sections",
 "9566": "Overview",
 "9567": "Players ({0})",
@@ -7232,5 +7230,6 @@
 "9578": "recs",
 "9579": "setup",
 "9580": "slides",
-"9581": "train"
+"9581": "train",
+"9582": "Best formations"
 }
