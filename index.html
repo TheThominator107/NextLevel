@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="82">
+<html lang="en" data-i18nv="83">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1220,6 +1220,11 @@ main > .home-hero.card{padding:56px 0 52px}
 .plans4 .plan{height:100%}
 .plans4 .plan .price{font-size:2.6rem}
 @media (max-width:860px){ .plans4{grid-template-columns:1fr} }
+.plans4.plans-one{grid-template-columns:minmax(0,460px)}
+.plans4.plans-two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:940px}
+@media (max-width:860px){ .plans4.plans-one,.plans4.plans-two{grid-template-columns:1fr} }
+.plan-more{margin:0}
+.plan-contact{margin:8px 0 24px;font-size:1.05rem;font-weight:600}
 .plan-includes .two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
 @media (max-width:700px){ .plan-includes .two-col{grid-template-columns:1fr} }
 .choice.off{opacity:.55}

@@ -2603,10 +2603,9 @@ function drillsView(){
 function plansView(){
   const staff = isStaff(), cb = staff ? clubBill() : {};
   return `<div class="stack" style="gap:4px"><h1>Pricing</h1><p class="muted">${staff ? "Every family on your teams gets Home Drills and Recruiting with your plan." : "Full Access is free when your player is on a club's team."}</p></div>
+  ${planTabs(staff)}
   ${staff ? billingCard() : ""}
   ${staff && (cb.subLive || cb.comped) ? "" : buyNotes()}
-  ${intervalToggle()}
-  <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, staff)).join("")}</div>
   ${clubIncludes()}
   <div class="grid3 plans3">
     <div class="card plan">
@@ -2616,9 +2615,25 @@ function plansView(){
       <p class="small muted">Included free for every family on a club's team.</p>
       <ul>${FULL_ACCESS_LI}</ul>
     </div>
-  </div>`;
+  </div>
+  ${planContact()}`;
 }
 
+/* Pricing tabs: Team plan (the default) · Club plans (Club Limited and Club Unlimited, for clubs with more teams).
+   A club already on a club plan opens on Club plans. */
+function planTabNow(staff){
+  if(S.planTab === "team" || S.planTab === "club") return S.planTab;
+  const cb = staff && S.club ? clubBill() : {};
+  return staff && S.club && (cb.subLive || cb.comped) && planInfo().plan !== "team" ? "club" : "team";
+}
+function planTabs(staff){
+  const tab = planTabNow(staff), keys = tab === "team" ? ["team"] : ["t20", "t50"];
+  return tabRow("Plans", "planTab", tab, [["team", "Team plan"], ["club", "Club plans"]])
+    + `<div class="stack" style="gap:16px">${intervalToggle()}
+    <div class="plans4${tab === "team" ? " plans-one" : " plans-two"}">${keys.map(k => clubPlanCard(k, staff)).join("")}</div>
+    ${tab === "team" ? `<p class="small plan-more">Have 10 or more teams? <button type="button" class="linkish" data-act="planTab" data-id="club">See club plans</button> for a lower price per team.</p>` : ""}</div>`;
+}
+const planContact = () => `<p class="plan-contact">Questions? <a href="/contact">Contact us</a> for more information.</p>`;
 function clubPlanCard(k, staff){
   const P = planOf(k), pi = staff ? planInfo() : null, admin = staff && isAdmin(), fits = !pi || planFits(k, pi.n), yr = S.billInt === "year";
   const cb = staff ? clubBill() : {}, cur = !!(pi && pi.plan === k && (cb.subLive || cb.comped));
@@ -2626,8 +2641,8 @@ function clubPlanCard(k, staff){
     <div class="row between"><span class="pill plain">${P.min > 1 ? `Minimum ${P.min} teams` : "Any number of teams"}</span>${cur ? `<span class="pill good">✓ Your plan${cb.subLive ? cb.interval === "year" ? ", yearly" : ", monthly" : ""}</span>` : pi && fits && pi.best === k && pi.n ? `<span class="pill good">Best value for your club</span>` : ""}</div>
     <h2>${P.name}</h2>
     <div class="price-row"><span class="price">${money(teamRate(k, yr))}</span> <span class="muted">per team / month</span></div>
-    <p class="small muted bill-how">${yr ? `Billed ${money(P.year)} per team yearly · save 10%` : "Billed monthly"}</p>
-    ${k === "team" ? "" : `<p class="per-team">Save <b>${Math.round((1 - P.price / PLANS[0].price) * 100)}%</b> per team <span class="muted">vs. Club</span></p>`}
+    <p class="small muted bill-how">${yr ? `${money(P.year)} per team, paid in full yearly · save 10%` : "Billed monthly"}</p>
+    ${k === "team" ? "" : `<p class="per-team">Save <b>${Math.round((1 - P.price / PLANS[0].price) * 100)}%</b> per team <span class="muted">vs. Team</span></p>`}
     ${pi ? `<p class="small">For your ${pi.n} team${pi.n === 1 ? "" : "s"}: <b>${money(clubPerMonth(k, pi.n, yr))}</b> / month${pi.n < P.min ? ` <span class="muted">(billed as ${P.min} teams, the plan's minimum)</span>` : ""}</p>`
       : ""}
     <div style="margin-top:auto">${staff ? (admin && fits && !cb.comped && !(cur && cb.interval === S.billInt) ? (cb.subLive
@@ -2636,7 +2651,7 @@ function clubPlanCard(k, staff){
       : `<button type="button" class="btn${k === "team" ? " primary" : ""}" data-act="pickPortal" data-id="coach">Start your club</button>`}</div>
   </div>`;
 }
-const clubIncludes = () => `<section class="card stack plan-includes" aria-labelledby="h-incl"><h2 id="h-incl">Every club plan includes everything for players and coaches</h2><ul class="ticks two-col">${CLUB_FEATURES}</ul></section>`;
+const clubIncludes = () => `<section class="card stack plan-includes" aria-labelledby="h-incl"><h2 id="h-incl">Every plan includes everything for players and coaches</h2><ul class="ticks two-col">${CLUB_FEATURES}</ul></section>`;
 function planSummary(){
   const pi = planInfo();
   const tip = pi.best !== pi.plan && pi.save > 0 ? ` <b>${planName(pi.best)} would save you ${money(pi.save)} a month.</b>` : "";
@@ -3947,7 +3962,7 @@ const PLANS = [
   /* every club plan is priced per team; the bigger plans have a lower price per team and a minimum number of teams
      (a club below the minimum is billed for the minimum). price = per team per month; year = per team per year, 10% off
      12 months (the billing function charges the same amounts) */
-  {k:"team", name:"Club", short:"Club", price:14.99, year:161.88, min:1},
+  {k:"team", name:"Team", short:"Team", price:14.99, year:161.88, min:1},
   {k:"t20", name:"Club Limited", short:"Club Limited", price:12.99, year:140.29, min:10},
   {k:"t50", name:"Club Unlimited", short:"Club Unlimited", price:9.99, year:107.89, min:30}];
 /* the plan key "unlimited" is no longer offered; a club still on it is treated as Club Unlimited */
@@ -4747,9 +4762,8 @@ function pagePricing(){
   return `<section class="page-hero stack"><span class="eyebrow">Pricing</span>
     <h1>Simple plans for clubs and families</h1>
     <p class="lead">Every club plan includes everything for players and coaches, priced per team. The more teams you have, the less you pay per team. College coaches and pro scouts are free.</p></section>
+  ${planTabs(false)}
   ${buyNotes()}
-  ${intervalToggle()}
-  <div class="plans4">${PLANS.map(P => clubPlanCard(P.k, false)).join("")}</div>
   ${clubIncludes()}
   <div class="grid2 plans3">
     <div class="card plan">
@@ -4778,7 +4792,8 @@ function pagePricing(){
        ["We have two children. Do we pay twice?", `Not if they play for a club on ${APP_NAME}. Without a club, Full Access is ${PRICES.family} a month for each player.`],
        ["What happens if we change clubs?", "You keep the profile and every review. The old club loses access."],
        ["Something else?", `<a href="/contact">Contact us</a> and we'll get back to you.`]].map(([q, a]) => `<details class="faq-d"><summary>${q}</summary><p class="muted">${a}</p></details>`).join("")}
-  </section>`;
+  </section>
+  ${planContact()}`;
 }
 
 function pageContact(){
@@ -6908,6 +6923,7 @@ function scoutHome(){
 ACTS.homeReview = () => { S.ptab = "dev"; ACTS.go({view:"home"}); };
 ACTS.homeTab = ds => { S.homeTab = ds.id; render(); };
 ACTS.rosterTab = ds => { S.rosterTab = ds.id; render(); };
+ACTS.planTab = ds => { S.planTab = ds.id; render(); };
 ACTS.homeDrills = () => { S.sessTab = "plan"; ACTS.go({view:"sessions"}); };
 
 

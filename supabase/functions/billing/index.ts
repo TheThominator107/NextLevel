@@ -15,7 +15,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABA
 // fewer teams than the minimum is billed for the minimum. Yearly is 10% off twelve months;
 // Full Access is $44.99 a year. The plan keys stay the same as before (the database checks them).
 const CATALOG: Record<string, { name: string; month: number; year: number; min: number }> = {
-  team:      { name: "NextPass Club (per team)",                          month: 1499, year: 16188, min: 1 },
+  team:      { name: "NextPass Team (per team)",                          month: 1499, year: 16188, min: 1 },
   t20:       { name: "NextPass Club Limited (per team, minimum 10)",      month: 1299, year: 14029, min: 10 },
   t50:       { name: "NextPass Club Unlimited (per team, minimum 30)",    month: 999,  year: 10789, min: 30 },
   // no longer offered: a club still on this key is billed like Club Unlimited
