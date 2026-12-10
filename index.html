@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="79">
+<html lang="en" data-i18nv="80">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1606,6 +1606,9 @@ html .cal-mgrid tbody tr, html .cal-mgrid tbody tr:hover, html .cal-mgrid tbody 
 /* home screens: two columns of plain cards, one icon chip each, actions at the bottom */
 .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
 @media (max-width:820px){ .home-grid{grid-template-columns:minmax(0,1fr)} }
+.home-grid.one{grid-template-columns:minmax(0,1fr)}
+.tac-grid > *{min-width:0}
+.tac-grid > .stack > .subtabs{margin-bottom:-6px}
 .home-card{padding:22px;gap:12px}
 .hc-h{display:flex;align-items:center;gap:12px;margin:0;font-size:1.3rem}
 .hc-ic{flex:none;width:40px;height:40px;border-radius:8px;display:grid;place-items:center;background:var(--kit-navy);color:#ffffff}
