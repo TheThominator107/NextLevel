@@ -827,7 +827,21 @@ function render(){
   const pi = document.getElementById("pm-input"), pt = document.getElementById("pm-thread");
   const pkeep = pi ? {v:pi.value, f:document.activeElement===pi, s:pi.selectionStart, e:pi.selectionEnd, key:pt ? pt.dataset.key : ""} : null;
   const pAtBottom = !pt || (pt.scrollHeight - pt.scrollTop - pt.clientHeight < 60), pPrevScroll = pt ? pt.scrollTop : 0, pPrevKey = pt ? pt.dataset.key : null;
-  app.innerHTML = `<a class="skip" href="#main-content" data-act="skipMain">Skip to content</a>` + topbar() + (strip ? `<div class="bill-strip">${strip}</div>` : "") + `<main id="main-content" tabindex="-1">${banners}${body}</main>` + (!S.uid && S.prelaunch ? preFooter() : !S.uid || S.publicPage ? siteFooter() : S.me ? appFooter() : "");
+  /* the header (and its sub-menu) stays as it is when nothing in it changed: rebuilding a pinned header while
+     the page scrolls makes it jump and flicker, above all in the iPhone app */
+  const skip = `<a class="skip" href="#main-content" data-act="skipMain">Skip to content</a>`, top = topbar();
+  const rest = (strip ? `<div class="bill-strip">${strip}</div>` : "") + `<main id="main-content" tabindex="-1">${banners}${body}</main>` + (!S.uid && S.prelaunch ? preFooter() : !S.uid || S.publicPage ? siteFooter() : S.me ? appFooter() : "");
+  const hdr = app._top === top ? [...app.children].find(n => n.matches("header.top")) : null;
+  if(hdr){
+    const keep = [hdr]; let nx = hdr.nextElementSibling;
+    for(let i = 1; i < (app._topCount || 1) && nx; i++){ keep.push(nx); nx = nx.nextElementSibling; }
+    [...app.childNodes].forEach(n => { if(!keep.includes(n)) n.remove(); });
+    hdr.insertAdjacentHTML("beforebegin", skip); keep[keep.length - 1].insertAdjacentHTML("afterend", rest);
+  } else {
+    app.innerHTML = skip + top + rest;
+    const t = document.createElement("template"); t.innerHTML = top; app._topCount = t.content.children.length;
+  }
+  app._top = top;
   setTitle();
   introMount(app);
   const ci2 = document.getElementById("chat-input");
@@ -3174,7 +3188,7 @@ const MODALS = {
 
 /* ---------- actions ---------- */
 const ACTS = {
-  go: (ds, el) => { if(el && el.closest && el.closest(".modal")) closeModal(); S.calSession = null; S.trainSession = null; S.view = ds.view === "chat" ? "messages" : ds.view; if(ds.view === "chat") S.msgKind = "team"; S.preview = false; S.menuOpen = false; S.navOpen = null; S.navQuiet = !!(el && el.closest && el.closest(".nav-dd"));
+  go: (ds, el) => { if(el && el.closest && el.closest(".modal")) closeModal(); S.calSession = null; S.pmWant = null; S.trainSession = null; S.view = ds.view === "chat" ? "messages" : ds.view; if(ds.view === "chat") S.msgKind = "team"; S.preview = false; S.menuOpen = false; S.navOpen = null; S.navQuiet = !!(el && el.closest && el.closest(".nav-dd"));
     if(ds.team){ S.teamFilter = ds.team; S.view = "roster"; }
     if(ds.sec) S.rsec = ds.sec; if(S.publicPage){ S.publicPage = null; try { history.replaceState(null, "", location.pathname + location.search); } catch(_){} } window.scrollTo(0,0); render(); },
   open: ds => { S.playerId = ds.id; S.view = "player"; S.preview = false; S.chartSkill = "overall"; S.ptab = "dev"; S.recSec = null; window.scrollTo(0,0); render(); },
@@ -3242,7 +3256,7 @@ const ACTS = {
       catch(e){ if(e.code === "invalid_argument"){ const x = new Error("x"); x.userMessage = "Adding drills yourself needs a quick database update (003). Ask your club admin, or ask your coach to assign it."; throw x; } throw e; }
     }, "Added to this week's drills. Your coach can see it too.");
   },
-  chatTeam: ds => { S.chatTeam = ds.id; S.msgKind = "team"; render(); const c = document.getElementById("chat-input"); if(c) c.focus(); },
+  chatTeam: ds => { S.pmWant = null; S.chatTeam = ds.id; S.msgKind = "team"; render(); const c = document.getElementById("chat-input"); if(c) c.focus(); },
   delMsg: async ds => { await save(() => S.db.doc("messages/" + ds.id).delete(), "Message deleted"); },
   exitPublic: () => { try { history.replaceState(null, "", location.pathname + location.search); } catch(_){ try { location.hash = ""; } catch(__){} } S.publicSlug = null; S.pub = null; render(); },
   delPhoto: async ds => { const p = S.players.find(x=>x.id===ds.id); if(p) await saveProfile(p, {photo:null}, "Photo removed"); },
@@ -3997,6 +4011,7 @@ document.addEventListener("change", ev => {
   if(ev.target.dataset && ev.target.dataset.change === "hsKid"){ const f = ev.target.form, fd = new FormData(f);
     openModal(MODALS.homeSess({id:f.dataset.id || "", pid:ev.target.value, date:fd.get("date"), time:fd.get("time"), minutes:fd.get("minutes"), note:fd.get("note"), drills:""})); const el = document.getElementById("hs-kid"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "msgPick"){ const v = ev.target.value, id = v.slice(2);
+    S.pmWant = null;
     if(v[0] === "t"){ S.msgKind = "team"; S.chatTeam = id; } else { S.msgKind = "pm"; S.pmPlayer = id; S.meetingId = null; }
     render(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "chartSkill"){ S.chartSkill = ev.target.value; render(); const s = document.getElementById("chart-skill"); if(s) s.focus(); }
@@ -5348,8 +5363,11 @@ function inboxView(){
   const players = pmPlayers().map((p, i) => ({p, i, t:convLast("pm", p.id)})).sort((a, b) => (b.t - a.t) || (a.i - b.i)).map(x => x.p);
   /* not on a team yet and nothing written: explain how chats open */
   if(!teams.length && !players.some(p => p.clubId || convLast("pm", p.id))) return isStaff() ? messagesView() : chatView({inbox:true});
+  /* a private chat asked for before the players have loaded (e.g. the app opened from a notification):
+     remember it and open it as soon as that player is there, instead of falling back to the team chat */
+  if(S.pmWant && players.some(p => p.id === S.pmWant)){ S.msgKind = "pm"; S.pmPlayer = S.pmWant; S.pmWant = null; }
   if(S.msgKind === "team" && !teams.some(t => t.id === S.chatTeam)) S.msgKind = null;
-  if(S.msgKind === "pm" && !players.some(p => p.id === S.pmPlayer)) S.msgKind = null;
+  if(S.msgKind === "pm" && !players.some(p => p.id === S.pmPlayer)){ if(S.pmPlayer) S.pmWant = S.pmPlayer; S.msgKind = null; }
   if(!S.msgKind){
     if(teams.length){ S.msgKind = "team"; S.chatTeam = teams[0].id; }
     else if(players.length){ S.msgKind = "pm"; S.pmPlayer = players[0].id; }
@@ -5477,7 +5495,7 @@ ACTS.setVis = async ds => {
   await saveProfile(p, {visibility: ds.v === "public" ? "public" : "private"}, ds.v === "public" ? "The Recruitment Profile is public. Use Copy profile link to share it." : "The Recruitment Profile is private. Others only see the name, club and age.");
 };
 ACTS.previewPublic = ds => { S.previewAsOutsider = true; location.hash = "profile-" + ds.slug; };
-ACTS.pmPlayer = ds => { S.pmPlayer = ds.id; S.msgKind = "pm"; S.meetingId = null; render(); };
+ACTS.pmPlayer = ds => { S.pmWant = null; S.pmPlayer = ds.id; S.msgKind = "pm"; S.meetingId = null; render(); };
 ACTS.openInbox = () => { S.msgKind = null; S.notifOpen = false; ACTS.go({view:"messages"}); };
 ACTS.pmTab = ds => { S.pmTab = ds.id; S.meetingId = null; render(); };
 ACTS.openMeeting = ds => { S.meetingId = ds.id; render(); };
@@ -5744,7 +5762,9 @@ document.addEventListener("click", ev => {
   requestAnimationFrame(() => { const shift = sm.getBoundingClientRect().top - top; if(Math.abs(shift) > 1) window.scrollBy(0, shift); });
 }, true);
 document.addEventListener("toggle", ev => {
-  const d = ev.target; if(!d.classList || !d.classList.contains("skill-dd") || (S.drillSearch||"").trim()) return;
+  const d = ev.target;
+  if(d.classList && d.classList.contains("sess-others")){ S.sessOthers = d.open; return; }   /* Team Drills: Other skills stays as the coach left it */
+  if(!d.classList || !d.classList.contains("skill-dd") || (S.drillSearch||"").trim()) return;
   if(d.open) S.openSkills.add(d.dataset.skill); else S.openSkills.delete(d.dataset.skill);
 }, true);
 document.addEventListener("input", ev => {
@@ -5913,7 +5933,7 @@ function sessionPlanHtml(){
         <option value="all" ${d.teamId === "all" ? "selected" : ""}>All players in the club</option></select></label></div>
     ${F.reviewed ? `<p class="small muted">From the latest reviews of ${F.reviewed} of ${F.players.length} player${F.players.length === 1 ? "" : "s"}. Lowest team averages first; the word is the team's average level. Pick up to 4 to focus on.</p>
       <div class="fchips" role="group" aria-label="Focus skills, lowest team average first">${ranked.map(chip).join("")}</div>
-      <details class="small"><summary>Other skills</summary><div class="fchips" style="margin-top:8px">${others.map(chip).join("")}</div></details>
+      <details class="small sess-others"${S.sessOthers || others.some(s => focus.includes(s.k)) ? " open" : ""}><summary>Other skills</summary><div class="fchips" style="margin-top:8px">${others.map(chip).join("")}</div></details>
       ${F.gk.length ? `<p class="small"><b>Keepers:</b> ${F.gk.slice(0, 2).map(s => `${esc(s.label)}: ${levelWord(s.avg)}`).join(" · ")}</p>` : ""}
       ${watch.length ? `<div class="small watch"><b>Players to watch</b>${watch.map(s => `<p>${esc(s.label)}: ${s.low.map(p => esc(p.name)).join(", ")} (Getting started or Developing)</p>`).join("")}</div>` : ""}`
     : `<p class="small">${F.players.length ? "No reviews yet for this team." : "No players on this team yet."} Review players under My Teams and recommendations will follow. For now, pick what you want to work on:</p>
@@ -5955,7 +5975,7 @@ function builderHtml(d){
         <button class="btn ghost sm" data-act="sessRemove" data-i="${i}" aria-label="Remove ${esc(t)}">Remove</button>
       </div></li>`; };
   return `<section class="card stack sess-builder" aria-labelledby="sb-h">
-    <div class="row between"><h2 id="sb-h">${d.id ? "Edit session" : "Session plan"}</h2>${d.id ? `<span class="pill good">Saved</span>` : ""}</div>
+    <div class="row between"><h2 id="sb-h">${d.id ? "Edit session" : "Session plan"}</h2><span class="row" style="gap:6px"><span class="pill plain sess-tot-pill" id="sess-total-pill">${total} min planned</span>${d.id ? `<span class="pill good">Saved</span>` : ""}</span></div>
     <label class="f" for="sd-title">Title<input type="text" id="sd-title" maxlength="100" data-sd="title" value="${esc(d.title)}" placeholder="e.g. Tuesday: playing through pressure"></label>
     <div class="row wrap-f">
       <label class="f" for="sd-date">Date<input type="date" id="sd-date" data-sd="date" value="${esc(d.date || "")}"></label>
@@ -5965,7 +5985,8 @@ function builderHtml(d){
     ${S.calReady ? `<label class="f" for="sd-loc">Place<input type="text" id="sd-loc" maxlength="120" data-sd="location" value="${esc(d.location || "")}" placeholder="e.g. Field 2, Oakley"></label>
     <label class="check-row small" for="sd-cal"><input type="checkbox" id="sd-cal" data-sd="onCal" ${d.onCal !== false ? "checked" : ""}> Show on the team calendar. Families see the date, time, place and drill plan. Your session notes stay private to coaches.</label>` : ""}
     <p class="sess-total small" id="sess-total" aria-live="polite">${totalText(total, plan)}</p>
-    ${d.blocks.length ? `<ol class="blocks">${d.blocks.map(blk).join("")}</ol>`
+    ${d.blocks.length ? `<ol class="blocks">${d.blocks.map(blk).join("")}</ol>
+      <p class="sess-sum" id="sess-total-2" aria-hidden="true">${sumText(total, plan)}</p>`
       : `<div class="empty small"><p><b>No drills yet.</b> Use “Build a session for me”, add a recommended drill, or browse the team drill library.</p></div>`}
     <details class="add-own"><summary>Add your own activity</summary>
       <form data-form="sessCustom" class="row wrap-f" style="margin-top:8px">
@@ -5985,7 +6006,13 @@ function totalText(total, plan){
   const diff = plan - total;
   return `<b class="num">${total}</b> of ${plan} minutes planned` + (total && diff > 0 ? ` · ${diff} left` : total && diff < 0 ? ` · <span class="over">${-diff} over</span>` : "");
 }
-function updSessTotal(){ const el = document.getElementById("sess-total"); if(el && S.draft) el.innerHTML = totalText(sessTotal(S.draft.blocks), Number(S.draft.minutes) || 0); }
+const sumText = (total, plan) => `Total: <b class="num">${total} minutes</b> planned${plan ? ` of a ${plan}-minute session` : ""}`;
+function updSessTotal(){
+  if(!S.draft) return; const t = sessTotal(S.draft.blocks), p = Number(S.draft.minutes) || 0;
+  const el = document.getElementById("sess-total"); if(el) el.innerHTML = totalText(t, p);
+  const pill = document.getElementById("sess-total-pill"); if(pill) pill.textContent = `${t} min planned`;
+  const sum = document.getElementById("sess-total-2"); if(sum) sum.innerHTML = sumText(t, p);
+}
 
 function teamLibraryHtml(){
   const d = draft(), team = myTeams().find(t => t.id === d.teamId), age = S.tdAllAges ? null : ageOfTeam(team);
@@ -6384,7 +6411,7 @@ async function onSession(session, event){
   const m = /^profile-([a-z0-9]+)$/.exec(location.hash.slice(1));
   if(m) S.publicSlug = m[1];
   try { S.portal = localStorage.getItem("np.portal") || null; } catch(_){}
-  S.prelaunch = true;   /* until site_status says otherwise (update 049) */
+  S.prelaunch = false;   /* launched Dec 11, 2026; site_status (update 049) can still switch Coming soon back on */
   if(PAGE_IDS.includes(location.hash.slice(1))) S.publicPage = location.hash.slice(1);
   else if(!location.hash && pagePath()) S.publicPage = pagePath();   /* nextpasssoccer.com/pricing */
   if(NO_PRICES && S.publicPage === "pricing") S.publicPage = null;   /* no prices in the apps */
@@ -6689,7 +6716,8 @@ ACTS.calIcs = () => {
 };
 /* a team session's plan, read-only: what players will do at practice */
 function calSessionView(e, back){
-  const when = [calLong(e.day), e.timed ? calTime(e.at) : "", e.minutes ? e.minutes + " min" : ""].filter(Boolean).join(" · ");
+  const sum = (e.blocks || []).reduce((n, b) => n + (Number(b.minutes) || 0), 0);
+  const when = [calLong(e.day), e.timed ? calTime(e.at) : "", sum ? `${sum} min planned` : e.minutes ? e.minutes + " min" : ""].filter(Boolean).join(" · ");
   const kids = calKids(), team = isStaff() ? myTeams().length > 1 : new Set(kids.map(k => k.teamId)).size > 1;
   let start = 0;
   const blocks = (e.blocks || []).map((b, i) => {
@@ -6713,6 +6741,7 @@ function calSessionView(e, back){
   </div>
   ${isStaff() && e.notes ? `<div class="card stack"><h2>Session notes</h2><p class="small muted">Only coaches see these.</p><p>${esc(e.notes)}</p></div>` : ""}
   <ol class="vs-blocks" aria-label="Session plan">${blocks}</ol>
+  ${sum ? `<p class="sess-sum">Total: <b class="num">${sum} minutes</b> planned${e.minutes && e.minutes !== sum ? ` of a ${e.minutes}-minute session` : ""}</p>` : ""}
   ${isStaff() ? `<div><button class="btn" data-act="calOpenPlan" data-id="${esc(e.id)}">Open plan</button></div>` : ""}`;
 }
 ACTS.calView = ds => { closeModal(); S.view = "calendar"; S.calSession = ds.id; render(); window.scrollTo(0, 0); const h = document.querySelector("main h1"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } };
@@ -6720,7 +6749,7 @@ ACTS.calView = ds => { closeModal(); S.view = "calendar"; S.calSession = ds.id; 
 function trainSessCard(e, next){
   const d = new Date(e.day + "T12:00:00"), kids = calKids(), multi = new Set(kids.map(k => k.teamId)).size > 1;
   const when = [calLong(e.day), e.timed ? calTime(e.at) : "Time not set"].filter(Boolean).join(" · ");
-  const blocks = e.blocks || [], mins = e.minutes || blocks.reduce((n, b) => n + (Number(b.minutes) || 0), 0);
+  const blocks = e.blocks || [], mins = blocks.reduce((n, b) => n + (Number(b.minutes) || 0), 0) || e.minutes || 0;
   const plan = !blocks.length ? `<p class="small muted">Your coach hasn't added the drills yet.</p>`
     : next ? `<ol class="tr-blocks" aria-label="Session plan">${blocks.slice(0, 12).map(b => `<li><span>${esc(blockTitle(b))}</span><span class="muted small">${esc(String(Number(b.minutes) || 0))} min</span></li>`).join("")}</ol>`
     : `<p class="small tr-drills"><span class="muted">${blocks.length === 1 ? "1 drill" : blocks.length + " drills"}</span> · ${esc(blocks.slice(0, 3).map(blockTitle).join(" · "))}${blocks.length > 3 ? ` <span class="muted">+${blocks.length - 3} more</span>` : ""}</p>`;
@@ -6733,6 +6762,7 @@ function trainSessCard(e, next){
       ${e.location ? `<p class="small cal-place"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(e.location)}</p>` : ""}
       ${(e.focus || []).length ? `<div class="chips"><span class="small muted">Focus:</span>${e.focus.map(k => `<span class="chip">${esc(SKILL_LABEL[k] || k)}</span>`).join("")}</div>` : ""}
       ${plan}
+      ${next && blocks.length ? `<p class="small tr-total">Total: <b>${mins} minutes</b> planned</p>` : ""}
       ${blocks.length ? `<div class="row"><button class="btn sm${next ? " primary" : ""}" data-act="trainView" data-id="${esc(e.id)}" aria-label="View session: ${esc(e.title)}">View session</button></div>` : ""}
     </div>
   </li>`;

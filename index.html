@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="85">
+<html lang="en" data-i18nv="86">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2269,6 +2269,15 @@ html.club-bg body main .subtabs.subtabs button[aria-selected="true"]{background:
 .club-attn{border-left:4px solid var(--accent-fill)}
 .cc-coach{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
 .cc-coach legend{font-weight:600;margin-bottom:4px}
+
+/* the pinned header on its own layer, and no rubber-band bounce in the app, so it doesn't jump while scrolling */
+header.top{-webkit-transform:translateZ(0);transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+html.in-app,html.in-app body{overscroll-behavior-y:none}
+
+/* Team Drills / Team Training: total minutes */
+.sess-sum{margin:4px 0 0;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--accent-fill) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent-fill) 35%,transparent)}
+.sess-tot-pill{white-space:nowrap}
+.tr-total{margin:0}
 </style>
 </head>
 <body>
