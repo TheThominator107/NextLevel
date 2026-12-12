@@ -300,6 +300,20 @@ nav.tabs button[aria-current="page"] .badge{background:var(--paper);color:var(--
   .chat-side{display:none}
   .chat-pick{display:block;max-width:240px}
   .msg{max-width:90%}
+  /* phones: give the messages most of the screen */
+  .chat{height:calc(100vh - 120px - env(safe-area-inset-top, 0px));height:calc(100dvh - 120px - env(safe-area-inset-top, 0px));min-height:420px}
+  .chat-head{padding:8px 14px;gap:6px 10px}
+  .chat-head h2{font-size:1.15rem}
+  .pinned{padding:6px 14px;font-size:.85rem}
+  .pinned span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .thread{padding:12px 14px;min-height:180px}
+  .composer{padding:8px 12px;gap:6px}
+  .composer > label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .composer textarea{min-height:42px;height:42px}
+  .composer .row{flex-wrap:nowrap;align-items:center;gap:10px}
+  .composer .row > .small{min-width:0}
+  .composer .row > .btn{flex:none}
+  .composer .chat-monitor{font-size:.75rem;margin:0}
 }
 
 /* sign-in entrances */
