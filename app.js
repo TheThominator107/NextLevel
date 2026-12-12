@@ -428,7 +428,7 @@ function recommendCard(p, opts = {}){
   const R = recommendFor(p.id);
   const head = `<div class="row between rec-head"><h2>${opts.title || "Recommended home drills"}</h2>${opts.picker || ""}<span class="pill good">Based on the coach's review</span></div>`;
   if(!R) return `<div class="card stack rec-card">${head}<p class="muted">Recommendations appear after the coach's first review.</p></div>`;
-  if(opts.locked) return `<div class="locked">${head}<p>${R.picks.length} drills picked for ${esc(p.name)} from the latest review, focusing on ${R.focus.map(f => esc(f.label)).join(", ")}.</p>${NO_PRICES ? `<p class="small muted">Not included in your account.</p>` : `<button class="btn primary" data-act="buyHome">See Full Access</button>`}</div>`;
+  if(opts.locked) return `<div class="locked">${head}<p>${R.picks.length} drills picked for ${esc(p.name)} from the latest review, focusing on ${R.focus.map(f => esc(f.label)).join(", ")}.</p>${NO_PRICES ? `<p class="small muted">Not included in your account.</p>` : `${unlockBtn()}`}</div>`;
   return `<div class="card stack rec-card">${head}
     <p class="small muted">From ${esc(R.last.coachName || "the coach")}'s review on ${fmtDate(R.last.date)}.${R.focus.length ? " Focus areas:" : ""}</p>
     ${R.focus.length ? `<div class="chips">${R.focus.map(f => `<span class="chip imp" title="${esc(f.why.join(", "))}">${esc(f.label)} · ${esc(f.why[0])}</span>`).join("")}</div>` : ""}
@@ -1306,9 +1306,7 @@ function drillStepsHtml(d, opts){
   </details>`;
   if(S.uid && isStaff() && S.stepsError) return `<p class="small muted">Instructions couldn't load. Ask your club admin to run database update 005.</p>`;
   if(S.uid && !S.stepsLoaded) return `<p class="small muted">Loading instructions…</p>`;
-  const target = S.uid ? `data-act="buyHome"` : `href="/pricing"`;
-  const tag = S.uid ? "button" : "a";
-  return `<div class="paywall-line"><span>🔒 Step-by-step instructions come with Full Access</span><${tag} class="btn sm" ${target}>Unlock</${tag}></div>`;
+  return `<div class="paywall-line"><span>🔒 Step-by-step instructions come with Full Access</span>${unlockBtn("btn sm")}</div>`;
 }
 const byFamily = a => !!a.assignedBy && S.members.some(m => m.id === a.assignedBy && m.role === "family") || (a.assignedBy === S.uid && S.me && S.me.role === "family");
 /* one home drill as a box. Every box has the same parts in the same order, so boxes in a grid line up;
@@ -1319,7 +1317,7 @@ function drillHowBtn(d){
   if(S.uid && isStaff() && S.stepsError) return `<span class="small muted">Steps couldn't load</span>`;
   if(S.uid && !S.stepsLoaded) return `<span class="small muted">Loading steps…</span>`;
   if(NO_PRICES) return `<span class="small muted">🔒 Steps not included</span>`;
-  return S.uid ? `<button type="button" class="btn sm" data-act="buyHome" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</button>` : `<a class="btn sm" href="/pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
+  return S.uid ? `<button type="button" class="btn sm unlock-btn" data-act="unlock" aria-label="Unlock the steps for ${esc(d.title)}"><span aria-hidden="true">🔓</span> Unlock steps</button>` : `<a class="btn sm" href="/pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
 }
 /* video spot on every home drill: a play button and a note until the clips are ready */
 function drillVideo(){
@@ -1443,11 +1441,11 @@ function playerDetail(p, mode){
     </div>`;
   } else {
     drillsCard = NO_PRICES ? `<div class="locked"><h2>Home drills</h2><p>The drills your coach picks, the full drill library and progress charts aren't included in your account.</p></div>`
-      : `<div class="locked"><h2>Full Access</h2><p>Get the drills your coach picks for you, the full drill library and progress charts over time.</p><button class="btn primary" data-act="buyHome">See Full Access</button></div>`;
+      : `<div class="locked"><h2>Full Access</h2><p>Get the drills your coach picks for you, the full drill library and progress charts over time.</p>${unlockBtn()}</div>`;
   }
 
   const progressCard = home ? `<div class="card stack"><h2>Progress over time</h2>${progressSummary(rs)}${chartHtml(rs)}</div>`
-    : rs.length > 1 ? `<div class="locked"><h2>Progress over time</h2><p>See a chart of every skill over time and what improved most since the first review with Full Access.</p><button class="btn primary" data-act="buyHome">See Full Access</button></div>` : "";
+    : rs.length > 1 ? `<div class="locked"><h2>Progress over time</h2><p>See a chart of every skill over time and what improved most since the first review with Full Access.</p>${unlockBtn()}</div>` : "";
   const historyCard = "";
 
   const tab = ptabNow();
@@ -2154,7 +2152,7 @@ function recruitView(){
     <p>Recruiting is included when your player's team is on a paid ${APP_NAME} plan.</p></div>`;
   if(!familyHasHome()) return head(p) + `<div class="locked stack"><h2>Recruiting comes with Full Access</h2>
     <p>It's included when your player's team is on a paid ${APP_NAME} plan. Otherwise, Full Access (${PRICES.family} a month) adds a Recruitment Profile for college coaches, pro scouts and youth clubs, plus tryouts, camps and showcases from coaches.</p>
-    <div><button class="btn primary" data-act="buyHome">See Full Access</button></div></div>`;
+    <div>${unlockBtn()}</div></div>`;
   /* 1. what the player is looking for: saved, and more than one path is fine */
   const first = esc(String(p.name).split(" ")[0]);
   const look = `<section class="card stack rec-look" aria-labelledby="look-h"><h2 id="look-h" class="h3">What is ${first} looking for?</h2>
@@ -2625,19 +2623,22 @@ function readHash(){
 }
 
 /* families buy Home Drills access here, on the Home Drills tab (not on a pricing page) */
+/* 🔓 Unlock: on everything locked, for coaches and families. Opens the Pricing tab. */
+function unlockBtn(cls = "btn primary", label = "Unlock"){
+  if(NO_PRICES || isScout()) return "";
+  return S.uid ? `<button type="button" class="${cls} unlock-btn" data-act="unlock"><span aria-hidden="true">🔓</span> ${label}</button>`
+    : `<a class="${cls} unlock-btn" href="/pricing"><span aria-hidden="true">🔓</span> ${label}</a>`;
+}
 function buyHomeCard(){
   if(NO_PRICES){ const free = BUILTIN_DRILLS.filter(d => d.free).length;
     return `<section class="card stack" id="buy-home" tabindex="-1"><div class="row between"><h2>Home drills</h2><span class="pill good">${free} free sample drills</span></div>
       <p>Try the free samples. Every drill is included when your player's team is on a paid ${APP_NAME} plan.</p></section>`; }
   const free = BUILTIN_DRILLS.filter(d => d.free).length;
   return `<section class="card stack buy-home" id="buy-home" tabindex="-1" aria-labelledby="buy-home-h">
-    <div class="row between"><h2 id="buy-home-h">Get Full Access: Home Drills and Recruiting</h2><span class="pill good">${free} free sample drills</span></div>
-    ${buyNotes()}
-    ${intervalToggle("Save 25%")}
-    ${fullPrice()}
+    <div class="row between"><h2 id="buy-home-h">🔒 Home Drills come with Full Access</h2><span class="pill good">${free} free sample drills</span></div>
+    <p>Try the free samples below. Full Access is ${PRICES.family} a month per player, and free when your player's team is on a paid ${APP_NAME} plan.</p>
     <ul class="ticks">${FULL_ACCESS_LI}</ul>
-    <div><button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${offerOn() ? "Start 3 months free" : S.billInt === "year" ? `Get Full Access: ${money(fullPerMonth(true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button></div>
-    <p class="small muted">Per player. Free when your player's team is on a paid ${APP_NAME} plan. Secure payment with Stripe; cancel any time.</p>
+    <div class="row">${unlockBtn()}</div>
   </section>`;
 }
 function drillsView(){
@@ -2716,9 +2717,9 @@ function famPlansView(){
 const famLocked = () => !isStaff() && !isScout() && !!S.me && !familyHasHome();
 function famLockedView(title, what){
   return `<div class="stack" style="gap:4px"><h1>${title}</h1></div>
-  <div class="locked stack"><h2>${title} comes with Full Access</h2><p>${what}</p>
+  <div class="locked stack"><h2>🔒 ${title} comes with Full Access</h2><p>${what}</p>
     ${NO_PRICES ? `<p class="small muted">Included when your player's team is on a paid ${APP_NAME} plan.</p>`
-      : `<div class="row"><button class="btn primary" data-act="go" data-view="plans">See Full Access</button></div><p class="small muted">Free when your player's team is on a paid ${APP_NAME} plan, or ${PRICES.family} a month.</p>`}</div>`;
+      : `<div class="row">${unlockBtn()}</div><p class="small muted">Free when your player's team is on a paid ${APP_NAME} plan, or ${PRICES.family} a month.</p>`}</div>`;
 }
 /* Pricing tabs: Team plan (the default) · Club plans (Club Limited and Club Unlimited, for clubs with more teams).
    A club already on a club plan opens on Club plans. */
@@ -4200,7 +4201,7 @@ function paywallBanner(){
   return `<div class="card paywall stack">
     <div class="row between"><h2>🔒 Full instructions come with Full Access</h2><span class="pill good">${free} free sample drills</span></div>
     <p>Try the free samples. Every drill is free when your player's team is on a paid ${APP_NAME} plan. Otherwise, <b>Full Access</b> is ${PRICES.family} a month.</p>
-    <div class="row">${S.uid ? `<button class="btn primary" data-act="buyHome">See Full Access</button>` : `<button class="btn primary" data-act="pickPortal" data-id="family">Sign up as a family</button><a class="btn" href="/pricing">See pricing</a>`}</div>
+    <div class="row">${S.uid ? `${unlockBtn()}` : `<button class="btn primary" data-act="pickPortal" data-id="family">Sign up as a family</button><a class="btn" href="/pricing">See pricing</a>`}</div>
   </div>`;
 }
 function pageDrills(){
@@ -7129,7 +7130,7 @@ function teamPayPill(t){
   if(x.comped) return "";
   if(x.live) return `<span class="pill good">Paid by ${esc(x.by)}</span>`;
   if(x.trialLeft) return `<span class="pill plain">Free trial · ${x.trialLeft} day${x.trialLeft === 1 ? "" : "s"} left</span>`;
-  return x.ok ? "" : `<span class="pill warn">Not paid · read-only</span>`;
+  return x.ok ? "" : `<span class="pill warn">🔒 Not paid · read-only</span>${S.view === "settings" ? "" : " " + unlockBtn("btn sm")}`;
 }
 const payBtn = (t, cls = "") => canPayTeam(t) && !teamPay(t).live && !teamPay(t).comped ? `<button class="btn${cls}" data-act="payTeam" data-id="${esc(t.id)}">Pay for this team</button>` : "";
 const paidTeamsOf = mid => (S.teams || []).filter(t => t.paidBy === mid);
@@ -7277,7 +7278,7 @@ function clubAttention(){
   const cl = coachlessTeams(), up = clubBill().paid ? [] : unpaidTeams(), b = clubBill();
   const soon = b.trialLeft && b.trialLeft <= 14 ? unpaidTeams() : [], items = [];
   if(cl.length) items.push(`<li><b>${cl.length === 1 ? `${esc(cl[0].name)} has no coach` : `${cl.length} teams have no coach`}</b> <button class="btn sm" data-act="homeTab" data-id="teams">Invite coaches</button></li>`);
-  if(up.length && !NO_PRICES) items.push(`<li><b>${up.length === 1 ? `${esc(up[0].name)} isn't paid for` : `${up.length} teams aren't paid for`}</b> and ${up.length === 1 ? "is" : "are"} read-only <button class="btn sm primary" data-act="openBilling">Pay now</button></li>`);
+  if(up.length && !NO_PRICES) items.push(`<li><b>${up.length === 1 ? `${esc(up[0].name)} isn't paid for` : `${up.length} teams aren't paid for`}</b> and ${up.length === 1 ? "is" : "are"} read-only ${unlockBtn("btn sm primary")}</li>`);
   else if(soon.length && !NO_PRICES) items.push(`<li><b>Free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}:</b> ${soon.length} team${soon.length === 1 ? "" : "s"} still need a payer <button class="btn sm" data-act="openBilling">Open Billing</button></li>`);
   const full = (S.teams || []).filter(t => S.players.filter(p => p.teamId === t.id).length >= TEAM_MAX);
   if(full.length) items.push(`<li><b>${esc(full.map(t => t.name).join(", "))}</b> ${full.length === 1 ? "is" : "are"} full (${TEAM_MAX} players)</li>`);
@@ -7326,7 +7327,7 @@ function billLine(){
   const b = clubBill(); if(!b.known) return "";
   const paid = (S.teams || []).filter(t => payerLive(t.paidBy)).length, n = (S.teams || []).length;
   const txt = b.comped ? `Billing: <b>free</b>, set by ${APP_NAME}` : b.trialLeft ? `Free trial: <b>${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"} left</b> · ${paid} of ${n} teams paid for`
-    : `Billing: <b>${paid} of ${n} team${n === 1 ? "" : "s"} paid for</b>${paid < n ? ` <span style="color:var(--warn)">(the others are read-only)</span>` : ""}`;
+    : `Billing: <b>${paid} of ${n} team${n === 1 ? "" : "s"} paid for</b>${paid < n ? ` <span style="color:var(--warn)">(the others are read-only)</span> ${unlockBtn("btn sm")}` : ""}`;
   return `<p>${txt} <button class="btn ghost sm" data-act="openBilling">Billing</button></p>`;
 }
 /* the Pricing page, for coaches: where to pay */
@@ -7335,6 +7336,7 @@ function billingCard(){
   return `<section class="card row between bill-card" aria-label="Billing"><p><b>Pay for your teams</b> and manage billing in Settings > Billing.</p><button class="btn primary" data-act="openBilling">Open Billing</button></section>`;
 }
 ACTS.openBilling = () => { S.setTab = "billing"; ACTS.go({view:"settings"}); };
+ACTS.unlock = () => { S.planTab = null; ACTS.go({view:"plans"}); window.scrollTo(0, 0); };
 ACTS.setTab = ds => { S.setTab = ds.id; render(); };
 /* top-of-page notices: teams not paid for, trial ending, payment failed */
 function billBanner(){
@@ -7345,11 +7347,10 @@ function billBanner(){
   }
   if(!S.club || S.club.status !== "approved") return "";
   const b = clubBill(); if(!b.known || b.comped) return "";
-  const btn = l => !NO_PRICES && !(S.view === "settings" && S.setTab === "billing") ? ` <button class="btn sm" data-act="openBilling">${l}</button>` : "";
   if(mySubLive() && S.me.teamBillingStatus === "past_due") return `<div class="banner bill-banner warn" role="status"><span><b>Your last payment didn't go through.</b> Update your card to keep your teams running.</span>${NO_PRICES ? "" : ` <button class="btn sm" data-act="billPortal">Update card</button>`}</div>`;
   const mineUnpaid = (S.teams || []).filter(t => myCoachTeamIds().includes(t.id) && !payerLive(t.paidBy));
-  if(!b.paid && mineUnpaid.length) return `<div class="banner bill-banner warn" role="status"><span><b>${esc(mineUnpaid.map(t => t.name).join(", "))} ${mineUnpaid.length === 1 ? "isn't" : "aren't"} paid for, so ${mineUnpaid.length === 1 ? "it's" : "they're"} read-only.</b> ${NO_PRICES ? "" : "Pay to add reviews, drills, sessions and messages again."}</span>${btn("Pay now")}</div>`;
-  if(b.trialLeft && b.trialLeft <= 7 && mineUnpaid.length) return `<div class="banner bill-banner" role="status"><span><b>Your free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}.</b> Pay for your teams to keep them running.</span>${btn("Pay for my teams")}</div>`;
+  if(!b.paid && mineUnpaid.length) return `<div class="banner bill-banner warn" role="status"><span><b>${esc(mineUnpaid.map(t => t.name).join(", "))} ${mineUnpaid.length === 1 ? "isn't" : "aren't"} paid for, so ${mineUnpaid.length === 1 ? "it's" : "they're"} read-only.</b> ${NO_PRICES ? "" : "Pay to add reviews, drills, sessions and messages again."}</span>${unlockBtn("btn sm primary")}</div>`;
+  if(b.trialLeft && b.trialLeft <= 7 && mineUnpaid.length) return `<div class="banner bill-banner" role="status"><span><b>Your free trial ends in ${b.trialLeft} day${b.trialLeft === 1 ? "" : "s"}.</b> Pay for your teams to keep them running.</span>${unlockBtn("btn sm")}</div>`;
   return "";
 }
 /* the club admin's notice: the club reached 10 or 30 teams (also emailed by the billing function) */
