@@ -6427,6 +6427,11 @@ async function onSession(session, event){
   if(!cfg.supabaseUrl || !cfg.supabaseKey || /YOUR_/.test(cfg.supabaseUrl + cfg.supabaseKey)){
     S.loading = false; S.noConfig = true; render(); return;
   }
+  /* back from Sign in with Apple with an error (Supabase adds ?error=...&error_description=...): say so instead of a silent sign-in page */
+  try { const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const oerr = q.get("error_description") || h.get("error_description") || q.get("error") || h.get("error");
+    if(oerr){ S.notice = "Sign in with Apple didn't work. Try again in a moment, or sign in with your email and password.";
+      console.warn("Sign-in error:", oerr); history.replaceState(null, "", location.pathname); } } catch(_){}
   sb = createClient(cfg.supabaseUrl, cfg.supabaseKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
   S.db = DB; S.assets = ASSETS;
   sb.rpc("site_status").then(({data, error}) => { if(error) return; const v = !!(data && data.prelaunch); if(v !== S.prelaunch){ S.prelaunch = v; render(); } });
