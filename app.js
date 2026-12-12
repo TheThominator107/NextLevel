@@ -440,9 +440,11 @@ const teamName = id => (S.teams.find(t => t.id === id) || {}).name || "No team";
 const assignmentsFor = pid => S.assignments.filter(a => a.playerId === pid && a.active !== false);
 const doneThisWeek = a => (Array.isArray(a.done) ? a.done : []).filter(x => x >= weekStart()).length;
 function familyHasHome(){
-  /* every club plan includes Home Drills and Recruiting; players without a club get them with Full Access */
+  /* Full Access: the family's own plan, or a player on a team that's paid for (its own plan, the club's plan or trial) */
   if(isStaff()) return !!S.club;
-  return !!(S.me && S.me.familyPlan) || (S.clubs || []).length > 0;
+  if(S.me && S.me.familyPlan) return true;
+  /* a player on a paid team (update 054); until that check answers, any club counts */
+  return S.famTeam === undefined ? (S.clubs || []).length > 0 : S.famTeam;
 }
 /* the club a player is on right now (families can have players at different clubs) */
 const clubOf = p => !p || !p.clubId ? null : isStaff() ? (S.club && S.club.id === p.clubId ? S.club : null) : (S.clubs || []).find(c => c.id === p.clubId) || null;
@@ -588,6 +590,15 @@ const ASSETS = {
 };
 
 /* drill instructions (club plan or Full Access) */
+/* families: is one of my players on a paid team? (update 054) */
+function famTeamCheck(){
+  if(!sb || !S.uid || isStaff()) return;
+  try { sb.rpc("family_team_access").then(({data, error}) => {
+    if(error) return;
+    const v = !!data; if(v === S.famTeam) return;
+    S.famTeam = v; loadSteps(); render();
+  }); } catch(_){}
+}
 async function loadSteps(){
   if(!sb || !S.uid){ S.drillSteps = {}; S.stepsLoaded = false; return; }
   /* update 017 adds setup, reps, coaching points and easier / harder; older databases only have the steps */
@@ -680,7 +691,7 @@ async function loadKey(key){
     if(key === "teamCal" || key === "homeSessions"){ S.calMissing = true; render(); return; } /* not there until database update 029 is run */
     if(key === "clubBilling"){ S.clubBilling = []; return; } /* not there until database update 031 is run */
     S.notice = "Some data couldn't load. Reload the page to try again."; render(); return; }
-  if(key === "club" && fam){ const before = JSON.stringify(S.clubs); S.clubs = (Array.isArray(data) ? data : []).map(camel); S.club = null; S.clubLoaded = true; if(before !== JSON.stringify(S.clubs)) loadSteps(); }
+  if(key === "club" && fam){ const before = JSON.stringify(S.clubs); S.clubs = (Array.isArray(data) ? data : []).map(camel); S.club = null; S.clubLoaded = true; if(before !== JSON.stringify(S.clubs)) loadSteps(); famTeamCheck(); }
   else if(key === "club"){ const before = S.club && S.club.familyAccess, wasWaiting = clubWaiting(); S.club = data ? camel(data) : null; S.clubLoaded = true; if(S.club && before !== undefined && before !== S.club.familyAccess) loadSteps();
     if(wasWaiting && S.club && !clubWaiting()){ toast("Your club is approved"); setTimeout(loadMe, 0); } }
   else if(key === "messages" || key === "pmessages" || key === "net"){ S[key] = data.map(camel).reverse(); if(key === "net") netNames(); }
@@ -706,7 +717,7 @@ function subscribeClub(cid){
   S.club = null; S.teams = []; S.players = []; S.reviews = []; S.assignments = []; S.drills = []; S.members = []; S.links = [];
   S.homeSessions = []; S.teamCal = []; S.highlights = []; S.hlAll = null;
   S.tac = null; S.tacSel = null; S.tacEdit = false; S.tacView = null; S.sp = null; S.spSel = null; S.spView = null;
-  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.apps = []; S.net = []; S.netWith = null; S.blocks = []; S.reports = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
+  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.apps = []; S.net = []; S.netWith = null; S.blocks = []; S.reports = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.famTeam = undefined; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
   if(!cid) return;
   ALL_KEYS.forEach(k => loadKey(k));
   channel = sb.channel("club-" + cid)
@@ -757,7 +768,7 @@ function navItems(){
     return [{v:"dash", l:"Home"}, club, {g:"training", l:"Training", items:[{v:"sessions", l:"Team Drills"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, recruit].concat(NO_PRICES ? [] : [{v:"plans", l:"Pricing"}]);
   }
   /* families: Recruiting is one page, with a "what are you looking for" filter on it */
-  return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {g:"training", l:"Training", items:[{v:"training", l:"Team Training"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, {v:"recruit", l:"Recruiting", n:newInterest().length + appNews()}];
+  return [{v:"dash", l:"Home"}, {v:"home", l:"My player"}, {g:"training", l:"Training", items:[{v:"training", l:"Team Training"}, {v:"tactics", l:"Tactics"}, {v:"drills", l:"Home Drills"}]}, {v:"recruit", l:"Recruiting", n:newInterest().length + appNews()}].concat(NO_PRICES ? [] : [{v:"plans", l:"Pricing"}]);
 }
 function navCurrent(it){
   if(S.publicPage) return false;
@@ -964,11 +975,10 @@ function viewBody(){
   switch(S.view){
     case "drills": return drillsView();
     case "tactics": return tacticsView();
-    case "plans": return plansView();
+    case "plans": return NO_PRICES ? familyHome() : famPlansView();
     case "settings": return settingsView();
     case "recruit": return recruitView();
     case "opps": return oppsView();
-    case "plans": return drillsView();   /* families buy Home Drills access on the Home Drills tab */
     case "chat": case "messages": return inboxView();
     case "calendar": return calendarView();
     case "training": return trainingView();
@@ -1298,7 +1308,7 @@ function drillStepsHtml(d, opts){
   if(S.uid && !S.stepsLoaded) return `<p class="small muted">Loading instructions…</p>`;
   const target = S.uid ? `data-act="buyHome"` : `href="/pricing"`;
   const tag = S.uid ? "button" : "a";
-  return `<div class="paywall-line"><span>🔒 Step-by-step instructions come with your club or Full Access</span><${tag} class="btn sm" ${target}>Unlock</${tag}></div>`;
+  return `<div class="paywall-line"><span>🔒 Step-by-step instructions come with Full Access</span><${tag} class="btn sm" ${target}>Unlock</${tag}></div>`;
 }
 const byFamily = a => !!a.assignedBy && S.members.some(m => m.id === a.assignedBy && m.role === "family") || (a.assignedBy === S.uid && S.me && S.me.role === "family");
 /* one home drill as a box. Every box has the same parts in the same order, so boxes in a grid line up;
@@ -2141,9 +2151,9 @@ function recruitView(){
   const paths = recPaths(p), kinds = recKindsFor(p);
   const sec = SECTION_KEYS.includes(S.rsec) ? S.rsec : paths[0] || "college";
   if(!familyHasHome() && NO_PRICES) return head(p) + `<div class="locked stack"><h2>Recruiting isn't included in your account</h2>
-    <p>Players on a club's team on ${APP_NAME} get Recruiting through their club.</p></div>`;
-  if(!familyHasHome()) return head(p) + `<div class="locked stack"><h2>Recruiting comes with your club or Full Access</h2>
-    <p>Players on a club's team get Recruiting through the club. Without a club, Full Access (${PRICES.family} a month) adds a Recruitment Profile for college coaches, pro scouts and youth clubs, plus tryouts, camps and showcases from coaches.</p>
+    <p>Recruiting is included when your player's team is on a paid ${APP_NAME} plan.</p></div>`;
+  if(!familyHasHome()) return head(p) + `<div class="locked stack"><h2>Recruiting comes with Full Access</h2>
+    <p>It's included when your player's team is on a paid ${APP_NAME} plan. Otherwise, Full Access (${PRICES.family} a month) adds a Recruitment Profile for college coaches, pro scouts and youth clubs, plus tryouts, camps and showcases from coaches.</p>
     <div><button class="btn primary" data-act="buyHome">See Full Access</button></div></div>`;
   /* 1. what the player is looking for: saved, and more than one path is fine */
   const first = esc(String(p.name).split(" ")[0]);
@@ -2445,6 +2455,7 @@ function oppCardHtml(o){
       </div></article>`;
   }
 function oppsView(){
+  if(famLocked()) return famLockedView("Opportunities", "Find tryouts, showcases, tournaments and camps listed by clubs, college coaches and scouts.");
   const today = new Date().toLocaleDateString("en-CA"), can = canListOpps();
   const q = S.oppQ.trim().toLowerCase();
   const all = S.opps.filter(o => (o.endsOn || o.startsOn) >= today);
@@ -2617,7 +2628,7 @@ function readHash(){
 function buyHomeCard(){
   if(NO_PRICES){ const free = BUILTIN_DRILLS.filter(d => d.free).length;
     return `<section class="card stack" id="buy-home" tabindex="-1"><div class="row between"><h2>Home drills</h2><span class="pill good">${free} free sample drills</span></div>
-      <p>Try the free samples. Every drill is included when your player is on a club's team on ${APP_NAME}.</p></section>`; }
+      <p>Try the free samples. Every drill is included when your player's team is on a paid ${APP_NAME} plan.</p></section>`; }
   const free = BUILTIN_DRILLS.filter(d => d.free).length;
   return `<section class="card stack buy-home" id="buy-home" tabindex="-1" aria-labelledby="buy-home-h">
     <div class="row between"><h2 id="buy-home-h">Get Full Access: Home Drills and Recruiting</h2><span class="pill good">${free} free sample drills</span></div>
@@ -2626,7 +2637,7 @@ function buyHomeCard(){
     ${fullPrice()}
     <ul class="ticks">${FULL_ACCESS_LI}</ul>
     <div><button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${offerOn() ? "Start 3 months free" : S.billInt === "year" ? `Get Full Access: ${money(fullPerMonth(true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button></div>
-    <p class="small muted">Per player without a club. Free when your player is on a club's team on ${APP_NAME}. Secure payment with Stripe; cancel any time.</p>
+    <p class="small muted">Per player. Free when your player's team is on a paid ${APP_NAME} plan. Secure payment with Stripe; cancel any time.</p>
   </section>`;
 }
 function drillsView(){
@@ -2653,23 +2664,62 @@ function drillsView(){
 
 function plansView(){
   const staff = isStaff(), cb = staff ? clubBill() : {};
-  return `<div class="stack" style="gap:4px"><h1>Pricing</h1><p class="muted">${staff ? "Every family on your teams gets Home Drills and Recruiting with your plan." : "Full Access is free when your player is on a club's team."}</p></div>
+  return `<div class="stack" style="gap:4px"><h1>Pricing</h1><p class="muted">${staff ? "Every family on your teams gets Home Drills and Recruiting with your plan." : "Full Access is free when your player's team is on a paid plan."}</p></div>
   ${planTabs(staff)}
   ${staff ? billingCard() : ""}
   ${staff && (cb.subLive || cb.comped) ? "" : buyNotes()}
   ${clubIncludes()}
   <div class="grid3 plans3">
     <div class="card plan">
-      <span class="pill good" style="align-self:flex-start">For players without a club</span>
+      <span class="pill good" style="align-self:flex-start">For players and parents</span>
       <h2>Full Access</h2>
       ${fullPrice()}
-      <p class="small muted">Included free for every family on a club's team.</p>
+      <p class="small muted">Included free when your player's team is on a paid plan.</p>
       <ul>${FULL_ACCESS_LI}</ul>
     </div>
   </div>
   ${planContact()}`;
 }
 
+/* Pricing for player and parent accounts: Free, or Full Access ($4.99 a month per player, or through a paid team) */
+const FREE_LI = () => `<li>Your player's profile</li><li>Your coach's reviews</li><li>Team chat, private messages and the team calendar</li><li>${BUILTIN_DRILLS.filter(d => d.free).length} free sample home drills</li>`;
+function famPlansView(){
+  if(!S.billIntPicked) S.billInt = "month";   /* families see the monthly price first */
+  const own = !!(S.me && S.me.familyPlan), team = !own && familyHasHome(), free = !own && !team;
+  const status = own ? `<div class="card row between buy-on"><span><b>You have Full Access.</b> <span class="muted">Thanks for supporting your player.</span></span><button class="btn sm" data-act="billPortal">Manage billing</button></div>`
+    : team ? `<div class="banner" role="status"><span><b>Full Access is included.</b> Your player's team is on a paid ${APP_NAME} plan, so you have everything below at no cost.</span></div>` : "";
+  return `<div class="stack" style="gap:4px"><h1>Pricing</h1><p class="muted">One plan for players and parents. It's free when your player's team is on a paid ${APP_NAME} plan.</p></div>
+  ${status}
+  ${free ? buyNotes() : ""}
+  <div class="stack" style="gap:16px">${intervalToggle("Save 25%")}
+  <div class="plans4 plans-two">
+    <div class="card plan">
+      <div class="row between"><span class="pill plain">Every account</span>${free ? `<span class="pill good">✓ Your plan</span>` : ""}</div>
+      <h2>Free</h2>
+      <div class="price-row"><span class="price">$0</span></div>
+      <p class="small muted bill-how">No card needed</p>
+      <ul class="ticks">${FREE_LI()}</ul>
+    </div>
+    <div class="card plan featured">
+      <div class="row between"><span class="pill plain">Per player</span>${own ? `<span class="pill good">✓ Your plan</span>` : team ? `<span class="pill good">✓ Included with your team</span>` : ""}</div>
+      <h2>Full Access</h2>
+      ${fullPrice()}
+      <p class="small">Everything in Free, plus:</p>
+      <ul class="ticks">${FULL_ACCESS_LI}</ul>
+      <div style="margin-top:auto">${free ? `<button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${offerOn() ? "Start 3 months free" : S.billInt === "year" ? `Get Full Access: ${money(fullPerMonth(true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button>` : ""}</div>
+    </div>
+  </div></div>
+  <p class="small muted">Secure payment with Stripe; cancel any time.</p>
+  ${planContact()}`;
+}
+/* a page that comes with Full Access, for a family without it */
+const famLocked = () => !isStaff() && !isScout() && !!S.me && !familyHasHome();
+function famLockedView(title, what){
+  return `<div class="stack" style="gap:4px"><h1>${title}</h1></div>
+  <div class="locked stack"><h2>${title} comes with Full Access</h2><p>${what}</p>
+    ${NO_PRICES ? `<p class="small muted">Included when your player's team is on a paid ${APP_NAME} plan.</p>`
+      : `<div class="row"><button class="btn primary" data-act="go" data-view="plans">See Full Access</button></div><p class="small muted">Free when your player's team is on a paid ${APP_NAME} plan, or ${PRICES.family} a month.</p>`}</div>`;
+}
 /* Pricing tabs: Team plan (the default) · Club plans (Club Limited and Club Unlimited, for clubs with more teams).
    A club already on a club plan opens on Club plans. */
 function planTabNow(staff){
@@ -3244,8 +3294,8 @@ const ACTS = {
     const ok = await save(() => rpc("decide_request", {rid:ds.id, approve:false, tid:null}), "Request declined");
     if(ok) refreshAll();
   },
-  buyHome: () => {   /* coaches (family preview) see Pricing; families go to the purchase option on Home Drills */
-    ACTS.go({view: isStaff() ? "plans" : "drills"});
+  buyHome: () => {   /* Pricing (families without prices in the app: the free samples on Home Drills) */
+    ACTS.go({view: !isStaff() && NO_PRICES ? "drills" : "plans"});
     const c = document.getElementById("buy-home"); if(c){ c.scrollIntoView({block:"start"}); c.focus({preventScroll:true}); }
   },
   ptab: ds => { S.ptab = ds.id; render(); },
@@ -4052,7 +4102,7 @@ function planInfo(){
   return {plan, n, cost, billed: planBilled(plan, n), cap: null, best: best.k, save: Math.round((cost - planCost(best.k, n)) * 100) / 100};
 }
 const CLUB_FEATURES = `<li>Unlimited players and coaches on every team</li><li>Player and keeper reviews</li><li>Progress timelines</li><li>Team Drills and session planner</li><li>Team chat and messages</li><li>Home Drills for every player</li><li>Recruiting for every player</li><li>Tryouts, camps and showcases</li>`;
-const FULL_ACCESS_LI = `<li>Full Home Drills library with step-by-step instructions and coaching points</li><li>Recruiting: a profile for college coaches, pro scouts and youth clubs</li><li>Tryouts, camps and showcases from coaches</li><li>Progress charts for every skill</li>`;
+const FULL_ACCESS_LI = `<li>Home drills your coach picks after each review</li><li>Full Home Drills library with step-by-step instructions and coaching points</li><li>Team Training and Tactics your coach shares with the team</li><li>Recruiting: a profile for college coaches, pro scouts and youth clubs</li><li>Tryouts, camps and showcases from coaches</li><li>Progress charts for every skill</li>`;
 const FEATURE_PAGES = ["drills","team-drills","clubs","recruiting"];
 const PUBLIC_PAGES = [
   ["how-it-works","How it works"], ["drills","Home Drills"], ["team-drills","Team Drills"], ["clubs","Clubs & Teams"], ["recruiting","Recruiting"],
@@ -4148,8 +4198,8 @@ function pageHow(){
 function paywallBanner(){
   const n = BUILTIN_DRILLS.length, free = BUILTIN_DRILLS.filter(d => d.free).length;
   return `<div class="card paywall stack">
-    <div class="row between"><h2>🔒 Full instructions come with your club or Full Access</h2><span class="pill good">${free} free sample drills</span></div>
-    <p>Try the free samples. Every drill is free when your player is on a club's team on ${APP_NAME}. Without a club, <b>Full Access</b> is ${PRICES.family} a month.</p>
+    <div class="row between"><h2>🔒 Full instructions come with Full Access</h2><span class="pill good">${free} free sample drills</span></div>
+    <p>Try the free samples. Every drill is free when your player's team is on a paid ${APP_NAME} plan. Otherwise, <b>Full Access</b> is ${PRICES.family} a month.</p>
     <div class="row">${S.uid ? `<button class="btn primary" data-act="buyHome">See Full Access</button>` : `<button class="btn primary" data-act="pickPortal" data-id="family">Sign up as a family</button><a class="btn" href="/pricing">See pricing</a>`}</div>
   </div>`;
 }
@@ -4409,8 +4459,8 @@ function demoHomeDrills(){
       demoLock("Your coach can assign drills too, and you'll see how many you've done this week.", "Sign up as a family", "family"))}
   </div>
   <div class="card stack demo-rest">
-    <div class="row between"><h2 class="h3"><span aria-hidden="true">🔒</span> ${rest} more drills when you sign up</h2><span class="pill good">Free with your club</span></div>
-    <p class="muted">${groups.join(", ")}, from Beginner to Advanced. Every drill is free when your player is on a club's team on ${APP_NAME}. Without a club, Full Access is ${PRICES.family} a month.</p>
+    <div class="row between"><h2 class="h3"><span aria-hidden="true">🔒</span> ${rest} more drills when you sign up</h2><span class="pill good">Free with a paid team</span></div>
+    <p class="muted">${groups.join(", ")}, from Beginner to Advanced. Every drill is free when your player's team is on a paid ${APP_NAME} plan. Otherwise, Full Access is ${PRICES.family} a month.</p>
     <div class="row"><button type="button" class="btn primary" data-act="pickPortal" data-id="family" data-mode="signup">Sign up as a family</button><a class="btn" href="/pricing">See pricing</a></div>
   </div>`;
 }
@@ -4831,10 +4881,10 @@ function pagePricing(){
   ${clubIncludes()}
   <div class="grid2 plans3">
     <div class="card plan">
-      <span class="pill good" style="align-self:flex-start">For players without a club</span>
+      <span class="pill good" style="align-self:flex-start">For players and parents</span>
       <h2>Full Access</h2>
       ${fullPrice()}
-      <p class="small muted">Included free for every family on a club's team.</p>
+      <p class="small muted">Included free when your player's team is on a paid plan.</p>
       <ul>${FULL_ACCESS_LI}</ul>
       <p class="small muted">Always free: latest review, ratings, profile and team chat.</p>
       <button type="button" class="btn" data-act="pickPortal" data-id="family" style="align-self:flex-start;margin-top:auto">Sign up as a family</button>
@@ -4852,7 +4902,7 @@ function pagePricing(){
     ${[["Do college coaches or scouts pay?", `No. Both are free. ${APP_NAME} staff approve every college coach and pro scout before they can search for players.`],
        ["How are club plans charged?", `Per team, each month, with unlimited players and coaches: ${PLANS.map(P => `${P.name} ${money(P.price)}${P.min > 1 ? ` (minimum ${P.min} teams)` : ""}`).join(", ")}. A club with fewer teams than a plan's minimum pays for the minimum.`],
        ["Which club plan is cheapest for us?", `${planRangesText()}. We show the cheapest plan for your number of teams when you choose.`],
-       ["Is Full Access free if my club uses NextPass?", "Yes. Every club plan includes Home Drills and Recruiting for every player on the club's teams."],
+       ["Is Full Access free if my club uses NextPass?", "Yes, when your player's team is on a paid plan. Every Team and Club plan includes Home Drills and Recruiting for every player on that team."],
        ["We have two children. Do we pay twice?", `Not if they play for a club on ${APP_NAME}. Without a club, Full Access is ${PRICES.family} a month for each player.`],
        ["What happens if we change clubs?", "You keep the profile and every review. The old club loses access."],
        ["Something else?", `<a href="/contact">Contact us</a> and we'll get back to you.`]].map(([q, a]) => `<details class="faq-d"><summary>${q}</summary><p class="muted">${a}</p></details>`).join("")}
@@ -6773,6 +6823,7 @@ function trainSessCard(e, next){
   </li>`;
 }
 function trainingView(){
+  if(famLocked()) return famLockedView("Team Training", "See the practices your coach plans, with every drill you'll do and how long each one takes.");
   if(S.trainSession){ const e = calEvents().find(x => x.kind === "team" && x.id === S.trainSession); if(e) return calSessionView(e, {act:"trainBack", label:"← Team Training"}); S.trainSession = null; }
   const kids = calKids(), today = calKey(new Date());
   const head = `<div class="row between"><div class="stack" style="gap:4px"><h1>Team Training</h1><p class="muted">Your team's upcoming practices and the drills you'll do. Your coach plans these.</p></div>
@@ -7193,7 +7244,7 @@ function familyBilling(){
   return `<div class="card stack"><h2>Full Access</h2>
     ${on ? `<p><b>Full Access is on</b>, billed ${m.familyInterval === "year" ? "yearly" : "monthly"}.</p><p class="small muted">${m.familyBillingStatus === "trialing" && end > Date.now() ? `Free until ${billDate(end)}.` : end ? `${m.familyCancelAtPeriodEnd ? "Ends" : "Renews"} on ${billDate(end)}.` : ""}</p>
       <div class="row"><button class="btn" data-act="billPortal">Manage billing</button></div>`
-      : `<p>Full Access is included free when your player is on a club's team. For players without a club: ${money(4.99)} per player a month, or ${money(FULL_YEAR)} a year.</p><div class="row"><button class="btn primary" data-act="go" data-view="drills">See Full Access</button>${m.stripeCustomerId ? `<button class="btn" data-act="billPortal">Past invoices</button>` : ""}</div>`}
+      : `<p>Full Access is included free when your player's team is on a paid ${APP_NAME} plan. Otherwise: ${money(4.99)} per player a month, or ${money(FULL_YEAR)} a year.</p><div class="row"><button class="btn primary" data-act="go" data-view="plans">See Full Access</button>${m.stripeCustomerId ? `<button class="btn" data-act="billPortal">Past invoices</button>` : ""}</div>`}
   </div><p class="plan-contact">Questions? <a href="/contact">Contact us</a> for more information.</p>`;
 }
 
@@ -7322,7 +7373,7 @@ async function billing(body){
   if(data && data.error) throw Object.assign(new Error(data.error), {userMessage:data.error});
   return data || {};
 }
-ACTS.billInt = ds => { S.billInt = ds.id === "year" ? "year" : "month"; render(); const b = document.querySelector(`[data-act="billInt"][data-id="${S.billInt}"]`); if(b) b.focus(); };
+ACTS.billInt = ds => { S.billInt = ds.id === "year" ? "year" : "month"; S.billIntPicked = true; render(); const b = document.querySelector(`[data-act="billInt"][data-id="${S.billInt}"]`); if(b) b.focus(); };
 ACTS.checkout = async (ds, el) => {
   if(el){ el.disabled = true; el.dataset.label = el.textContent; el.textContent = "Opening secure checkout…"; }
   try { const r = await billing({action:"checkout", kind:ds.kind, plan:ds.plan, interval:S.billInt === "year" ? "year" : "month"}); if(r.url) goPay(r.url); }
@@ -7439,6 +7490,7 @@ function tacShown(t){
 }
 
 function tacticsView(){
+  if(famLocked()) return famLockedView("Tactics", "See your team's formations, your position's jobs with and without the ball, and the set pieces your coach shares.");
   const staff = isStaff(), tab = S.tacTab === "set" ? "set" : "board";
   const tabBtn = (k, l) => `<button type="button" data-act="tacTab" data-id="${k}" class="${tab === k ? "on" : ""}" aria-pressed="${tab === k}">${l}</button>`;
   const tabs = tacTabRow(tacNow(), staff, tab === "set" ? "set" : null);

@@ -78,13 +78,20 @@ function siteUrl(req: Request): string {
   throw new Oops("SITE_URL isn't set for the billing function.");
 }
 
-// Full Access is per player: the family's players who aren't on a club's team
+// Full Access is per player: the family's players who aren't on a paid team
 async function familyPlayers(memberId: string): Promise<number> {
   const { data: links } = await db.from("family_links").select("player_id").eq("member_id", memberId);
   const ids = (links ?? []).map((l: { player_id: string }) => l.player_id);
   if (!ids.length) return 0;
-  const { data: pl } = await db.from("players").select("id, club_id").in("id", ids);
-  return (pl ?? []).filter((p: { club_id: string | null }) => !p.club_id).length;
+  const { data: pl } = await db.from("players").select("id, team_id").in("id", ids);
+  // players on a paid team (its own plan, the club's plan or trial) already have Full Access (update 054)
+  let n = 0;
+  for (const p of (pl ?? []) as { id: string; team_id: string | null }[]) {
+    if (!p.team_id) { n++; continue; }
+    const { data: paid } = await db.rpc("team_paid", { tid: p.team_id });
+    if (!paid) n++;
+  }
+  return n;
 }
 
 async function signedIn(req: Request): Promise<{ user: any; member: any }> {
