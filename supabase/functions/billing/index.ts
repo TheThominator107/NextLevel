@@ -39,6 +39,14 @@ class Oops extends Error {}
 // person: a Stripe customer that has had a subscription before doesn't get it again.
 const OFFER_ENDS = Date.parse("2027-04-01T00:00:00-04:00");
 const OFFER_MONTHS = 1;
+// Club Unlimited (30+ teams): the first three months free instead, once per admin, also when an admin
+// who already pays per team switches the club onto it
+const CLUB30_MONTHS = 3;
+async function club30OfferOpen(customer: string): Promise<boolean> {
+  if (Date.now() >= OFFER_ENDS) return false;
+  const l = await stripe.subscriptions.list({ customer, status: "all", limit: 100 });
+  return !l.data.some((x) => x.metadata?.club_plan === "t50");
+}
 function monthsFromNow(n: number): number {
   const d = new Date(); d.setUTCMonth(d.getUTCMonth() + n); return Math.floor(d.getTime() / 1000);
 }
@@ -307,9 +315,12 @@ Deno.serve(async (req) => {
         await db.from("clubs").update({ plan: tier, club_payer: w.member.id }).eq("id", w.club.id);
         await takeOver(w.club.id, w.member.id);
         const item = mine.items.data[0];
+        const mineCustomer = typeof mine.customer === "string" ? mine.customer : mine.customer.id;
+        const free30 = tier === "t50" && await club30OfferOpen(mineCustomer);
         const updated = await stripe.subscriptions.update(mine.id, {
           items: [{ id: item.id, price: await priceFor(tier, interval), quantity: Math.max(n, CATALOG[tier].min) }],
           proration_behavior: "create_prorations", cancel_at_period_end: false, metadata: { ...mine.metadata, club_plan: tier },
+          ...(free30 ? { trial_end: monthsFromNow(CLUB30_MONTHS) } : {}),
         });
         await applySub(updated);
         return reply({ ok: true });
@@ -321,6 +332,7 @@ Deno.serve(async (req) => {
       let trialEnd = 0;
       if (w.club.trial_ends_at) trialEnd = Math.floor(new Date(w.club.trial_ends_at).getTime() / 1000);
       if (Date.now() < OFFER_ENDS && !(await hadPlanBefore(customer))) trialEnd = Math.max(trialEnd, monthsFromNow(OFFER_MONTHS));
+      if (tier === "t50" && await club30OfferOpen(customer)) trialEnd = Math.max(trialEnd, monthsFromNow(CLUB30_MONTHS));
       if (trialEnd > Math.floor(Date.now() / 1000) + 49 * 3600) {
         subscription_data.trial_end = trialEnd;
         subscription_data.trial_settings = { end_behavior: { missing_payment_method: "cancel" } };

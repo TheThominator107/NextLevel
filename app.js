@@ -2745,6 +2745,7 @@ function clubPlanCard(k, staff){
   return `<div class="card plan${cur ? " featured" : ""}">
     <div class="row between"><span class="pill plain">${k === "team" ? "Any number of teams" : `From ${P.min} teams`}</span>${cur ? `<span class="pill good">✓ ${k === "team" ? "Your club" : "Your plan"}</span>` : ""}</div>
     <h2>${P.name}</h2>
+    ${k === "t50" && offerOn() ? `<span class="pill good" style="align-self:flex-start">First 3 months free through March 31</span>` : ""}
     <div class="price-row"><span class="price">${money(teamRate(k, yr))}</span> <span class="muted">per team / month</span></div>
     <p class="small muted bill-how">${yr ? `${money(P.year)} per team, paid in full yearly · save 10%` : "Billed monthly"}</p>
     ${k === "team" ? `<p class="small">Paid by each team's coach or the club admin.</p>` : `<p class="per-team">Save <b>${Math.round((1 - P.price / PLANS[0].price) * 100)}%</b> per team <span class="muted">vs. Team</span></p><p class="small">Every team on the club admin's account, billed for at least ${P.min} teams.</p>`}
@@ -7072,7 +7073,8 @@ ACTS.homeDrills = () => { S.sessTab = "plan"; ACTS.go({view:"sessions"}); };
    Stripe's webhook turns paid access on and off (database update 031). Clubs get a 30-day
    trial; an unpaid club is read-only. Prices: monthly, or yearly (clubs save 10%, Full Access $44.99 a year). */
 const LIVE_BILL = ["active", "trialing", "past_due"];
-/* launch offer (the billing function gives it): plans started by March 31, 2027 get the first month free */
+/* launch offer (the billing function gives it): plans started by March 31, 2027 get the first month free;
+   Club Unlimited gets the first 3 months free, also when a club switches onto it */
 const OFFER_ENDS = Date.parse("2027-04-01T00:00:00-04:00");
 const offerOn = () => Date.now() < OFFER_ENDS;
 /* shown next to every way to buy: auto-renewal and refunds, said up front */
@@ -7082,7 +7084,7 @@ function renewNote(){
 function buyNotes(){ return offerNote() + renewNote(); }
 function offerNote(){
   if(!offerOn()) return "";
-  return `<div class="banner offer-note" role="note"><span><b>Through March 31: your first month is free.</b> Add a card at checkout. You won't be charged until your free month ends, and if you cancel before then you pay nothing. For new plans; one offer per club or family.</span></div>`;
+  return `<div class="banner offer-note" role="note"><span><b>Through March 31: your first month is free${S.uid && !isStaff() ? "" : " (the first 3 months on Club Unlimited)"}.</b> Add a card at checkout. You won't be charged until your free time ends, and if you cancel before then you pay nothing. For new plans; one offer per club or family.</span></div>`;
 }
 const FULL_YEAR = 44.99;
 /* every price is shown per month */
@@ -7185,6 +7187,7 @@ ACTS.consolidate = ds => {
     ${intervalToggle()}
     <p>All ${n} teams on one subscription in your name: <b>${yr ? `${money(P.year)} per team a year (${money(Math.round(billed * P.year * 100) / 100)} a year)` : `${money(P.price)} per team a month (${money(Math.round(billed * P.price * 100) / 100)} a month)`}</b>${billed > n ? `, billed for ${P.min} teams, the plan's minimum` : ""}.</p>
     ${others.length ? `<p>${esc(others.join(", "))} ${others.length === 1 ? "pays" : "pay"} for some teams now. ${others.length === 1 ? "That subscription ends" : "Those subscriptions end"} when you switch, and Stripe credits any unused paid time to ${others.length === 1 ? "their" : "each coach's"} Stripe account.</p>` : ""}
+    ${k === "t50" && offerOn() ? `<p><b>The first 3 months are free.</b> Nothing is charged until they end${mySubLive() ? "; Stripe credits any unused time you've already paid for" : ""}. One offer per club admin, through March 31.</p>` : ""}
     <p class="small muted">You can manage or cancel it any time in Settings > Billing.</p>
     <div class="row"><button class="btn primary" data-act="consolidateGo" data-id="${k}">${mySubLive() ? `Switch to ${esc(P.name)}` : "Continue to secure checkout"}</button><button class="btn" data-act="close">Cancel</button></div>`);
 };
@@ -7230,12 +7233,13 @@ function clubPlanOffer(){
   const n = (S.teams || []).length, c = S.club || {}, onPlan = c.clubPayer === S.uid && ["t20", "t50"].includes(c.plan) && mySubLive();
   if(NO_PRICES) return "";
   if(onPlan) return `<div class="card stack"><h2>Club plan: ${esc(planName(c.plan))}</h2><p>You pay for every team at ${money(planOf(c.plan).price)} per team a month.${c.plan === "t20" && n >= 30 ? "" : ""}</p>
-    ${c.plan === "t20" && n >= 30 ? `<p><b>Your club has ${n} teams.</b> Club Unlimited is ${money(planOf("t50").price)} per team.</p><div><button class="btn primary" data-act="consolidate" data-id="t50">Switch to Club Unlimited</button></div>` : ""}</div>`;
+    ${c.plan === "t20" && n >= 30 ? `<p><b>Your club has ${n} teams.</b> Club Unlimited is ${money(planOf("t50").price)} per team.</p>${offerOn() ? `<p class="small"><b>The first 3 months on Club Unlimited are free</b> when you switch by March 31.</p>` : ""}<div><button class="btn primary" data-act="consolidate" data-id="t50">Switch to Club Unlimited</button></div>` : ""}</div>`;
   const k = n >= 30 ? "t50" : n >= 10 ? "t20" : "", save = P => Math.round((1 - P.price / planOf("team").price) * 100);
   if(!k) return `<div class="card stack"><h2>Club plans</h2><p>At <b>10 teams</b> your club can switch to Club Limited: ${money(planOf("t20").price)} per team a month (save ${save(planOf("t20"))}%), with every team on your account. At 30 teams, Club Unlimited is ${money(planOf("t50").price)} per team.</p><p class="small muted">Your club has ${n} team${n === 1 ? "" : "s"}. We'll email you when you get there.</p></div>`;
   const P = planOf(k);
   return `<div class="card stack bill-offer"><h2>Your club qualifies for ${esc(P.name)}</h2>
     <p><b>${n} teams</b>: switch to ${money(P.price)} per team a month instead of ${money(planOf("team").price)} (save ${save(P)}%).</p>
+    ${k === "t50" && offerOn() ? `<p class="small"><b>The first 3 months are free</b> when you switch by March 31.</p>` : ""}
     <p class="small muted">Every team moves onto one subscription in your name, and your coaches' own team subscriptions end. Nothing changes until you choose to.</p>
     <div><button class="btn primary" data-act="consolidate" data-id="${k}">Switch to ${esc(P.name)}</button></div></div>`;
 }

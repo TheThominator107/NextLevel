@@ -7401,10 +7401,18 @@
 "9828": "🔒 Not paid · read-only",
 "9829": "🔒 {0} comes with Full Access",
 "9830": "(through March 31). Add a card now; nothing is charged until it ends.",
-"9831": "Add a card at checkout. You won't be charged until your free month ends, and if you cancel before then you pay nothing. For new plans; one offer per club or family.",
 "9832": "First month free",
 "9833": "If your plan starts with a free trial, such as 1 month free, you won't be charged during the trial. When the trial ends, the plan turns into a paid subscription and your card is charged, unless you cancel before the trial ends.",
 "9834": "Start 1 month free",
-"9835": "Through March 31: your first month is free.",
-"9836": "Your first month is free"
+"9836": "Your first month is free",
+"9837": "(the first 3 months on Club Unlimited)",
+"9838": "; Stripe credits any unused time you've already paid for",
+"9839": "Add a card at checkout. You won't be charged until your free time ends, and if you cancel before then you pay nothing. For new plans; one offer per club or family.",
+"9840": "First 3 months free through March 31",
+"9841": "Nothing is charged until they end{0}. One offer per club admin, through March 31.",
+"9842": "The first 3 months are free",
+"9843": "The first 3 months are free.",
+"9844": "The first 3 months on Club Unlimited are free",
+"9845": "Through March 31: your first month is free{0}.",
+"9846": "when you switch by March 31."
 }
