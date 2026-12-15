@@ -34,11 +34,11 @@ const cors = {
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 class Oops extends Error {}
 
-// Launch offer: a plan started by March 31, 2027 (New York time) gets its first three months free.
-// Checkout still takes a card, but nothing is charged until the free months end. One offer per
+// Launch offer: a plan started by March 31, 2027 (New York time) gets its first month free.
+// Checkout still takes a card, but nothing is charged until the free month ends. One offer per
 // person: a Stripe customer that has had a subscription before doesn't get it again.
 const OFFER_ENDS = Date.parse("2027-04-01T00:00:00-04:00");
-const OFFER_MONTHS = 3;
+const OFFER_MONTHS = 1;
 function monthsFromNow(n: number): number {
   const d = new Date(); d.setUTCMonth(d.getUTCMonth() + n); return Math.floor(d.getTime() / 1000);
 }
@@ -274,7 +274,7 @@ Deno.serve(async (req) => {
       const meta = { kind: "payer", member_id: w.member.id, club_id: w.club.id };
       const subscription_data: Stripe.Checkout.SessionCreateParams.SubscriptionData = { metadata: meta };
       const customer = await memberCustomer(w.member, w.email);
-      // nothing is charged until the free time ends: the club's free trial, or the launch offer's three months
+      // nothing is charged until the free time ends: the club's free trial, or the launch offer's free month
       let trialEnd = 0;
       if (w.club.trial_ends_at) trialEnd = Math.floor(new Date(w.club.trial_ends_at).getTime() / 1000);
       if (Date.now() < OFFER_ENDS && !(await hadPlanBefore(customer))) trialEnd = Math.max(trialEnd, monthsFromNow(OFFER_MONTHS));

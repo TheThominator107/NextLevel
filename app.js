@@ -2707,7 +2707,7 @@ function famPlansView(){
       ${fullPrice()}
       <p class="small">Everything in Free, plus:</p>
       <ul class="ticks">${FULL_ACCESS_LI}</ul>
-      <div style="margin-top:auto">${free ? `<button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${offerOn() ? "Start 3 months free" : S.billInt === "year" ? `Get Full Access: ${money(fullPerMonth(true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button>` : ""}</div>
+      <div style="margin-top:auto">${free ? `<button class="btn primary" data-act="checkout" data-kind="family" data-plan="full">${offerOn() ? "Start 1 month free" : S.billInt === "year" ? `Get Full Access: ${money(fullPerMonth(true))} / month, billed yearly` : `Get Full Access for ${PRICES.family} / month`}</button>` : ""}</div>
     </div>
   </div></div>
   <p class="small muted">Secure payment with Stripe; cancel any time.</p>
@@ -4797,7 +4797,7 @@ function legalPage(kind){
     P("Acceptable use", "Don't use NextPass to:", L("harass, bully or embarrass anyone, especially a child;", "contact a player other than through their family, or ask a minor to move a conversation elsewhere;", "pretend to be someone you're not, or claim a role or organization you don't have;", "copy, scrape or collect other people's information;", "upload anything you don't have the right to share, or anything unlawful or sexual;", "try to break, overload or get around the security of the service."), "We can remove content or suspend accounts that break these rules, and report concerns about a child's safety to the authorities."),
     P("Plans and payment", `Prices are shown on our <a href="/pricing">Pricing page</a>. Paid plans are subscriptions, billed monthly or yearly in advance to the card you add at checkout. Payments are handled securely by Stripe. We'll always tell you the price and get your agreement before you're charged. College coach and approved scout accounts are free.`),
     P("Automatic renewal", `Every paid plan renews automatically at the end of each billing period (each month or each year) and your card is charged for the next period, unless you cancel before your renewal date. Your renewal date is shown on your billing page and in Manage billing. If a price changes, we'll tell you before the new price applies, and it starts at your next renewal.`),
-    P("Free trials", `If your plan starts with a free trial, such as 3 months free, you won't be charged during the trial. When the trial ends, the plan turns into a paid subscription and your card is charged, unless you cancel before the trial ends.`),
+    P("Free trials", `If your plan starts with a free trial, such as 1 month free, you won't be charged during the trial. When the trial ends, the plan turns into a paid subscription and your card is charged, unless you cancel before the trial ends.`),
     P("Cancelling", `You can cancel any time in <b>Manage billing</b>. Cancelling stops the next renewal: you keep your plan until the end of the period you've already paid for, and you won't be charged again.`),
     P("Refunds", `All payments are non-refundable. We don't give refunds or credits for partial billing periods, unused time, or a plan you cancel or stop using partway through a period. When a club adds teams or changes plans partway through a period, the difference for the rest of that period goes on the next bill; if a change lowers the price, the difference is credited toward future bills, not paid back. This doesn't limit any right to a refund that the law gives you.`),
     P("Recruiting", `${APP_NAME} helps families share information with college coaches, scouts and clubs. We don't act as an agent, we don't guarantee any offer, and we're not responsible for decisions made by schools, clubs or scouts. College coaches are responsible for following the recruiting rules that apply to them.`),
@@ -4969,7 +4969,7 @@ function comingSoonView(){
       <p class="cs-kicker">${APP_NAME} Soccer</p>
       <h1 id="cs-h" class="cs-h">Coming soon</h1>
       <p class="cs-sub">Coach reviews, home drills, session plans and recruiting for youth soccer, all in one place.</p>
-      <div class="cs-trial"><span>Free trial</span><strong>First 3 months free</strong></div>
+      <div class="cs-trial"><span>Free trial</span><strong>First month free</strong></div>
       ${done ? `<div class="cs-done" role="status" tabindex="-1" id="cs-done"><strong>You're on the list.</strong> We'll email <b>${esc(done)}</b> when ${APP_NAME} opens.</div>`
       : `<form class="cs-form" data-form="waitlist" novalidate>
         <h2 class="cs-fh">Be first to know when we launch</h2>
@@ -7072,7 +7072,7 @@ ACTS.homeDrills = () => { S.sessTab = "plan"; ACTS.go({view:"sessions"}); };
    Stripe's webhook turns paid access on and off (database update 031). Clubs get a 30-day
    trial; an unpaid club is read-only. Prices: monthly, or yearly (clubs save 10%, Full Access $44.99 a year). */
 const LIVE_BILL = ["active", "trialing", "past_due"];
-/* launch offer (the billing function gives it): plans started by March 31, 2027 get the first 3 months free */
+/* launch offer (the billing function gives it): plans started by March 31, 2027 get the first month free */
 const OFFER_ENDS = Date.parse("2027-04-01T00:00:00-04:00");
 const offerOn = () => Date.now() < OFFER_ENDS;
 /* shown next to every way to buy: auto-renewal and refunds, said up front */
@@ -7082,7 +7082,7 @@ function renewNote(){
 function buyNotes(){ return offerNote() + renewNote(); }
 function offerNote(){
   if(!offerOn()) return "";
-  return `<div class="banner offer-note" role="note"><span><b>Through March 31: your first 3 months are free.</b> Add a card at checkout. You won't be charged until your 3 free months end, and if you cancel before then you pay nothing. For new plans; one offer per club or family.</span></div>`;
+  return `<div class="banner offer-note" role="note"><span><b>Through March 31: your first month is free.</b> Add a card at checkout. You won't be charged until your free month ends, and if you cancel before then you pay nothing. For new plans; one offer per club or family.</span></div>`;
 }
 const FULL_YEAR = 44.99;
 /* every price is shown per month */
@@ -7153,7 +7153,7 @@ ACTS.payTeam = ds => {
   openModal(`<h2>Pay for ${esc(names)}</h2>
     ${intervalToggle()}
     <p class="pay-price"><b>${yrPrice("team", yr)}</b>${n > 1 ? ` · ${n} teams` : ""}</p>
-    ${offerOn() ? `<p class="small"><b>Your first 3 months are free</b> (through March 31). Add a card now; nothing is charged until they end.</p>` : free ? `<p class="small">Nothing is charged until your club's free trial ends on ${billDate(free)}.</p>` : ""}
+    ${offerOn() ? `<p class="small"><b>Your first month is free</b> (through March 31). Add a card now; nothing is charged until it ends.</p>` : free ? `<p class="small">Nothing is charged until your club's free trial ends on ${billDate(free)}.</p>` : ""}
     <p class="small muted">It's billed to you, with your card, and renews until you cancel in Settings > Billing. Payments are non-refundable (<a href="/terms">Terms</a>).</p>
     <div class="row"><button class="btn primary" data-act="payTeamGo" data-ids="${esc(ids.join(","))}">Continue to secure checkout</button><button class="btn" data-act="close">Cancel</button></div>`);
 };
