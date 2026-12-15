@@ -1,0 +1,12 @@
+# files in the repository that aren't part of the website
+.git
+.gitignore
+.assetsignore
+wrangler.jsonc
+README.md
+codemagic.yaml
+supabase
+tools
+mobile
+node_modules
+.wrangler

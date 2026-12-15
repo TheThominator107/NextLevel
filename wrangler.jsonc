@@ -1,0 +1,10 @@
+{
+  // NextPass website on Cloudflare Workers (static files only, deployed by Workers Builds on every push)
+  "name": "nextlevelsoccer",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": ".",
+    // every page address (/pricing, /terms, /drills/...) opens the app, which shows the right page
+    "not_found_handling": "single-page-application"
+  }
+}

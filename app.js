@@ -282,10 +282,17 @@ if(NO_PRICES) document.documentElement.classList.add("no-prices");
 /* checkout and the billing portal open in Safari from the iPhone app: pick up the new plan on the way back */
 let payAway = false;
 const goPay = url => { if(IN_APP) payAway = true; location.href = url; };
+function payReturn(){
+  try { if(document.getElementById("modal").innerHTML) closeModal(); } catch(_){}
+  document.querySelectorAll("button[data-label]").forEach(b => { b.disabled = false; b.textContent = b.dataset.label; delete b.dataset.label; });
+}
 document.addEventListener("visibilitychange", () => {
   if(document.hidden || !payAway || !S.me) return; payAway = false;
+  payReturn();
   if(isStaff()) billSync(); else loadMe().then(render).catch(() => {});
 });
+/* the browser's Back button from Stripe can bring back this page exactly as it was left */
+window.addEventListener("pageshow", e => { if(e.persisted){ payReturn(); try { render(); } catch(_){} } });
 /* invite links: coaches get #coach-join-<club code>, families get #team-<team id> */
 const coachInviteUrl = team => APP_URL + "#coach-join-" + S.club.code + (team ? "-" + team.id : "");
 /* a team holds at most 25 players and 3 coaches (update 051 checks it too) */
@@ -2860,6 +2867,7 @@ function settingsView(){
 /* ---------- modals ---------- */
 let modalReturn = null;
 function openModal(html){
+  S.reModal = null;   /* a window that has a Monthly / Yearly switch sets this again right after opening */
   const m = document.getElementById("modal"), wasOpen = !!m.innerHTML;
   if(!wasOpen) modalReturn = document.activeElement;
   m.innerHTML = `<div class="backdrop" data-act="closeBg"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${html}<button type="button" class="m-close" data-act="close" aria-label="Close">×</button></div></div>`;
@@ -2869,7 +2877,7 @@ function openModal(html){
   if(f) f.focus();
 }
 function closeModal(){
-  document.getElementById("modal").innerHTML = "";
+  document.getElementById("modal").innerHTML = ""; S.reModal = null;
   if(S.colorPreview){ S.colorPreview = null; applyClubColors(themeClub()); }
   const app = document.getElementById("app"); if(app) app.inert = false;
   const r = modalReturn; modalReturn = null;
@@ -7158,6 +7166,7 @@ ACTS.payTeam = ds => {
     ${offerOn() ? `<p class="small"><b>Your first month is free</b> (through March 31). Add a card now; nothing is charged until it ends.</p>` : free ? `<p class="small">Nothing is charged until your club's free trial ends on ${billDate(free)}.</p>` : ""}
     <p class="small muted">It's billed to you, with your card, and renews until you cancel in Settings > Billing. Payments are non-refundable (<a href="/terms">Terms</a>).</p>
     <div class="row"><button class="btn primary" data-act="payTeamGo" data-ids="${esc(ids.join(","))}">Continue to secure checkout</button><button class="btn" data-act="close">Cancel</button></div>`);
+  S.reModal = () => ACTS.payTeam(ds);
 };
 ACTS.payTeamGo = async (ds, el) => {
   if(el){ el.disabled = true; el.dataset.label = el.textContent; el.textContent = "One moment…"; }
@@ -7190,6 +7199,7 @@ ACTS.consolidate = ds => {
     ${k === "t50" && offerOn() ? `<p><b>The first 3 months are free.</b> Nothing is charged until they end${mySubLive() ? "; Stripe credits any unused time you've already paid for" : ""}. One offer per club admin, through March 31.</p>` : ""}
     <p class="small muted">You can manage or cancel it any time in Settings > Billing.</p>
     <div class="row"><button class="btn primary" data-act="consolidateGo" data-id="${k}">${mySubLive() ? `Switch to ${esc(P.name)}` : "Continue to secure checkout"}</button><button class="btn" data-act="close">Cancel</button></div>`);
+  S.reModal = () => ACTS.consolidate(ds);
 };
 ACTS.consolidateGo = async (ds, el) => {
   if(el){ el.disabled = true; }
@@ -7378,7 +7388,13 @@ async function billing(body){
   if(data && data.error) throw Object.assign(new Error(data.error), {userMessage:data.error});
   return data || {};
 }
-ACTS.billInt = ds => { S.billInt = ds.id === "year" ? "year" : "month"; S.billIntPicked = true; render(); const b = document.querySelector(`[data-act="billInt"][data-id="${S.billInt}"]`); if(b) b.focus(); };
+ACTS.billInt = ds => {
+  S.billInt = ds.id === "year" ? "year" : "month"; S.billIntPicked = true;
+  const inModal = S.reModal && document.getElementById("modal").innerHTML;
+  render();
+  if(inModal) S.reModal();
+  const b = document.querySelector(`${inModal ? "#modal " : ""}[data-act="billInt"][data-id="${S.billInt}"]`); if(b) b.focus();
+};
 ACTS.checkout = async (ds, el) => {
   if(el){ el.disabled = true; el.dataset.label = el.textContent; el.textContent = "Opening secure checkout…"; }
   try { const r = await billing({action:"checkout", kind:ds.kind, plan:ds.plan, interval:S.billInt === "year" ? "year" : "month"}); if(r.url) goPay(r.url); }
