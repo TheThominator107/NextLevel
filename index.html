@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="90">
+<html lang="en" data-i18nv="91">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2111,6 +2111,12 @@ html .toast.err{background:var(--bad);color:#1a0b08;border-color:transparent}
 .hdrill .d-play svg{margin-left:3px}
 .hdrill .d-video-note{position:relative;font-size:.85rem;font-weight:600;color:#c9d4e6;letter-spacing:.01em}
 @media print{.hdrill .d-video{display:none}}
+.hdrill .d-video.has-v,.hdrill .d-video.is-locked{background:#35ad51}
+.hdrill .d-video.has-v::before,.hdrill .d-video.is-locked::before{display:none}
+.hdrill .d-video video,.hdrill .d-video img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hdrill .d-video.is-locked img{filter:blur(3px) brightness(.62);transform:scale(1.04)}
+.hdrill .d-lock{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px}
+.d-modal-v{margin:4px 0 8px}.d-modal-v .d-video{margin:0}
 /* printing (session plans, tactics, references): back to dark ink on white paper */
 @media print{
   :root:root, html.club-bg:root:root{--ink:#14213a;--paper:#ffffff;--surface:#ffffff;--line:#d3dbe6;--muted:#475467;--card-muted:#475467;--chip:#eef2f7;--c-surface:#ffffff;--c-ink:#14213a;--c-muted:#475467;--c-line:#d3dbe6;--on-paper:#14213a;--on-paper-muted:#475467;color-scheme:light}

@@ -6800,7 +6800,6 @@
 "9195": "p,div,ul,ol,table,button,input,select,textarea,details,svg,img,canvas",
 "9196": "resize",
 "9197": "rgba(0, 0, 0, 0)",
-"9198": "Video coming soon",
 "9199": ". Cancelling stops the next renewal: you keep your plan until the end of the period you've already paid for, and you won't be charged again.",
 "9200": "All payments are non-refundable. We don't give refunds or credits for partial billing periods, unused time, or a plan you cancel or stop using partway through a period. When a club adds teams or changes plans partway through a period, the difference for the rest of that period goes on the next bill; if a change lowers the price, the difference is credited toward future bills, not paid back. This doesn't limit any right to a refund that the law gives you.",
 "9201": "Automatic renewal",
@@ -7414,5 +7413,9 @@
 "9843": "The first 3 months are free.",
 "9844": "The first 3 months on Club Unlimited are free",
 "9845": "Through March 31: your first month is free{0}.",
-"9846": "when you switch by March 31."
+"9846": "when you switch by March 31.",
+"9847": "Unlock the video",
+"9848": "Video: {0}",
+"9849": "pageshow",
+"9850": "🔒 Video not included"
 }

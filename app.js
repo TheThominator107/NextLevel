@@ -1326,12 +1326,16 @@ function drillHowBtn(d){
   if(NO_PRICES) return `<span class="small muted">🔒 Steps not included</span>`;
   return S.uid ? `<button type="button" class="btn sm unlock-btn" data-act="unlock" aria-label="Unlock the steps for ${esc(d.title)}"><span aria-hidden="true">🔓</span> Unlock steps</button>` : `<a class="btn sm" href="/pricing" aria-label="Unlock the steps for ${esc(d.title)}">🔒 Unlock steps</a>`;
 }
-/* video spot on every home drill: a play button and a note until the clips are ready */
-function drillVideo(){
-  return `<div class="d-video">
-    <span class="d-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-    <span class="d-video-note">Video coming soon</span>
-  </div>`;
+/* the animated clip of a home drill (club drills have none). Locked like the steps: free samples play for everyone */
+const DRILL_VIDEO = new Set(BUILTIN_DRILLS.map(d => d.id));
+function drillVideo(d){
+  if(!d || !DRILL_VIDEO.has(d.id)) return "";
+  const base = `/drills/v/${LANG === "es" ? "es/" : ""}${d.id}`;
+  if(stepsLocked() && !d.free){
+    const unlock = unlockBtn("btn sm", "Unlock the video") || `<span class="d-video-note">🔒 Video not included</span>`;
+    return `<div class="d-video is-locked"><img src="${base}.jpg" alt="" loading="lazy" decoding="async"><div class="d-lock">${unlock}</div></div>`;
+  }
+  return `<div class="d-video has-v"><video src="${base}.mp4" poster="${base}.jpg" preload="none" controls loop muted playsinline aria-label="Video: ${esc(d.title)}"></video></div>`;
 }
 function drillCard(d, opts={}){
   const a = opts.assignment;
@@ -1355,7 +1359,7 @@ function drillCard(d, opts={}){
   const tags = [d.free && stepsLocked() ? '<span class="pill good">Free sample</span>' : "", a && byFamily(a) ? '<span class="pill good">Added by you</span>' : "",
     d.feet ? `<span class="pill plain" title="${d.feet === "sides" ? "Work to your left and your right equally, and kick with both feet." : "Do every set with your strong foot, then repeat it with your weak foot."}">${d.feet === "sides" ? "Both sides" : "Both feet"}</span>` : ""].filter(Boolean).join("");
   return `<article class="drill hdrill">
-    ${drillVideo()}
+    ${drillVideo(d)}
     <div class="d-top"><h3 class="d-clamp2">${esc(d.title)}</h3>${lv ? `<span class="d-lvl"><i class="lvl-dot lvl-${esc(String(lv).toLowerCase())}" aria-hidden="true"></i>${esc(lv)}</span>` : ""}</div>
     <div class="dmeta">${[d.category, d.minutes ? d.minutes + " min" : "", d.equipment].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("<span aria-hidden=\"true\"> · </span>")}</div>
     ${d.goal ? `<p class="dgoal d-clamp3">${esc(d.goal)}</p>` : ""}
@@ -6870,6 +6874,7 @@ MODALS.drillHow = ds => {
     <div class="dmeta">${[d.category, d.minutes ? d.minutes + " min" : "", d.equipment, levelOf(d)].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("<span aria-hidden=\"true\"> · </span>")}</div>
     ${d.goal ? `<p>${esc(d.goal)}</p>` : ""}
     ${d.feet ? `<p class="feet-line small">${d.feet === "sides" ? "<b>Both sides:</b> work to your left and your right equally, and kick with both feet." : "<b>Both feet:</b> do every set with your strong foot, then repeat it with your weak foot."}</p>` : ""}
+    <div class="hdrill d-modal-v">${drillVideo(d)}</div>
     <div class="drill-how-m">${drillStepsHtml(d, {open:true})}</div>
     <div class="row"><button class="btn" data-act="close">Close</button></div>`;
 };
