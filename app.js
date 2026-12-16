@@ -1328,14 +1328,15 @@ function drillHowBtn(d){
 }
 /* the animated clip of a home drill (club drills have none). Locked like the steps: free samples play for everyone */
 const DRILL_VIDEO = new Set(BUILTIN_DRILLS.map(d => d.id));
+const DRILL_VIDEO_V = 2;   // bump when the clips are re-rendered, so browsers fetch the new ones
 function drillVideo(d){
   if(!d || !DRILL_VIDEO.has(d.id)) return "";
   const base = `/drills/v/${LANG === "es" ? "es/" : ""}${d.id}`;
   if(stepsLocked() && !d.free){
     const unlock = unlockBtn("btn sm", "Unlock the video") || `<span class="d-video-note">🔒 Video not included</span>`;
-    return `<div class="d-video is-locked"><img src="${base}.jpg" alt="" loading="lazy" decoding="async"><div class="d-lock">${unlock}</div></div>`;
+    return `<div class="d-video is-locked"><img src="${base}.jpg?v=${DRILL_VIDEO_V}" alt="" loading="lazy" decoding="async"><div class="d-lock">${unlock}</div></div>`;
   }
-  return `<div class="d-video has-v"><video src="${base}.mp4" poster="${base}.jpg" preload="none" controls loop muted playsinline aria-label="Video: ${esc(d.title)}"></video></div>`;
+  return `<div class="d-video has-v"><video src="${base}.mp4?v=${DRILL_VIDEO_V}" poster="${base}.jpg?v=${DRILL_VIDEO_V}" preload="none" controls loop muted playsinline aria-label="Video: ${esc(d.title)}"></video></div>`;
 }
 function drillCard(d, opts={}){
   const a = opts.assignment;
