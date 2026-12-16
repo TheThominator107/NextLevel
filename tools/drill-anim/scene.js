@@ -21,6 +21,7 @@ function ballPos(spec, t, ctx){
   for(const L of BL){ if(t >= L.t0 && t <= L.t1){ cur = L; break; } if(t > L.t1) cur = L; }
   if(!cur) cur = BL[0];
   if(cur.kind === "held" && t >= cur.t0 && t <= cur.t1 && ctx) return {p: ctx.fr.toW(spec.held(t)), held: true};
+  if(cur.kind !== "held" && spec._cones && spec._cones.length){ const r = legAt(cur, t); return {p: r && r.y < 70 ? avoidCones(r, spec._cones, 54, cur) : r, held: false, leg: cur}; }
   if(cur.kind === "held" && t > cur.t1 && ctx && cur.to == null) return {p: ctx.fr.toW(spec.held(cur.t1)), held: true};
   return {p: legAt(cur, t), held: false, leg: cur};
 }
@@ -93,10 +94,12 @@ const CAM0 = {yaw: 50, pitch: 15, S: 1.18, t: V(30, 170, 0), anchor: [V(10, 0, 0
 function scene(spec, t){
   if(!spec._legs) spec._legs = spec.ball ? spec.ball : [{t0: 0, t1: 1e9, kind: "at", to: V(1e5, -500, 0)}];
   if(!spec.contacts) spec.contacts = [];
+  if(!spec._cones){ if(!CAM) setCam(CAM0); const pr = typeof spec.props === "function" ? spec.props(0, null) : spec.props || []; spec._cones = spec.noAvoid ? [] : pr.filter(i => i && i.cx != null).map(i => ({cx: i.cx, cz: i.cz})); }
   // where the player is
   let root, yaw, g = null, speed = 0;
   if(spec.path){ const m = mover(spec.path, t, Object.assign({yaw: spec.yaw ? spec.yaw(t) : undefined}, spec.gait || {})); root = m.root; yaw = m.yaw; g = spec.gait === false && !(spec.runAfter && t > spec.runAfter) ? null : m.g; speed = m.speed; }
   else { root = spec.root ? spec.root(t) : V(0, 0, 0); yaw = spec.yaw ? spec.yaw(t) : 0; }
+  if(spec.path && spec._cones.length && !spec.noAvoidRoot) root = avoidCones(root, spec._cones, 50);
   const body = Object.assign({}, spec.body ? spec.body(t, {speed, g, root, yaw}) : {});
   if(g){ body.drop = (body.drop || 0) + (g.bob || 0) + 4; body.lean = (body.lean != null ? body.lean : 0) + g.lean; }
   if(body.yaw != null) yaw = yaw + body.yaw;
@@ -137,9 +140,20 @@ function scene(spec, t){
     if(best) over += card(best.k.card || best.k.surf, best.k.foot === "L");
   }
   if(spec.over) over += spec.over(t, ctx);
-  return compose(items, over);
+  LAST_OVER = over; window.__last = {ball: projW(B), root: projW(root), by: B.y, held: bp.held};
+  return compose(items, RENDER_MODE === "bare" ? "" : over);
 }
 const L_t = L => L.t1;
+/* push a point smoothly out of a ring round each cone (ball or player), keeping it on the side it was already on */
+function avoidCones(p, list, R0, leg){
+  let q = V(p.x, p.y, p.z);
+  for(const c of list){ const dx = q.x - c.cx, dz = q.z - c.cz, d = Math.hypot(dx, dz), lim = 1.6 * R0;
+    if(d >= lim) continue;
+    let ux, uz; if(d > 0.5){ ux = dx / d; uz = dz / d; } else { const v = leg && leg.to && leg.from ? vnorm(V(leg.to.x - leg.from.x, 0, leg.to.z - leg.from.z)) : V(1, 0, 0); ux = -v.z; uz = v.x; }
+    const nd = R0 + Math.pow(d / lim, 2) * (lim - R0);
+    q = V(c.cx + ux * nd, q.y, c.cz + uz * nd); }
+  return q;
+}
 
 /* a run of touches: steps [{t, foot, surf, to, hold, roll, k:{...contact options}}]; the ball goes where each touch sends it */
 function chain(B0, steps, end = 99){
@@ -169,8 +183,12 @@ function camFollow(path, o = {}){
 function relW(path, yawF, t, l){ const r = path.at(t), y = yawF ? yawF(t) : headingOf(path, t); const c = Math.cos(rad(y)), s = Math.sin(rad(y)); return V(r.x + l.x * c - l.z * s, l.y, r.z + l.x * s + l.z * c); }
 /* dribbling: touches timed to the steps. segs [{t0, t1, foot: "R"|"L"|"RL", surf, lat, every}] plus manual events
    [{t, foot, surf, rel: V(local ball pos), hold, holdRel, k}] -> {ball, contacts} */
-function dribblePlan(path, yawF, segs, manual = [], extra = []){
+function dribblePlan(path, yawF, segs, manual = [], extra = [], opts = {}){
   const ev = [];
+  if(opts.finish !== false){ const tEnd = path.t1, lastSeg = Math.max(0, ...segs.map(g => g.t1)), lastMan = Math.max(0, ...manual.map(m => m.t + (m.hold || 0)));
+    if(Math.max(lastSeg, lastMan) > 0 && Math.max(lastSeg, lastMan) < tEnd + 1){
+      const foot = (segs[segs.length - 1] || {}).foot === "L" ? "L" : "R";
+      manual = manual.concat([{t: Math.max(Math.max(lastSeg, lastMan) + 0.25, tEnd - 0.2), foot, surf: "sole", B: relW(path, yawF, tEnd, V(64, BALL_R, foot === "R" ? -8 : 8)), hold: 9, k: {pitch: 12, pre: .22, post: .3, lift: 14}}]); } }
   for(const g of segs){
     let prev = path.phase(g.t0); const offs = g.foot === "RL" ? [["R", 0.9], ["L", 0.4]] : [[g.foot, g.foot === "R" ? 0.9 : 0.4]];
     let n = 0;
@@ -234,4 +252,17 @@ function headPt(o = {}){
   const Fh = vsub(vmul(b.F, Math.cos(t)), vmul(b.U, Math.sin(t))), Uh = vadd(vmul(b.U, Math.cos(t)), vmul(b.F, Math.sin(t)));
   const c = vadd(neck, vmul(Uh, HEAD_R + 6));
   return {c, fore: vadd(c, vmul(Fh, HEAD_R + BALL_R - 2), vmul(Uh, 10)), top: vadd(c, vmul(Uh, HEAD_R + BALL_R))};
+}
+
+/* every clip runs until the player has stopped and the ball is at rest, then holds a moment */
+function settleDurations(){
+  for(const [id, d] of Object.entries(DRILLS)){
+    const s = d.spec; if(!s || d.loop) continue;
+    let e = 0;
+    if(s.path){ for(let t = s.path.t1; t > s.path.t0; t -= 0.02){ const v = s.path.vel(t); if(Math.hypot(v.x, v.z) > 20){ e = t; break; } } }
+    for(const k of s.contacts || []) e = Math.max(e, k.t + ((k.hold || 0) < 5 ? (k.hold || 0) : 0) + (k.kick ? (k.kick.after || .55) : (k.post != null ? k.post : .16)));
+    for(const L of s.ball || []) if(L.kind !== "at" && L.kind !== "held" && L.t1 < 90 && !(L.from && L.to && vlen(vsub(L.from, L.to)) < 1)) e = Math.max(e, L.t1);
+    const need = Math.round((e + 0.8) * 10) / 10;
+    if(need > d.dur) d.dur = need;
+  }
 }

@@ -8,7 +8,7 @@ const L1 = 104, L2 = 100, ANK = 17;
 const TORSO = 150, UA = 76, FA = 70, HEAD_R = 33, BALL_R = 22;
 const HIP_H = L1 + L2 + ANK - 14;
 const YD = 70;                          // one yard on the ground (distances are squeezed so drills fit the frame)
-let LANG = "en";
+let LANG = "en", RENDER_MODE = "all", LAST_OVER = "";
 
 /* ------------------------------------------------------------------ math */
 const rad = d => d * Math.PI / 180;
@@ -388,7 +388,7 @@ function cone(x, z, col = CONE){
   const apex = V(x, 58, z), band = [];
   for(let i = 0; i < 20; i++){ const a = i / 20 * 2 * Math.PI; band.push(V(x + Math.cos(a) * 12, 24, z + Math.sin(a) * 12), V(x + Math.cos(a) * 9.5, 33, z + Math.sin(a) * 9.5)); }
   const base = []; for(let i = 0; i < 20; i++){ const a = i / 20 * 2 * Math.PI; base.push(V(x + Math.cos(a) * 24, 0, z + Math.sin(a) * 24), V(x + Math.cos(a) * 24, 5, z + Math.sin(a) * 24)); }
-  return {d: projW(V(x, 10, z)).d, s: poly(hull(base.map(projW)), CONE_D) + poly(hull(pts.concat([apex]).map(projW)), col) + poly(hull(band.map(projW)), "#ffffff", `opacity=".9"`),
+  return {cx: x, cz: z, d: projW(V(x, 10, z)).d, s: poly(hull(base.map(projW)), CONE_D) + poly(hull(pts.concat([apex]).map(projW)), col) + poly(hull(band.map(projW)), "#ffffff", `opacity=".9"`),
     sh: shadow(x + 6, z - 4, 24, 20, .18)};
 }
 /* a rebound net: base center `at` on the ground, facing direction yaw (toward the player), with optional target squares */
@@ -419,7 +419,7 @@ function netPoint(at, yaw, u, y){ const n = yawVec(yaw), tg = V(-n.z, 0, n.x); r
 /* ------------------------------------------------------------------ movement along a path */
 /* a path from keys [[t, V], ...]; mode "ease" (stops at each key), "lin", or "cr" (smooth through keys) */
 function mkPath(keys, mode = "ease"){
-  const f = mode === "lin" ? (t => lin(keys, t)) : mode === "cr" ? (t => curve(keys, t)) : (t => track(keys, t));
+  const f = mode === "lin" ? (t => lin(keys, t)) : mode === "cr" ? crEase(keys) : (t => track(keys, t));
   const t0 = keys[0][0], t1 = keys[keys.length - 1][0], dt = 1 / 240, n = Math.ceil((t1 - t0) / dt) + 1;
   const T = [], D = [], PS = [];
   let d = 0, prev = f(t0);
@@ -434,9 +434,23 @@ function mkPath(keys, mode = "ease"){
   const phase = t => { const i = idx(t), i0 = Math.floor(i); return lerp(PH[i0], PH[Math.min(n - 1, i0 + 1)], i - i0); };
   return {at, vel, dist, atDist, phase, t0, t1, total: D[n - 1]};
 }
+/* a smooth path through keys that starts from rest and comes to rest at the last key */
+function crEase(keys){
+  const n = keys.length; if(n < 3) return t => track(keys, t);
+  const tan = i => { const a = keys[Math.max(0, i - 1)], b = keys[Math.min(n - 1, i + 1)]; const k = (keys[i + 1 < n ? i + 1 : i][0] - keys[i - 1 >= 0 ? i - 1 : i][0]) || 1;
+    return V((b[1].x - a[1].x) / k, 0, (b[1].z - a[1].z) / k); };
+  const herm = (i, t) => { const [t0, p0] = keys[i], [t1, p1] = keys[i + 1], h = t1 - t0, u = clamp((t - t0) / h, 0, 1);
+    const m0 = i === 0 ? V(0, 0, 0) : vmul(tan(i), h), m1 = i + 1 === n - 1 ? V(0, 0, 0) : vmul(tan(i + 1), h);
+    const u2 = u * u, u3 = u2 * u;
+    return vadd(vmul(p0, 2 * u3 - 3 * u2 + 1), vmul(m0, u3 - 2 * u2 + u), vmul(p1, -2 * u3 + 3 * u2), vmul(m1, u3 - u2)); };
+  return t => { if(t <= keys[0][0]) return keys[0][1]; if(t >= keys[n - 1][0]) return keys[n - 1][1]; let i = 0; while(keys[i + 1][0] < t) i++; return herm(i, t); };
+}
 const strideFor = v => clamp(v / (2.2 + v / 420), 14, 170);
 /* facing that follows the direction of travel, holding the last heading while standing still */
 function headingOf(path, t, fallback = 0){
+  let sx = 0, sz = 0;
+  for(let i = -4; i <= 4; i++){ const v = path.vel(t + i * 0.04), w = 1 - Math.abs(i) / 5, sp = Math.hypot(v.x, v.z); if(sp > 25){ sx += v.x / sp * w; sz += v.z / sp * w; } }
+  if(Math.hypot(sx, sz) > 0.3) return Math.atan2(sz, sx) * 180 / Math.PI;
   for(let dt = 0; dt < 3; dt += 0.05){ for(const s of [t + dt, t - dt]){ const v = path.vel(s); if(Math.hypot(v.x, v.z) > 25) return yawOf(v); } }
   return fallback;
 }
@@ -477,11 +491,12 @@ const WORDS = {
 };
 const wd = k => WORDS[LANG][k] || k;
 function textW(s, size){ return s.length * size * 0.52; }
-function caption(title, cue, step){
+function caption(title, cue, step, part = "all"){
+  if(part === "head") cue = "";
   const tw = Math.max(200, textW(title, 40) * 0.9 + 52), cw = textW(cue || "", 22) + 64;
-  return `<g font-family="BS, sans-serif"><rect x="40" y="36" width="${f1(tw)}" height="64" rx="12" fill="#0b1320" opacity=".82"/>` +
+  return (part === "cue" ? "" : `<g font-family="BS, sans-serif"><rect x="40" y="36" width="${f1(tw)}" height="64" rx="12" fill="#0b1320" opacity=".82"/>` +
     `<text x="64" y="81" font-size="40" font-weight="700" fill="#fff" letter-spacing=".5">${esc(title)}</text></g>` +
-    `<g font-family="Inter, sans-serif"><text x="1240" y="72" text-anchor="end" font-size="22" font-weight="700" fill="#fff">Next<tspan fill="#0b1320">Pass</tspan></text></g>` +
+    `<g font-family="Inter, sans-serif"><text x="1240" y="72" text-anchor="end" font-size="22" font-weight="700" fill="#fff">Next<tspan fill="#0b1320">Pass</tspan></text></g>`) +
     (cue ? `<g font-family="Inter, sans-serif"><rect x="${f1(640 - cw / 2)}" y="642" width="${f1(cw)}" height="52" rx="26" fill="#ffffff" opacity=".95"/>` +
       `${step ? `<circle cx="${f1(640 - cw / 2 + 26)}" cy="668" r="15" fill="#f0763f"/><text x="${f1(640 - cw / 2 + 26)}" y="675" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">${step}</text>` : ""}` +
       `<text x="${f1(640 + (step ? 14 : 0))}" y="676" text-anchor="middle" font-size="22" font-weight="600" fill="#0b1320">${esc(cue)}</text></g>` : "");
@@ -537,14 +552,17 @@ function cueAt(cues, t){ let c = cues[0], n = 1; cues.forEach((q, i) => { if(t >
 const DRILLS = {};
 let ES_TITLES = {};
 function drill(id, o){ DRILLS[id] = o; }
-window.renderAt = (id, t, lang) => {
-  LANG = lang || "en"; CLIP = 0;
+/* mode: "all"; "bare" (the scene with only the title, no cue or markers); "over" (only the cue and markers, on a clear background) */
+window.renderAt = (id, t, lang, mode = "all") => {
+  LANG = lang || "en"; CLIP = 0; RENDER_MODE = mode;
+  document.body.style.background = mode === "over" ? "transparent" : "#000";
   const d = DRILLS[id];
   setLook(d.look || {});
   const tt = (t * SPEED) % d.dur;
   const r = d.at(tt);
   const cue = cueAt(d.cues, tt), title = LANG === "es" ? (ES_TITLES[d.title] || d.title) : d.title;
-  document.getElementById("stage").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${r}${caption(title, cue.text, cue.step)}</svg>`;
+  const body = mode === "over" ? LAST_OVER + caption(title, cue.text, cue.step, "cue") : mode === "bare" ? r + caption(title, "", 0, "head") : r + caption(title, cue.text, cue.step);
+  document.getElementById("stage").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${body}</svg>`;
   return d.dur / SPEED;
 };
 window.DRILLS = DRILLS;

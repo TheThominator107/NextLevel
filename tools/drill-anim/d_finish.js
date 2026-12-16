@@ -22,7 +22,7 @@ drill("b-dribble-shoot", Object.assign({title: "Dribble, set and shoot", dur: 5.
     const path = mkPath(keys, "cr");
     const yaw = t => t > te + 0.7 ? 0 : headingOf(path, t);
     const tk = te + 1.05, Bset = relW(path, yaw, te + 0.25, V(110, BALL_R, -4));
-    const plan = dribblePlan(path, yaw, [{t0: 0.2, t1: te - 0.1, foot: "R", surf: (n, t) => path.vel(t).z > 0 ? "inside" : "outside"}], [{t: te + 0.2, foot: "R", surf: "laces", B: relW(path, yaw, te + 0.2, V(70, BALL_R, -6))}, {t: tk, wp: true, B: V(600, BALL_R, 0)}]);
+    const plan = dribblePlan(path, yaw, [{t0: 0.2, t1: te - 0.1, foot: "R", surf: (n, t) => path.vel(t).z > 0 ? "inside" : "outside"}], [{t: te + 0.2, foot: "R", surf: "laces", B: relW(path, yaw, te + 0.2, V(70, BALL_R, -6))}, {t: tk, wp: true, B: V(600, BALL_R, 0)}], [], {finish: false});
     const q = seqW(V(600, BALL_R, 0), [{t: tk, type: "kick", foot: "R", surf: "laces", to: NPF(-40, 50), dur: .4, fly: 14, net: true}, {t: tk + .4, type: "wp", to: V(620, BALL_R, 0), dur: .7}]);
     const ball = plan.ball.filter(l => l.t0 < tk).map(l => l.t1 > tk ? Object.assign({}, l, {t1: tk}) : l).concat(q.ball.filter(l => l.t0 >= tk));
     return {ball, contacts: plan.contacts.concat(q.contacts), path, yaw, net: goalNet([{u: 40, y: 50, s: 46, on: true}]),
@@ -87,7 +87,7 @@ drill("b-cutback", Object.assign({title: "Cutback finish", dur: 5.6, look: {skin
     const yaw = t => track([[0, -34], [1.95, -34], [2.4, -150], [2.9, -110], [3.3, -40], [5.6, -40]], t);
     const tk = 3.45;
     const plan = dribblePlan(path, yaw, [{t0: 0.15, t1: 1.6, foot: "R", surf: "laces", every: 2}],
-      [{t: 1.95, foot: "R", surf: "sole", rel: V(62, 0, -6), hold: .45, holdRel: V(20, 0, 40), k: {pitch: 10}}, {t: 2.7, foot: "L", surf: "inside", rel: V(60, 0, 10)}, {t: tk, wp: true, B: V(600, BALL_R, 90)}]);
+      [{t: 1.95, foot: "R", surf: "sole", rel: V(62, 0, -6), hold: .45, holdRel: V(20, 0, 40), k: {pitch: 10}}, {t: 2.7, foot: "L", surf: "inside", rel: V(60, 0, 10)}, {t: tk, wp: true, B: V(600, BALL_R, 90)}], [], {finish: false});
     const q = seqW(V(600, BALL_R, 90), [{t: tk, type: "kick", foot: "R", surf: "inside", to: NPF(30, 40), dur: .4, net: true, o: {power: .8}}, {t: tk + .4, type: "wp", to: V(720, BALL_R, 60), dur: .7}]);
     const ball = plan.ball.filter(l => l.t0 < tk).map(l => l.t1 > tk ? Object.assign({}, l, {t1: tk}) : l).concat(q.ball.filter(l => l.t0 >= tk));
     return {ball, contacts: plan.contacts.concat(q.contacts), path, yaw, net: goalNet([{u: -30, y: 40, s: 40, on: true}], {w: 260}), cam: {yaw: 40, pitch: 20, S: 0.56, t: V(600, 150, 250), anchor: [V(500, 0, 300), 560, 450]},
@@ -126,7 +126,7 @@ drill("b-chip-finish", Object.assign({title: "Chip finish over the keeper", dur:
   cues: [[0, "Dribble at the keeper cone at speed", "Conduce rápido hacia el cono portero"], [1.4, "Slow down slightly about 5 yards out", "Frena un poco a unos 5 metros"], [2.0, "Dig under the ball to lift it over", "Mete el pie por debajo para elevarlo"]]}, run((() => {
     const path = mkPath([[0, V(-300, 0, 0)], [1.5, V(200, 0, 0)], [2.0, V(280, 0, 0)], [4.8, V(300, 0, 0)]], "ease");
     const tk = 2.05;
-    const plan = dribblePlan(path, () => 0, [{t0: 0.1, t1: 1.6, foot: "R", surf: "laces", every: 2}], [{t: tk, wp: true, B: V(370, BALL_R, -4)}]);
+    const plan = dribblePlan(path, () => 0, [{t0: 0.1, t1: 1.6, foot: "R", surf: "laces", every: 2}], [{t: tk, wp: true, B: V(370, BALL_R, -4)}], [], {finish: false});
     const q = seqW(V(370, BALL_R, -4), [{t: tk, type: "kick", foot: "R", surf: "laces", to: NPF(0, 120), dur: .8, fly: 120, net: true, o: {k: {at: V(-.6, -.8, 0)}}}, {t: tk + .8, type: "wp", to: V(FNX - 90, BALL_R, 0), dur: .5, fly: 0}]);
     const ball = plan.ball.filter(l => l.t0 < tk).map(l => l.t1 > tk ? Object.assign({}, l, {t1: tk}) : l).concat(q.ball.filter(l => l.t0 >= tk));
     return {ball, contacts: plan.contacts.concat(q.contacts), path, yaw: () => 0, net: goalNet([{u: 0, y: 115, s: 30, on: true}]),

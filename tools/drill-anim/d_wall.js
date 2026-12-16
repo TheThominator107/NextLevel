@@ -94,10 +94,11 @@ drill("b-one-two", Object.assign({title: "One-two off the wall and go", dur: 4.4
     const path = mkPath([[0, V(0, 0, 0)], [1.3, V(330, 0, 0)], [2.6, V(760, 0, 0)], [4.4, V(1150, 0, 0)]], "cr");
     const netAt = V(560, 0, 330), netYaw = -110;
     const B1 = relW(path, () => 0, 1.25, V(70, BALL_R, -6)), Nn = netPoint(netAt, netYaw, 0, BALL_R), R2 = relW(path, () => 0, 2.35, V(90, BALL_R, 10));
-    const d1 = dribblePlan(path, () => 0, [{t0: .1, t1: 1.0, foot: "R", surf: "laces"}], [{t: 1.25, wp: true, B: B1}]);
+    const d1 = dribblePlan(path, () => 0, [{t0: .1, t1: 1.0, foot: "R", surf: "laces"}], [{t: 1.25, wp: true, B: B1}], [], {finish: false});
     const a = tt(B1, Nn, 700), b = tt(Nn, R2, 640);
     const q = seqW(B1, [{t: 1.25, type: "kick", foot: "R", surf: "inside", to: Nn, speed: 700, net: true, o: {power: .7, back: .3, after: .3}}, {t: 1.25 + a, type: "wp", to: R2, speed: 640},
-      {t: 1.25 + a + b, type: "touch", foot: "R", surf: "laces", to: relW(path, () => 0, 3.2, V(90, BALL_R, 0)), dur: .7}]);
+      {t: 1.25 + a + b, type: "touch", foot: "R", surf: "laces", to: relW(path, () => 0, 4.4, V(64, BALL_R, -8)), dur: 4.25 - (1.25 + a + b), ease: easeOut},
+      {t: 4.25, type: "stop", foot: "R", hold: 9}]);
     const ball = d1.ball.filter(l => l.t1 <= 1.25).concat(q.ball.filter(l => l.t0 >= 1.25 || l.kind !== "at"));
     return {path, yaw: () => 0, ball, contacts: d1.contacts.concat(q.contacts), net: {at: netAt, yaw: netYaw}, cam: camFollow(path, {S: 0.72, sy: 520}), props: () => cones([[420, 30]])};
   })())));

@@ -8,5 +8,7 @@ The 96 home-drill videos in `drills/v/` (English) and `drills/v/es/` (Spanish) a
 - `titles.js`: Spanish drill titles. `page2.html` loads everything for rendering.
 
 Render (needs Chrome, Playwright and ffmpeg; copy the fonts bigshoulders-700.woff, inter-600.woff and inter-700.woff next to page2.html):
-`python3 render_all.py 0 2 & python3 render_all.py 1 2` writes `out/en|es/<id>.mp4` and a poster `<id>.jpg`.
+`python3 render2.py 0 2 & python3 render2.py 1 2` writes `out2/en|es/<id>.mp4` (60 fps) and a poster `<id>.jpg`; add drill ids to re-render only those.
+A clip whose last frame differs from its first blends its final moment into the start, so it loops without a jump.
+Rolling balls and running players are steered round cones, and every dribble ends with the ball stopped under the sole.
 Clips play 25% faster than they are scripted (`SPEED` in engine.js).

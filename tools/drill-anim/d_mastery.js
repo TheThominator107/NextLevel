@@ -29,7 +29,7 @@ drill("b-tick-tock", {title: "Tick-tocks", dur: 6, look: {skin: 2, hair: 3, styl
       arms: t => ({nearArm: {arm: [-6, 50], out: 28}, farArm: {arm: [6, 50], out: 28}})};
   })()});
 
-drill("b-wall-pass", {title: "Two-touch wall passes", dur: 6.4, look: {skin: 0, hair: 0},
+drill("b-wall-pass", {title: "Two-touch wall passes", dur: 6.4, loop: true, look: {skin: 0, hair: 0},
   cues: [[0, "Plant beside the ball, strike it with the inside of your foot", "Apoya al lado del balón y golpea con el interior del pie"], [1.0, "Ankle locked, toe up, follow through", "Tobillo firme, punta arriba, acompaña el golpe"], [1.7, "Stop the return under your sole, then pass again", "Para la vuelta con la suela y vuelve a pasar"]],
   at(t){ return scene(this.spec, t % 3.2); },
   spec: (() => {
