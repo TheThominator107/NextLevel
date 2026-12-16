@@ -1,3 +1,4 @@
+SPREAD = 1.45;
 /* dribbling with cones */
 drill("b-cone-weave", Object.assign({title: "Cone weave dribble", dur: 5.0, look: {skin: 1, hair: 0},
   cues: [[0, "Dribble in and out of the cones", "Conduce entre los conos"], [2.2, "Use the inside and outside of the same foot", "Usa el interior y el exterior del mismo pie"]]}, run((() => {
@@ -85,7 +86,7 @@ drill("b-square-dribble", Object.assign({title: "Dribble the square", dur: 6.4, 
     const path = mkPath(keys, "cr");
     const yaw = t => headingOf(path, t);
     const plan = dribblePlan(path, yaw, [{t0: 0.1, t1: 6.3, foot: "R", surf: "inside", lat: 6}]);
-    return Object.assign(plan, {path, yaw, cam: {yaw: 46, pitch: 30, S: 0.62, t: V(165, 150, 165), anchor: [V(165, 0, 165), 600, 400]}, props: () => cones([[30, 30], [s - 30, 30], [s - 30, s - 30], [30, s - 30]])});
+    return Object.assign(plan, {path, yaw, cam: {yaw: 46, pitch: 36, S: 0.6, t: V(165, 150, 165), anchor: [V(165, 0, 165), 560, 410]}, props: () => cones([[30, 30], [s - 30, 30], [s - 30, s - 30], [30, s - 30]])});
   })())));
 
 drill("b-zigzag", Object.assign({title: "Zigzag cuts", dur: 5.6, look: {skin: 5, hair: 4},
@@ -198,8 +199,10 @@ drill("b-curved-runs", Object.assign({title: "Curved runs", dur: 5.2, look: {ski
     keys.push([3.2, V(1000, 0, 280)], [5.2, V(1000, 0, 900)]);
     const path = mkPath(keys, "cr");
     const yaw = t => headingOf(path, t);
-    const plan = dribblePlan(path, yaw, [{t0: 3.35, t1: 5.1, foot: "R", surf: "laces", every: 2, lead: 30}], [{t: 3.3, wp: true, B: V(1000, BALL_R, 420)}]);
-    plan.ball[0] = {t0: 0, t1: 3.3, kind: "at", to: V(1000, BALL_R, 420)};
+    const plan = dribblePlan(path, yaw, [{t0: 3.35, t1: 5.1, foot: "R", surf: "laces", every: 2, lead: 30}], [{t: 3.3, wp: true, B: SP(V(1000, BALL_R, 420))}]);
+    plan.ball[0] = {t0: 0, t1: 3.3, kind: "at", to: SP(V(1000, BALL_R, 420))};
     return Object.assign(plan, {path, yaw, cam: camFollow(path, {S: 0.62, sy: 470, smooth: 1.6}), props: () => cones(arc),
       body: (t, c) => t < 2.7 ? {side: 14} : {}});
   })())));
+
+SPREAD = 1;

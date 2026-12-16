@@ -3,6 +3,7 @@
          rest {R, L}, body(t) -> pose fields, arms(t) -> {nearArm, farArm}, contacts [...], ball [...legs], held(t) -> local point,
          card (bool), tags (bool), over(t, ctx) -> svg, extra(t, ctx) -> items */
 const REST_R = V(0, ANK, -16), REST_L = V(-2, ANK, 16);
+const rollEase = u => { u = clamp(u, 0, 1); return u + 0.35 * u * (1 - u); };   // the ball slows a little between touches but keeps rolling
 /* ball legs: {t0, t1, kind: "roll"|"fly"|"at"|"held"|"fn", to, h, ease, f}; "from" is the previous leg's end */
 function legs(start, list){
   let prev = start, out = [];
@@ -45,6 +46,7 @@ function contactPose(k, ballL, side){
     at = at || vadd(vmul(d, -1), V(0, k.surf === "laces" ? -0.35 : -0.1, 0));
     if(yaw == null){ const sg = k.surf === "inside" ? -side : k.surf === "outside" ? side : 0;
       yaw = sg ? Math.atan2(-sg * d.x, sg * d.z) * 57.3 : Math.atan2(d.z, d.x) * 57.3; } }
+  if(k.maxYaw != null && yaw != null) yaw = clamp(yaw, -k.maxYaw, k.maxYaw);
   const foot = {yaw: yaw || 0, pitch: k.pitch || (k.surf === "laces" ? 18 : 0)};
   at = vnorm(at || SURF_AT(k.surf, side));
   return {a: ankleFor(vadd(ballL, vmul(at, BALL_R)), foot, ...SURF_PT(k.surf, side)), yaw: foot.yaw, pitch: foot.pitch};
@@ -98,7 +100,7 @@ function scene(spec, t){
   // where the player is
   let root, yaw, g = null, speed = 0;
   if(spec.path){ const m = mover(spec.path, t, Object.assign({yaw: spec.yaw ? spec.yaw(t) : undefined}, spec.gait || {})); root = m.root; yaw = m.yaw; g = spec.gait === false && !(spec.runAfter && t > spec.runAfter) ? null : m.g; speed = m.speed; }
-  else { root = spec.root ? spec.root(t) : V(0, 0, 0); yaw = spec.yaw ? spec.yaw(t) : 0; }
+  else { root = spec.root ? SP(spec.root(t)) : V(0, 0, 0); yaw = spec.yaw ? spec.yaw(t) : 0; }
   if(spec.path && spec._cones.length && !spec.noAvoidRoot) root = avoidCones(root, spec._cones, 50);
   const body = Object.assign({}, spec.body ? spec.body(t, {speed, g, root, yaw}) : {});
   if(g){ body.drop = (body.drop || 0) + (g.bob || 0) + 4; body.lean = (body.lean != null ? body.lean : 0) + g.lean; }
@@ -174,9 +176,10 @@ function chain(B0, steps, end = 99){
 /* the camera follows a path, smoothed */
 function camFollow(path, o = {}){
   return (t, ctx) => {
-    let x = 0, z = 0; const n = 9; for(let i = 0; i < n; i++){ const q = path.at(t + (i / (n - 1) - .5) * (o.smooth || 0.8)); x += q.x / n; z += q.z / n; }
+    let x = 0, z = 0, ws = 0; const n = 15, win = (o.smooth || 0.8) * 1.6;
+    for(let i = 0; i < n; i++){ const u = i / (n - 1) - .5, w = Math.cos(u * Math.PI) ** 2 + 0.05, q = path.at(t + u * win); x += q.x * w; z += q.z * w; ws += w; } x /= ws; z /= ws;
     const c = V(x + (o.dx || 0), 0, z + (o.dz || 0));
-    return {yaw: o.yaw || 46, pitch: o.pitch || 16, S: o.S || 0.82, t: vadd(c, V(0, 150, 0)), anchor: [c, o.sx || 600, o.sy || 520]};
+    return {yaw: o.yaw || 46, pitch: o.pitch || 16, S: (o.S || 0.82) / Math.sqrt(SPREAD), t: vadd(c, V(0, 150, 0)), anchor: [c, o.sx || 600, o.sy || 520], scaled: true};
   };
 }
 /* a world point a given offset from the player (in its own frame) on a path at time t */
@@ -194,9 +197,11 @@ function dribblePlan(path, yawF, segs, manual = [], extra = [], opts = {}){
     let n = 0;
     for(let t = g.t0; t <= g.t1; t += 1 / 240){ const ph = path.phase(t);
       for(const [f, off] of offs) if(Math.floor(prev - off) < Math.floor(ph - off)){ if(n++ % (g.every || 1) === 0){
-        const v = path.vel(t), sp = Math.hypot(v.x, v.z), lead = 0.43 * strideFor(sp) + 54 + (g.lead || 0);
-        const lat = typeof g.lat === "function" ? g.lat(f, t) : g.lat != null ? g.lat : (f === "R" ? -6 : 6);
-        ev.push({t, foot: f, surf: typeof g.surf === "function" ? g.surf(n, t, f) : g.surf, B: relW(path, yawF, t, V(lead, BALL_R, lat)), k: Object.assign({pre: 0.12, post: 0.12, lift: 6}, g.k || {})}); } }
+        const v = path.vel(t), sp = Math.hypot(v.x, v.z), y0 = yawF ? yawF(t) : headingOf(path, t), cy = Math.cos(rad(y0)), sy = Math.sin(rad(y0));
+        const dL = sp > 1 ? V((v.x * cy + v.z * sy) / sp, 0, (-v.x * sy + v.z * cy) / sp) : V(1, 0, 0), gg = gait(path.phase(t), sp, dL), fa = (f === "R" ? gg.near : gg.far).a;
+        const lead = Math.max(48, fa.x + 46) + (g.lead || 0);
+        const lat = typeof g.lat === "function" ? g.lat(f, t) : g.lat != null ? g.lat : fa.z + (f === "R" ? 8 : -8);
+        ev.push({t, foot: f, surf: typeof g.surf === "function" ? g.surf(n, t, f) : g.surf, B: relW(path, yawF, t, V(lead, BALL_R, lat)), ease: rollEase, k: Object.assign({pre: 0.17, post: 0.17, lift: 5, maxYaw: 40}, g.k || {})}); } }
       prev = ph; }
   }
   for(const m of manual) ev.push(Object.assign({}, m, {B: m.B || relW(path, yawF, m.t, Object.assign(V(0, 0, 0), m.rel, {y: BALL_R})),
@@ -206,7 +211,7 @@ function dribblePlan(path, yawF, segs, manual = [], extra = [], opts = {}){
   let pos = ev[0].B, tb = 0, ease = easeOut;
   ev.forEach((e, i) => {
     ball.push({t0: tb, t1: e.t, kind: tb === 0 && i === 0 ? "at" : "roll", from: pos, to: e.B, ease});
-    pos = e.B; tb = e.t; ease = e.ease || (e.wp ? (x => x) : easeOut);
+    pos = e.B; tb = e.t; ease = e.ease || (e.wp ? (x => x) : rollEase);
     if(e.hold){ const H = e.H || e.B; ball.push({t0: e.t, t1: e.t + e.hold, kind: "roll", from: e.B, to: H, ease: smooth}); pos = H; tb = e.t + e.hold; }
     if(!e.wp){
       const k = Object.assign({t: e.t, foot: e.foot, surf: e.surf}, e.k || {});
@@ -238,7 +243,7 @@ function pathAlong(f, x0, x1, speed, t0 = 0, step = 20){
   for(let x = x0; x <= x1 + 0.1; x += step){ const q = V(x, 0, f(x)); if(prev) t += Math.hypot(q.x - prev.x, q.z - prev.z) / speed; keys.push([t, q]); prev = q; }
   return keys;
 }
-const cones = (list) => list.map(([x, z]) => cone(x, z));
+const cones = (list) => list.map(([x, z]) => cone(x * SPREAD, z * SPREAD));
 
 
 /* body points in the player's frame, for balls that meet the thigh or the head */

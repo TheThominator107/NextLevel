@@ -19,7 +19,7 @@ with sync_playwright() as p:
         os.makedirs(f"{OUT}/{lang}", exist_ok=True)
         out = f"{OUT}/{lang}/{i}.mp4"
         if os.path.exists(out) and not only: continue
-        L = pg.evaluate(f"DRILLS['{i}'].dur") / 1.25
+        L = pg.evaluate(f"renderAt('{i}', 0, '{lang}')")
         a, z = img(shot(i, lang, 0)).resize((320, 180)), img(shot(i, lang, L - 1e-3)).resize((320, 180))
         diff = sum(ImageStat.Stat(ImageChops.difference(a, z)).mean) / 3
         blend = diff > 2.5

@@ -1328,7 +1328,7 @@ function drillHowBtn(d){
 }
 /* the animated clip of a home drill (club drills have none). Locked like the steps: free samples play for everyone */
 const DRILL_VIDEO = new Set(BUILTIN_DRILLS.map(d => d.id));
-const DRILL_VIDEO_V = 2;   // bump when the clips are re-rendered, so browsers fetch the new ones
+const DRILL_VIDEO_V = 3;   // bump when the clips are re-rendered, so browsers fetch the new ones
 function drillVideo(d){
   if(!d || !DRILL_VIDEO.has(d.id)) return "";
   const base = `/drills/v/${LANG === "es" ? "es/" : ""}${d.id}`;

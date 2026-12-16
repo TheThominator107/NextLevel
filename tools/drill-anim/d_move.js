@@ -1,3 +1,4 @@
+SPREAD = 1.45;
 /* speed, agility, fitness and defending footwork (no ball, or the ball in hand) */
 const noBall = o => Object.assign({card: false, tags: false}, o);
 const runPath = (pts, mode = "ease") => mkPath(pts, mode);
@@ -11,6 +12,7 @@ drill("b-quick-feet", Object.assign({title: "Cone quick feet", dur: 4.4, look: {
       body: () => ({lean: 8}), arms: (t, c) => null};
   })()))));
 
+SPREAD = 1;
 drill("b-balance", Object.assign({title: "Balance and reach", dur: 5.2, look: {skin: 1, hair: 5, style: "bun"},
   cues: [[0, "Stand on your left leg, knee soft", "De pie sobre la pierna izquierda, rodilla flexionada"], [0.8, "Reach out and tap the front cone", "Estira el pie y toca el cono de delante"], [2.2, "Then the side cone, then the one behind", "Luego el lateral y el de detrás"]]}, run(noBall((() => {
     const reach = [[0, V(10, 70, -14)], [0.8, V(10, 70, -14)], [1.3, V(170, ANK + 12, -14)], [1.6, V(170, ANK + 12, -14)], [2.0, V(10, 70, -20)], [2.5, V(0, ANK + 12, -180)], [2.8, V(0, ANK + 12, -180)], [3.2, V(10, 70, -20)],
@@ -20,6 +22,7 @@ drill("b-balance", Object.assign({title: "Balance and reach", dur: 5.2, look: {s
       arms: () => ({nearArm: {arm: [-10, 20], out: 50}, farArm: {arm: [10, 20], out: 50}})};
   })()))));
 
+SPREAD = 1.45;
 drill("b-5-10-5", Object.assign({title: "5-10-5 shuttle", dur: 5.6, look: {skin: 4, hair: 0},
   cues: [[0, "Sprint 5 yards right and touch the line", "Sprint 5 metros a la derecha y toca la línea"], [1.6, "Sprint 10 yards left and touch the line", "Sprint 10 metros a la izquierda y toca la línea"], [3.9, "Sprint back through the middle", "Sprint de vuelta por el centro"]]}, run(noBall((() => {
     const path = runPath([[0, V(0, 0, 0)], [0.25, V(0, 0, 0)], [1.3, V(0, 0, -330)], [1.55, V(0, 0, -340)], [3.4, V(0, 0, 330)], [3.65, V(0, 0, 340)], [4.8, V(0, 0, -40)], [5.6, V(0, 0, -160)]]);
@@ -149,3 +152,5 @@ drill("b-shuffle-sprint", Object.assign({title: "Shuffle, turn and sprint", dur:
       body: t => { const w = Math.max(...touches.map(c => clamp(1 - Math.abs(t - c) / .2, 0, 1))); return t < 3 ? {drop: 32 + 30 * w, lean: 10 + 20 * w} : {}; },
       arms: t => { for(const [i, c] of touches.entries()){ const w = clamp(1 - Math.abs(t - c) / .2, 0, 1); if(w > .1) return i % 2 ? {farArm: {hand: V(40, 60 + (1 - w) * 120, 60)}} : {nearArm: {hand: V(40, 60 + (1 - w) * 120, -60)}}; } return null; }};
   })()))));
+
+SPREAD = 1;

@@ -11,4 +11,5 @@ Render (needs Chrome, Playwright and ffmpeg; copy the fonts bigshoulders-700.wof
 `python3 render2.py 0 2 & python3 render2.py 1 2` writes `out2/en|es/<id>.mp4` (60 fps) and a poster `<id>.jpg`; add drill ids to re-render only those.
 A clip whose last frame differs from its first blends its final moment into the start, so it loops without a jump.
 Rolling balls and running players are steered round cones, and every dribble ends with the ball stopped under the sole.
+Drills with cones are laid out wider (`SPREAD` set at the top of d_dribble.js and d_move.js) and play a little slower (`pace`).
 Clips play 25% faster than they are scripted (`SPEED` in engine.js).

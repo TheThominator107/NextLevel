@@ -9,6 +9,8 @@ const TORSO = 150, UA = 76, FA = 70, HEAD_R = 33, BALL_R = 22;
 const HIP_H = L1 + L2 + ANK - 14;
 const YD = 70;                          // one yard on the ground (distances are squeezed so drills fit the frame)
 let LANG = "en", RENDER_MODE = "all", LAST_OVER = "";
+let SPREAD = 1;                          // layouts with cones are spread wider by this factor (set per drill file)
+const SP = v => V(v.x * SPREAD, v.y, v.z * SPREAD);
 
 /* ------------------------------------------------------------------ math */
 const rad = d => d * Math.PI / 180;
@@ -37,6 +39,7 @@ const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
 /* ------------------------------------------------------------------ camera */
 let CAM, XF = null;
 function setCam(o){
+  if(SPREAD !== 1 && !o.scaled){ o = Object.assign({}, o, {S: o.S / Math.sqrt(SPREAD), t: SP(o.t), anchor: o.anchor ? [SP(o.anchor[0]), o.anchor[1], o.anchor[2]] : undefined, scaled: true}); }
   const th = rad(o.yaw), ph = rad(o.pitch);
   CAM = Object.assign({F: 2600}, o, {st: Math.sin(th), ct: Math.cos(th), sp: Math.sin(ph), cp: Math.cos(ph)});
   CAM.dir = V(CAM.st * CAM.cp, CAM.sp, -CAM.ct * CAM.cp);
@@ -419,6 +422,7 @@ function netPoint(at, yaw, u, y){ const n = yawVec(yaw), tg = V(-n.z, 0, n.x); r
 /* ------------------------------------------------------------------ movement along a path */
 /* a path from keys [[t, V], ...]; mode "ease" (stops at each key), "lin", or "cr" (smooth through keys) */
 function mkPath(keys, mode = "ease"){
+  if(SPREAD !== 1) keys = keys.map(([t, q]) => [t, SP(q)]);
   const f = mode === "lin" ? (t => lin(keys, t)) : mode === "cr" ? crEase(keys) : (t => track(keys, t));
   const t0 = keys[0][0], t1 = keys[keys.length - 1][0], dt = 1 / 240, n = Math.ceil((t1 - t0) / dt) + 1;
   const T = [], D = [], PS = [];
@@ -551,18 +555,18 @@ function cueAt(cues, t){ let c = cues[0], n = 1; cues.forEach((q, i) => { if(t >
 /* ------------------------------------------------------------------ the drill registry */
 const DRILLS = {};
 let ES_TITLES = {};
-function drill(id, o){ DRILLS[id] = o; }
+function drill(id, o){ o.spread = SPREAD; if(o.pace == null) o.pace = SPREAD > 1 ? 1.2 : 1; DRILLS[id] = o; }
 /* mode: "all"; "bare" (the scene with only the title, no cue or markers); "over" (only the cue and markers, on a clear background) */
 window.renderAt = (id, t, lang, mode = "all") => {
   LANG = lang || "en"; CLIP = 0; RENDER_MODE = mode;
   document.body.style.background = mode === "over" ? "transparent" : "#000";
   const d = DRILLS[id];
-  setLook(d.look || {});
-  const tt = (t * SPEED) % d.dur;
+  setLook(d.look || {}); SPREAD = d.spread || 1;
+  const tt = (t * SPEED / d.pace) % d.dur;
   const r = d.at(tt);
   const cue = cueAt(d.cues, tt), title = LANG === "es" ? (ES_TITLES[d.title] || d.title) : d.title;
   const body = mode === "over" ? LAST_OVER + caption(title, cue.text, cue.step, "cue") : mode === "bare" ? r + caption(title, "", 0, "head") : r + caption(title, cue.text, cue.step);
   document.getElementById("stage").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${body}</svg>`;
-  return d.dur / SPEED;
+  return d.dur * d.pace / SPEED;
 };
 window.DRILLS = DRILLS;
