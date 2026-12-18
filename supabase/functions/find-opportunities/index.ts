@@ -69,7 +69,7 @@ If you find nothing that meets every rule, answer [].`;
       method: "POST",
       headers: { "x-api-key": KEY(), "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
-        model: MODEL(), max_tokens: 6000, messages,
+        model: MODEL(), max_tokens: 12000, messages,
         tools: [{ type: "web_search_20250305", name: "web_search", max_uses: MAX_SEARCHES, user_location: { type: "approximate", country: "US" } }],
       }),
     });
@@ -83,10 +83,19 @@ If you find nothing that meets every rule, answer [].`;
     if (body.stop_reason !== "pause_turn") break;
     messages.push({ role: "assistant", content: body.content });   // a long search turn: let it carry on
   }
-  const m = text.replace(/```(?:json)?/g, "").match(/\[[\s\S]*\]/);
-  let items: unknown[] = [];
-  try { items = m ? JSON.parse(m[0]) : []; } catch { items = []; }
-  return { items: Array.isArray(items) ? items : [], searches, tokensIn, tokensOut };
+  // read the JSON array; if the answer was cut off, keep every complete item
+  const raw = text.replace(/```(?:json)?/g, "");
+  const start = raw.indexOf("[");
+  let items: unknown[] = [], unread = false;
+  if (start >= 0) {
+    const tail = raw.slice(start), end = tail.lastIndexOf("]");
+    try { items = JSON.parse(end > 0 ? tail.slice(0, end + 1) : "x"); }
+    catch {
+      const cut = tail.lastIndexOf("}");
+      try { items = cut > 0 ? JSON.parse(tail.slice(0, cut + 1) + "]") : []; } catch { items = []; unread = true; }
+    }
+  } else unread = text.trim().length > 0;
+  return { items: Array.isArray(items) ? items : [], searches, tokensIn, tokensOut, unread };
 }
 
 /* is the sign-up page there? Sites that block robots (403, 429, 503) get the benefit of the doubt. */
@@ -140,7 +149,8 @@ async function run(scan: { id: string; topic: string }) {
     }
     const dropped = unique.length - checked.length;
     await finish(scan.id, "done", checked.length, added,
-      `${got.searches} searches, ${got.tokensIn} tokens in, ${got.tokensOut} out` + (dropped ? `; ${dropped} with a broken link left out` : "") + ` (${MODEL()})`);
+      `${got.searches} searches, ${got.tokensIn} tokens in, ${got.tokensOut} out` + (dropped ? `; ${dropped} with a broken link left out` : "")
+      + (rows.length < got.items.length ? `; ${got.items.length - rows.length} without a usable date or link` : "") + (got.unread ? "; answer could not be read" : "") + ` (${MODEL()})`);
   } catch (e) {
     console.error(scan.topic, e);
     await finish(scan.id, "failed", 0, 0, String((e as Error)?.message ?? e));
