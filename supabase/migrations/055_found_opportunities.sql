@@ -1,6 +1,6 @@
--- NextPass update 055: tryouts, combines and ID camps found online every day
+-- NextPass update 055: tryouts, combines and ID camps found online every week
 -- Paste into Supabase -> SQL Editor -> New query -> Run. Safe to run more than once.
--- Every morning the database queues one scan per topic and wakes the edge function
+-- Every Monday morning the database queues one scan per topic and wakes the edge function
 -- "find-opportunities". It searches the web with Claude, checks each sign-up link and
 -- saves what it finds here. Families see these under Recruiting, marked "Found online".
 -- The function only works through scans queued here, so a call from anywhere else
@@ -105,11 +105,11 @@ begin
 end $$;
 revoke all on function public.queue_web_scans() from public, anon, authenticated;
 
--- schedule: queue at 10:00 UTC (5 am Eastern), then wake the function every 4 minutes
+-- schedule: queue on Mondays at 10:00 UTC (5 am Eastern), then wake the function every 4 minutes
 -- until the queue is empty (one topic per call keeps each call well inside its time limit)
 create extension if not exists pg_cron;
 do $$ begin
   perform cron.unschedule(jobid) from cron.job where jobname in ('np-queue-web-scans','np-wake-web-scan');
-  perform cron.schedule('np-queue-web-scans', '0 10 * * *', 'select public.queue_web_scans()');
-  perform cron.schedule('np-wake-web-scan', '*/4 10,11 * * *', 'select public.wake_web_scan()');
+  perform cron.schedule('np-queue-web-scans', '0 10 * * 1', 'select public.queue_web_scans()');
+  perform cron.schedule('np-wake-web-scan', '*/4 10,11 * * 1', 'select public.wake_web_scan()');
 end $$;

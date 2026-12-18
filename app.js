@@ -664,7 +664,7 @@ async function loadKey(key){
   else if(key === "messages") q = byClub("messages").order("created_at", {ascending:false}).limit(600);
   else if(key === "pmessages") q = byClub("private_messages").order("created_at", {ascending:false}).limit(1500);
   else if(key === "opps") q = sb.from("opportunities").select("*").gte("starts_on", new Date(Date.now() - 60*86400000).toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1000);
-  /* tryouts, combines and ID camps NextPass finds on the web every morning (update 055); families only */
+  /* tryouts, combines and ID camps NextPass finds on the web every week (update 055); families only */
   else if(key === "found"){ if(!fam) return; q = sb.from("web_opportunities").select("*").gte("starts_on", new Date().toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1500); }
   else if(key === "reactions") q = byClub("message_reactions").order("created_at", {ascending:false}).limit(5000);
   else if(key === "requests") q = byClub("join_requests").order("created_at", {ascending:false}).limit(300);
@@ -2190,7 +2190,7 @@ function recruitView(){
     <p class="small muted" aria-live="polite">${list.length ? `${list.length} upcoming` : ""}</p>
     ${list.length ? `<div class="opp-list">${shown.map(oppCardHtml).join("")}</div>${list.length > shown.length ? `<div><button class="btn" data-act="recAll">Show all ${list.length}</button></div>` : ""}`
       : `<div class="card stack"><p class="muted">${kinds.length ? "Nothing coming up for these events yet. Tick more events above, or check back: coaches add new ones all the time." : "Tick at least one event above to see what's coming up."}</p>${q ? `<div><button class="btn" data-act="recClearQ">Clear the search</button></div>` : ""}</div>`}
-    <p class="small muted">${web.length ? `Most listings come from coaches on ${APP_NAME}. Ones marked “Found online” are tryouts, combines and camps ${APP_NAME} finds on the web every day, linked to the host's own sign-up page.` : `Listings come from coaches on ${APP_NAME}.`} Check the details with the host before you sign up or pay.</p>
+    <p class="small muted">${web.length ? `Most listings come from coaches on ${APP_NAME}. Ones marked “Found online” are tryouts, combines and camps ${APP_NAME} finds on the web every week, linked to the host's own sign-up page.` : `Listings come from coaches on ${APP_NAME}.`} Check the details with the host before you sign up or pay.</p>
   </section>`;
   /* 3. interest and the recruitment profile for that path */
   const msgs = (S.interest || []).filter(i => i.status !== "archived" && (i.playerId === p.id || !i.playerId) && (paths.includes(secOf(i)) || secOf(i) === sec));

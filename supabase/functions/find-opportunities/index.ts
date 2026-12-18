@@ -1,6 +1,6 @@
 // NextPass: find-opportunities (Supabase Edge Function)
 // Finds upcoming tryouts, combines, ID camps and showcases on the web, one topic per call.
-// The database queues the day's topics every morning and wakes this function (migration 055).
+// The database queues the week's topics every Monday morning and wakes this function (migration 055).
 // It only works through scans queued there, so a call from anywhere else does nothing.
 // "Verify JWT" is OFF.
 //
