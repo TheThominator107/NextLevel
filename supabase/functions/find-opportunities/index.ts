@@ -16,7 +16,7 @@ const MODEL = () => (Deno.env.get("WEB_SCAN_MODEL") ?? "").trim() || "claude-hai
 const MAX_SEARCHES = 6;
 const MAX_EVENTS = 15;
 
-type Topic = { section: "pro" | "college" | "youth"; kinds: string[]; ask: string };
+type Topic = { section: "pro" | "college" | "youth"; kinds: string[]; ask: string; until?: string; searches?: number; events?: number };
 const TOPICS: Record<string, Topic> = {
   "pro-major": { section: "pro", kinds: ["tryout", "combine", "showcase"],
     ask: "open tryouts, combines and pro ID events run by US professional clubs and leagues: MLS, NWSL, USL Championship, USL League One, MLS NEXT Pro, USL Super League, and independent pro combines that pro scouts attend. For players aged 16 and over." },
@@ -35,7 +35,31 @@ const TOPICS: Record<string, Topic> = {
   "youth-ga-npl": { section: "youth", kinds: ["tryout"],
     ask: "tryouts for Girls Academy clubs and for NPL or US Youth Soccer National League clubs in the US." },
 };
-const KINDS = ["tryout", "combine", "showcase", "id_camp", "camp", "other"];
+const KINDS = ["tryout", "combine", "showcase", "id_camp", "camp", "tournament", "other"];
+
+/* deep scans, queued by hand: "deep|<category>|<region>|<last date>", e.g. deep|youth-camps|midwest|2027-06-30 */
+const DEEP: Record<string, Omit<Topic, "ask"> & { what: string }> = {
+  "youth-tryouts": { section: "youth", kinds: ["tryout"], what: "youth club tryouts and ID sessions (ECNL, ECNL Regional League, MLS NEXT, Girls Academy, NPL, US Youth Soccer National League and strong local clubs)" },
+  "youth-camps": { section: "youth", kinds: ["camp", "id_camp"], what: "youth soccer camps and clinics kids can sign up for (school-break, spring break and early summer camps, residential and day camps, club and college-run youth camps)" },
+  "youth-tournaments": { section: "youth", kinds: ["tournament", "showcase"], what: "youth soccer tournaments and showcases that teams or players can register for" },
+  "college-id": { section: "college", kinds: ["id_camp", "camp"], what: "college soccer ID camps for high-school boys and girls run by college programs (NCAA Division I, II and III, NAIA and NJCAA)" },
+  "college-showcase": { section: "college", kinds: ["showcase", "id_camp"], what: "college recruiting showcases and multi-college ID events where college coaches watch high-school players" },
+};
+const REGIONS: Record<string, string> = {
+  "northeast": "the Northeast (Maine, New Hampshire, Vermont, Massachusetts, Rhode Island, Connecticut, New York, New Jersey, Pennsylvania)",
+  "southeast": "the Southeast and Mid-Atlantic (Delaware, Maryland, DC, Virginia, West Virginia, North Carolina, South Carolina, Georgia, Florida, Alabama, Mississippi, Tennessee, Kentucky)",
+  "midwest": "the Midwest (Ohio, Indiana, Illinois, Michigan, Wisconsin, Minnesota, Iowa, Missouri, Kansas, Nebraska, the Dakotas)",
+  "southcentral": "Texas, Oklahoma, Arkansas, Louisiana, New Mexico and Arizona",
+  "west": "the West (California, Oregon, Washington, Nevada, Utah, Colorado, Idaho, Montana, Wyoming, Alaska, Hawaii)",
+  "cincinnati": "the Cincinnati area (southwest Ohio, northern Kentucky and southeast Indiana), within about two hours' drive of Cincinnati",
+};
+function topicFor(key: string): Topic | null {
+  if (TOPICS[key]) return TOPICS[key];
+  const [tag, cat, region, until] = key.split("|");
+  const d = DEEP[cat], r = REGIONS[region];
+  if (tag !== "deep" || !d || !r || !/^\d{4}-\d{2}-\d{2}$/.test(until ?? "")) return null;
+  return { section: d.section, kinds: d.kinds, ask: `${d.what} in ${r}.`, until, searches: 10, events: 20 };
+}
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -47,7 +71,7 @@ async function finish(id: string, status: "done" | "failed", found: number, adde
 
 /* ask Claude, with web search, for events on one topic */
 async function askClaude(topic: Topic, today: string, skip: string[]) {
-  const until = iso(new Date(Date.now() + 270 * 86400000));
+  const until = topic.until ?? iso(new Date(Date.now() + 270 * 86400000));
   const prompt = `Today is ${today}. Search the web for upcoming ${topic.ask}
 
 Only include an event if all of these are true:
@@ -59,7 +83,7 @@ Only include an event if all of these are true:
 Skip these sign-up pages, which are already listed:
 ${skip.length ? skip.map(u => "- " + u).join("\n") : "- (none yet)"}
 
-Find up to ${MAX_EVENTS} events, spread across different hosts and states. Then answer with only a JSON array, no other text, where each item is:
+Find up to ${topic.events ?? MAX_EVENTS} events, spread across different hosts and places. Then answer with only a JSON array, no other text, where each item is:
 {"kind": one of ${JSON.stringify(topic.kinds)}, "title": "event name", "host": "club, college or organizer", "starts_on": "YYYY-MM-DD", "ends_on": "YYYY-MM-DD or empty", "location": "city, state (venue if given)", "ages": "e.g. U15-U17, Class of 2028, 16+", "gender": "Boys" | "Girls" | "Any", "cost": "e.g. $150, Free, or empty", "link": "sign-up URL", "details": "one short sentence in your own words, under 200 characters"}
 If you find nothing that meets every rule, answer [].`;
   const messages: unknown[] = [{ role: "user", content: prompt }];
@@ -69,8 +93,8 @@ If you find nothing that meets every rule, answer [].`;
       method: "POST",
       headers: { "x-api-key": KEY(), "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
-        model: MODEL(), max_tokens: 12000, messages,
-        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: MAX_SEARCHES, user_location: { type: "approximate", country: "US" } }],
+        model: MODEL(), max_tokens: 16000, messages,
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: topic.searches ?? MAX_SEARCHES, user_location: { type: "approximate", country: "US" } }],
       }),
     });
     const body = await res.json().catch(() => ({}));
@@ -113,7 +137,7 @@ function clean(x: any, topic: Topic, today: string) {
   const starts = date(x?.starts_on), ends = date(x?.ends_on);
   let link = clip(x?.link, 500);
   try { const u = new URL(link); if (!/^https?:$/.test(u.protocol)) return null; u.hash = ""; link = u.toString(); } catch { return null; }
-  const latest = iso(new Date(Date.now() + 300 * 86400000));
+  const latest = topic.until ?? iso(new Date(Date.now() + 300 * 86400000));
   if (!starts || starts < today || starts > latest) return null;
   const kind = KINDS.includes(String(x?.kind)) ? String(x.kind) : topic.kinds[0];
   const gender = ["Boys", "Girls", "Any"].includes(String(x?.gender)) ? String(x.gender) : "Any";
@@ -127,7 +151,7 @@ function clean(x: any, topic: Topic, today: string) {
 }
 
 async function run(scan: { id: string; topic: string }) {
-  const topic = TOPICS[scan.topic];
+  const topic = topicFor(scan.topic);
   if (!topic) return finish(scan.id, "failed", 0, 0, "Unknown topic");
   if (!KEY()) return finish(scan.id, "failed", 0, 0, "ANTHROPIC_API_KEY is not set");
   const today = iso(new Date());

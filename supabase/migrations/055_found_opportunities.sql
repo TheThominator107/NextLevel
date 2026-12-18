@@ -9,7 +9,7 @@
 create table if not exists public.web_opportunities (
   id          uuid primary key default gen_random_uuid(),
   section     text not null check (section in ('pro','college','youth')),
-  kind        text not null check (kind in ('tryout','combine','showcase','id_camp','camp','other')),
+  kind        text not null check (kind in ('tryout','combine','showcase','id_camp','camp','tournament','other')),
   title       text not null check (char_length(title) between 1 and 140),
   host        text not null default '' check (char_length(host) <= 160),
   starts_on   date not null,
@@ -113,3 +113,8 @@ do $$ begin
   perform cron.schedule('np-queue-web-scans', '0 10 * * 1', 'select public.queue_web_scans()');
   perform cron.schedule('np-wake-web-scan', '*/4 10,11 * * 1', 'select public.wake_web_scan()');
 end $$;
+
+-- tournaments too (deep scans of youth events)
+alter table public.web_opportunities drop constraint if exists web_opportunities_kind_check;
+alter table public.web_opportunities add constraint web_opportunities_kind_check
+  check (kind in ('tryout','combine','showcase','id_camp','camp','tournament','other'));
