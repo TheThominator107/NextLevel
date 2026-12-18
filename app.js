@@ -258,7 +258,7 @@ const S = {ticks:{},
   chartSkill:"overall", preview:false, loading:true, noDb:false, notice:null, subClubId:undefined,
   profiles:[], comments:[], ptab:"dev", assets:null, publicSlug:null, pub:null,
   sessions:[], homeSessions:[], teamCal:[], calMonth:null, calDay:null, calTeam:"all", calKid:"all", sessTab:"plan", sessTeam:null, draft:null, tdPhase:"All", tdSkill:"", tdSearch:"", tdAllAges:false,
-  messages:[], chatTeam:null, pmessages:[], reactions:[], reactFor:null, opps:[], found:[], oppSrc:"", oppKind:"", oppGender:"", oppQ:"", meetings:[], teamCoaches:[], pmPlayer:null, pmTab:"chat", meetingId:null
+  messages:[], chatTeam:null, pmessages:[], reactions:[], reactFor:null, opps:[], found:[], oppFilt:{}, oppFiltOpen:false, oppSort:"soon", oppQ:"", meetings:[], teamCoaches:[], pmPlayer:null, pmTab:"chat", meetingId:null
 };
 const APP_URL = location.origin + "/";
 /* Inside the NextPass iPhone and Android apps (mobile/ wraps this site): the stores don't allow buying plans
@@ -2488,32 +2488,149 @@ function foundCardHtml(o){
         </div>
       </div></article>`;
 }
+/* ---------- Opportunities: Filter by, Sort by and search ---------- */
+const US_STATES = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"Washington, DC",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",PR:"Puerto Rico"};
+const OPP_CACHE = new WeakMap();   /* parsed states and age spans, per listing */
+const STATE_BY_NAME = Object.fromEntries(Object.entries(US_STATES).map(([c, n]) => [n.toLowerCase(), c]));
+/* the state(s) a listing is in, from free text like "Cincinnati, OH 45202 (Field)" or "Dayton, Ohio" */
+function oppStates(o){
+  const c = OPP_CACHE.get(o); if(c && c.st && c.loc === o.location) return c.st;
+  const t = String(o.location || ""), out = new Set(), low = t.toLowerCase();
+  for(const m of t.matchAll(/,\s*([A-Z]{2})\b/g)) if(US_STATES[m[1]]) out.add(m[1]);
+  for(const m of t.matchAll(/\b([A-Z]{2})\s+\d{5}\b/g)) if(US_STATES[m[1]]) out.add(m[1]);
+  for(const m of low.matchAll(/(?:^|,)\s*([a-z][a-z .]+?)\s*(?=$|,|\(|\d{5})/g)) if(STATE_BY_NAME[m[1]]) out.add(STATE_BY_NAME[m[1]]);
+  const r = [...out]; OPP_CACHE.set(o, {...(c || {}), loc:o.location, st:r}); return r;
+}
+/* the age groups a listing covers, on the U-scale (U15 = turning 15 this season); 20 and up means adult. null = it doesn't say */
+const OPP_AGE_GROUPS = [8,9,10,11,12,13,14,15,16,17,18,19].map(n => [String(n), `U${n}`]).concat([["adult", "Adult (19 and over)"]]);
+function oppAgeSpan(o){
+  const c = OPP_CACHE.get(o); if(c && "ages" in c && c.agesOf === o.ages) return c.ages;
+  let t = " " + String(o.ages || "").toLowerCase() + " ";
+  const d = oppDay(o.startsOn), season = d.getMonth() >= 7 ? d.getFullYear() + 1 : d.getFullYear();
+  const lo = [], hi = [], add = (a, b) => { if(a > 0 && a < 100){ lo.push(a); hi.push(Math.max(a, b)); } };
+  const cut = re => { t = t.replace(re, " "); };
+  /* birth years, graduation years / class of */
+  for(const m of t.matchAll(/(?:born|birth\s*years?|birth\s*year)\D{0,10}((?:19|20)\d{2})(?:\s*(?:-|–|to|through)\s*((?:19|20)\d{2}))?/g)){ const a = +m[1], b = +(m[2] || m[1]); add(season - Math.max(a, b), season - Math.min(a, b)); }
+  cut(/(?:born|birth\s*years?|birth\s*year)\D{0,10}(?:19|20)\d{2}(?:\s*(?:-|–|to|through)\s*(?:19|20)\d{2})?/g);
+  for(const m of t.matchAll(/(?:class(?:es)? of|grad(?:uation|uating)?\s*(?:years?|class)?)\D{0,8}(20\d{2})(?:\s*(?:-|–|to|through|and)\s*(20\d{2}))?/g)){ const a = +m[1], b = +(m[2] || m[1]); add(12 - (Math.max(a, b) - season) + 6, 12 - (Math.min(a, b) - season) + 7); }
+  cut(/(?:class(?:es)? of|grad(?:uation|uating)?\s*(?:years?|class)?)\D{0,8}20\d{2}(?:\s*(?:-|–|to|through|and)\s*20\d{2})?/g);
+  cut(/\b(?:19|20)\d{2}\b/g);
+  /* U-groups: U15-U17, U15/16, U9+, U8, U10, U12 */
+  let us = [];
+  for(const m of t.matchAll(/\bu-?\s?(\d{1,2})(?:\s*\/\s*(\d{1,2}))?(\+)?/g)){ us.push(+m[1]); if(m[2]) us.push(+m[2]); if(m[3]) us.push(99); }
+  if(us.length) add(Math.min(...us), Math.max(...us));
+  cut(/\bu-?\s?\d{1,2}(?:\s*\/\s*\d{1,2})?\+?/g);
+  /* school grades: grades 9-12, 9th to 12th grade */
+  for(const m of t.matchAll(/grades?\s*(\d{1,2})(?:st|nd|rd|th)?(?:\s*(?:-|–|to|through)\s*(\d{1,2})(?:st|nd|rd|th)?)?/g)){ const a = +m[1], b = +(m[2] || m[1]); add(a + 6, b + 7); }
+  cut(/grades?\s*\d{1,2}(?:st|nd|rd|th)?(?:\s*(?:-|–|to|through)\s*\d{1,2}(?:st|nd|rd|th)?)?/g);
+  for(const m of t.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)\s*(?:grade)?(?:\s*(?:-|–|to|through)\s*(\d{1,2})(?:st|nd|rd|th))?/g)){ const a = +m[1], b = +(m[2] || m[1]); add(a + 6, b + 7); }
+  cut(/\b\d{1,2}(?:st|nd|rd|th)\b/g);
+  /* plain ages: 14-19, 16+, 13 and up, ages 5-17 */
+  for(const m of t.matchAll(/\b(\d{1,2})\s*(\+|and up|and older|or older)?(?:\s*(?:-|–|to|through)\s*(\d{1,2})\s*(\+)?)?(?!\d)/g)){
+    const a = +m[1], b = m[3] ? +m[3] : a; if(a < 3 || a > 40) continue;
+    add(a + 1, m[2] || m[4] ? 99 : b + 1); }
+  /* words */
+  if(/high school|freshm|sophomore|junior|senior|\bhs\b/.test(t)) add(15, 19);
+  if(/college|transfer|post-high|adult|\bmen\b|women|open age|semi-pro|amateur|\bpro\b/.test(t)) add(20, 99);
+  let span = lo.length ? [Math.min(...lo), Math.max(...hi)] : null;
+  if(!span && o.found) span = o.section === "pro" ? [17, 99] : o.section === "college" ? [15, 99] : null;
+  OPP_CACHE.set(o, {...(OPP_CACHE.get(o) || {}), agesOf:o.ages, ages:span}); return span;
+}
+const OPP_WHEN = [["", "Any time"], ["7", "Next 7 days"], ["30", "Next 30 days"], ["90", "Next 3 months"], ["dates", "Pick dates"]];
+const OPP_SORTS = [["soon", "Date: soonest first"], ["late", "Date: latest first"], ["new", "Recently added"], ["az", "Name: A to Z"], ["za", "Name: Z to A"], ["place", "Location: A to Z"]];
+const OPP_SRC = [["", "Everyone"], ["coach", `Coaches on ${APP_NAME}`], ["web", "Found online"]];
+const dayPlus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+function oppDateWindow(){
+  const f = S.oppFilt;
+  if(!f.when) return ["", ""];
+  if(f.when === "dates") return [f.from || "", f.to || ""];
+  return [new Date().toLocaleDateString("en-CA"), dayPlus(+f.when)];
+}
+const oppFiltCount = () => { const f = S.oppFilt; return ["state","age","gender","src","kind"].filter(k => f[k]).length + (f.when && (f.when !== "dates" || f.from || f.to) ? 1 : 0); };
+function oppMatches(o, skip){
+  const f = S.oppFilt;
+  if(skip !== "src" && f.src && (f.src === "web") !== !!o.found) return false;
+  if(skip !== "kind" && f.kind && o.kind !== f.kind) return false;
+  if(skip !== "gender" && f.gender && o.gender !== f.gender && o.gender !== "Any") return false;
+  if(skip !== "state" && f.state && !oppStates(o).includes(f.state)) return false;
+  if(skip !== "age" && f.age){ const sp = oppAgeSpan(o); if(sp){ if(f.age === "adult" ? sp[1] < 20 : (+f.age < sp[0] || +f.age > sp[1])) return false; } }
+  if(skip !== "when"){ const [a, b] = oppDateWindow(), end = o.endsOn || o.startsOn; if(a && end < a) return false; if(b && o.startsOn > b) return false; }
+  const q = S.oppQ.trim().toLowerCase();
+  if(q && !q.split(/\s+/).every(w => [o.title, o.host, o.location, o.ages, o.details, oppKindLabel(o.kind), ...oppStates(o).map(c => US_STATES[c])].join(" ").toLowerCase().includes(w))) return false;
+  return true;
+}
+function oppSorted(list){
+  const by = S.oppSort, place = o => { const s = oppStates(o)[0]; return (s ? US_STATES[s] : "~") + " " + String(o.location || "~").toLowerCase(); };
+  const added = o => o.found ? (o.foundAt || 0) : (o.createdAt || 0);
+  const soon = (a, b) => a.startsOn.localeCompare(b.startsOn) || a.title.localeCompare(b.title);
+  const cmp = by === "late" ? (a, b) => b.startsOn.localeCompare(a.startsOn) || a.title.localeCompare(b.title)
+    : by === "new" ? (a, b) => added(b) - added(a) || soon(a, b)
+    : by === "az" ? (a, b) => a.title.localeCompare(b.title, LOC, {sensitivity:"base"}) || soon(a, b)
+    : by === "za" ? (a, b) => b.title.localeCompare(a.title, LOC, {sensitivity:"base"}) || soon(a, b)
+    : by === "place" ? (a, b) => place(a).localeCompare(place(b)) || soon(a, b)
+    : soon;
+  return list.slice().sort(cmp);
+}
+const FILTER_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>`;
+const SEARCH_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>`;
+function oppToolsHtml(all){
+  const f = S.oppFilt, n = oppFiltCount(), open = S.oppFiltOpen, today = new Date().toLocaleDateString("en-CA");
+  const sel = (id, key, label, opts) => `<label class="f small" for="${id}">${label}<select id="${id}" data-oppf="${key}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(f[key] || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+  /* only offer states and age groups that some listing has (counted with the other filters on) */
+  const pool = all.filter(o => oppMatches(o, "state")), stCount = {};
+  for(const o of pool) for(const s of oppStates(o)) stCount[s] = (stCount[s] || 0) + 1;
+  const states = Object.keys(US_STATES).filter(c => stCount[c] || c === f.state).sort((a, b) => US_STATES[a].localeCompare(US_STATES[b]));
+  const panel = open ? `<div class="opp-filt" id="opp-filt" role="group" aria-labelledby="opp-filt-btn">
+      <div class="opp-filt-grid">
+        ${sel("of-state", "state", "Location", [["", "All locations"]].concat(states.map(c => [c, `${US_STATES[c]}${stCount[c] ? ` (${stCount[c]})` : ""}`])))}
+        ${sel("of-age", "age", "Age group", [["", "All ages"]].concat(OPP_AGE_GROUPS))}
+        ${sel("of-gender", "gender", "Gender", [["", "Boys and girls"], ["Boys", "Boys"], ["Girls", "Girls"]])}
+        ${sel("of-when", "when", "Date range", OPP_WHEN)}
+        ${f.when === "dates" ? `<label class="f small" for="of-from">From<input type="date" id="of-from" data-oppf="from" min="${today}" value="${esc(f.from || "")}"></label>
+        <label class="f small" for="of-to">To<input type="date" id="of-to" data-oppf="to" min="${esc(f.from || today)}" value="${esc(f.to || "")}"></label>` : ""}
+        ${sel("of-src", "src", "Listed by", OPP_SRC)}
+        ${sel("of-kind", "kind", "Type", [["", "All types"]].concat(OPP_KINDS))}
+      </div>
+      <p class="small muted">Listings that don't say which ages they're for stay in the list when you filter by age group.</p>
+      <div class="row" style="gap:8px">${n ? `<button type="button" class="btn ghost sm" data-act="oppClear">Clear filters</button>` : ""}<button type="button" class="btn sm primary" data-act="oppFiltToggle">Done</button></div>
+    </div>` : "";
+  /* what's on, as chips that take one filter off */
+  const [a, b] = oppDateWindow(), fmt = iso => oppDay(iso).toLocaleDateString(LOC, {month:"short", day:"numeric"});
+  const chips = [
+    f.state && ["state", US_STATES[f.state]],
+    f.age && ["age", (OPP_AGE_GROUPS.find(x => x[0] === f.age) || [])[1]],
+    f.gender && ["gender", f.gender],
+    f.when && f.when !== "dates" && ["when", (OPP_WHEN.find(x => x[0] === f.when) || [])[1]],
+    f.when === "dates" && (a || b) && ["when", a && b ? `${fmt(a)} – ${fmt(b)}` : a ? `From ${fmt(a)}` : `Until ${fmt(b)}`],
+    f.src && ["src", (OPP_SRC.find(x => x[0] === f.src) || [])[1]],
+    f.kind && ["kind", oppKindLabel(f.kind)]].filter(Boolean);
+  const chipRow = chips.length ? `<div class="opp-chips" role="group" aria-label="Filters on">${chips.map(([k, l]) => `<button type="button" class="opp-chip" data-act="oppUnfilt" data-id="${k}">${esc(l)} <span aria-hidden="true">×</span><span class="sr-only">, remove this filter</span></button>`).join("")}</div>` : "";
+  return `<div class="lib-tools opp-tools">
+      <div class="opp-bar">
+        <button type="button" class="btn opp-filt-btn${n ? " on" : ""}" id="opp-filt-btn" data-act="oppFiltToggle" aria-expanded="${open}" aria-controls="opp-filt">${FILTER_SVG}Filter by${n ? ` <span class="badge">${n}</span><span class="sr-only"> filters on</span>` : ""}<span class="dd-caret" aria-hidden="true"></span></button>
+        <label class="opp-sort" for="opp-sort"><span class="small">Sort by</span><select id="opp-sort" data-oppf="sort">${OPP_SORTS.map(([v, l]) => `<option value="${v}" ${S.oppSort === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <div class="opp-q" role="search"><label class="sr-only" for="opp-q">Search opportunities</label>${SEARCH_SVG}<input type="search" id="opp-q" data-input="oppSearch" value="${esc(S.oppQ)}" placeholder="Search by name, club, school or place" autocomplete="off" maxlength="80"></div>
+      </div>
+      ${panel}${open ? "" : chipRow}
+    </div>`;
+}
+let oppWebMemo = [null, []];
+const oppWebList = () => { if(oppWebMemo[0] !== S.found) oppWebMemo = [S.found, (S.found || []).map(o => ({...o, found:true}))]; return oppWebMemo[1]; };
 function oppsView(){
   if(famLocked()) return famLockedView("Opportunities", "Find tryouts, showcases, tournaments and camps listed by clubs, college coaches and scouts.");
   const today = new Date().toLocaleDateString("en-CA"), can = canListOpps();
-  const q = S.oppQ.trim().toLowerCase();
-  const web = (S.found || []).map(o => ({...o, found:true}));
+  const web = oppWebList();
   const all = S.opps.concat(web).filter(o => (o.endsOn || o.startsOn) >= today);
-  const list = all.filter(o => (!S.oppSrc || (S.oppSrc === "web") === !!o.found) && (!S.oppKind || o.kind === S.oppKind)
-      && (!S.oppGender || o.gender === S.oppGender || o.gender === "Any")
-      && (!q || [o.title, o.host, o.location, o.ages, o.details].join(" ").toLowerCase().includes(q)))
-    .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.title.localeCompare(b.title));
+  const list = oppSorted(all.filter(o => oppMatches(o)));
   const head = `<div class="row between" style="align-items:flex-end"><div class="stack" style="gap:6px"><h1>Opportunities</h1>
       <p class="lead">Tryouts, events, tournaments, showcases and camps listed by clubs, college coaches and scouts.</p></div>
       ${can && !S.oppsMissing ? `<button class="btn primary" data-act="modal" data-m="opp">Add a tryout or event</button>` : ""}</div>`;
   if(S.oppsMissing) return head + `<div class="card stack"><h2>Opportunities aren't switched on yet</h2><p class="muted">Your club admin needs to run the latest database update. Then listings show up here.</p></div>`;
-  const tools = `<div class="lib-tools opp-tools">
-      ${web.length ? `<label class="f small" for="opp-src">Listed by<select id="opp-src" data-change="oppSrc"><option value="">Coaches and found online</option><option value="coach" ${S.oppSrc === "coach" ? "selected" : ""}>Coaches on ${APP_NAME}</option><option value="web" ${S.oppSrc === "web" ? "selected" : ""}>Found online</option></select></label>` : ""}
-      <label class="f small" for="opp-kind">Type<select id="opp-kind" data-change="oppKind"><option value="">All types</option>${OPP_KINDS.map(([k,l]) => `<option value="${k}" ${S.oppKind === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-      <label class="f small" for="opp-gender">Players<select id="opp-gender" data-change="oppGender"><option value="">Boys and girls</option><option value="Boys" ${S.oppGender === "Boys" ? "selected" : ""}>Boys</option><option value="Girls" ${S.oppGender === "Girls" ? "selected" : ""}>Girls</option></select></label>
-      <form class="opp-search" data-form="oppSearch" role="search"><label class="f small" for="opp-q">Search<input type="search" id="opp-q" name="q" value="${esc(S.oppQ)}" placeholder="Place, club, school or age"></label><button class="btn" type="submit">Search</button></form>
-    </div>
-    <p class="small muted" aria-live="polite">${list.length} upcoming${list.length !== all.length ? ` of ${all.length}` : ""}</p>`;
-  const card = oppCardHtml;
+  const tools = oppToolsHtml(all) + `<p class="small muted" aria-live="polite">${list.length} upcoming${list.length !== all.length ? ` of ${all.length}` : ""}</p>`;
   const empty = all.length
-    ? `<div class="card stack"><h2>Nothing matches</h2><p class="muted">Try another type or clear the search.</p><div><button class="btn" data-act="oppClear">Show all</button></div></div>`
+    ? `<div class="card stack"><h2>Nothing matches</h2><p class="muted">Try fewer filters or another search.</p><div><button class="btn" data-act="oppClear" data-q="1">Clear filters and search</button></div></div>`
     : `<div class="card stack"><h2>No upcoming opportunities yet</h2><p class="muted">${can ? (isCollege() ? "Add your program's ID camps, showcases and events so families can find them." : isPro() ? "Add your tryouts, combines and scouting events so families can find them." : "Add your club's tryouts, tournaments, camps and events so families can find them.") : "When clubs, college coaches and scouts add tryouts, events, showcases or camps, they show up here."}</p>${can ? `<div><button class="btn primary" data-act="modal" data-m="opp">Add a tryout or event</button></div>` : ""}</div>`;
-  return head + tools + (list.length ? `<div class="opp-list">${list.map(card).join("")}</div>` : empty)
+  return head + tools + (list.length ? `<div class="opp-list">${list.map(oppCardHtml).join("")}</div>` : empty)
     + `<p class="small muted">${web.length ? `Most listings come from coaches on ${APP_NAME}. Ones marked “Found online” are tryouts, combines and camps ${APP_NAME} finds on the web every week, linked to the host's own sign-up page.` : `Listings come from coaches on ${APP_NAME}.`} Check the details with the host before you sign up or pay.</p>`;
 }
 /* emoji reactions on chat messages: one per person per message */
@@ -3807,7 +3924,10 @@ document.addEventListener("keydown", ev => {
 ACTS.openRec = ds => { S.playerId = ds.id; S.view = "player"; S.preview = false; S.ptab = "recruit"; S.recSec = ds.sec; window.scrollTo(0,0); render(); };
 ACTS.hideFound = async ds => { const ok = await save(async () => { const {error} = await sb.from("web_opportunities").update({hidden:true}).eq("id", ds.id); if(error) throw error; }, "Hidden from everyone"); if(ok){ S.found = S.found.filter(o => o.id !== ds.id); render(); } };
 ACTS.delOpp = async ds => { const ok = await save(() => S.db.doc("opps/" + ds.id).delete(), "Opportunity deleted"); if(ok) schedule("opps"); };
-ACTS.oppClear = () => { S.oppSrc = ""; S.oppKind = ""; S.oppGender = ""; S.oppQ = ""; render(); };
+ACTS.oppClear = ds => { S.oppFilt = {}; if(ds && ds.q) S.oppQ = ""; render(); const el = document.getElementById(S.oppFiltOpen ? "of-state" : "opp-filt-btn"); if(el) el.focus(); };
+ACTS.oppFiltToggle = () => { S.oppFiltOpen = !S.oppFiltOpen; render(); const el = document.getElementById(S.oppFiltOpen ? "of-state" : "opp-filt-btn"); if(el) el.focus(); };
+ACTS.oppUnfilt = ds => { const f = {...S.oppFilt}; delete f[ds.id]; if(ds.id === "when"){ delete f.from; delete f.to; } S.oppFilt = f; render();
+  const el = document.querySelector(".opp-chip") || document.getElementById("opp-filt-btn"); if(el) el.focus(); };
 ACTS.clubRecheck = async () => { await loadMe(); if(!clubWaiting()) toast("Your club is approved"); else toast("Still waiting. We'll update this page when it's approved."); };
 ACTS.reactOpen = ds => openReact(ds.k, ds.id);
 ACTS.react = async ds => {
@@ -4086,7 +4206,13 @@ document.addEventListener("change", ev => {
   if(ev.target.dataset && ev.target.dataset.change === "childSel"){
     if(ev.target.value === "__add"){ ev.target.value = S.childId || ev.target.options[0].value; openModal(MODALS.addChild({})); return; }
     S.childId = ev.target.value; render(); const el = document.getElementById("sel-player"); if(el) el.focus(); return; }
-  if(ev.target.dataset && (ev.target.dataset.change === "oppKind" || ev.target.dataset.change === "oppGender" || ev.target.dataset.change === "oppSrc")){ S[ev.target.dataset.change] = ev.target.value; render(); const el = document.getElementById(ev.target.id); if(el) el.focus(); return; }
+  if(ev.target.dataset && ev.target.dataset.oppf){ const k = ev.target.dataset.oppf, v = ev.target.value;
+    if(k === "sort") S.oppSort = v;
+    else { const f = {...S.oppFilt}; if(v) f[k] = v; else delete f[k];
+      if(k === "when" && v !== "dates"){ delete f.from; delete f.to; }
+      if(k === "from" && f.to && v && f.to < v) delete f.to;
+      S.oppFilt = f; }
+    render(); const el = document.getElementById(ev.target.id); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "chatTeam"){ S.chatTeam = ev.target.value; render(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "homeTeam"){ S.homeTeam = ev.target.value; render(); const el = document.getElementById("home-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calTeam"){ S.calTeam = ev.target.value; render(); const el = document.getElementById("cal-team"); if(el) el.focus(); return; }
@@ -5702,7 +5828,6 @@ FORMS.netSend = async (fd, form) => {
   if(btn) btn.disabled = false;
   if(ok){ render(); const list = document.querySelector(".net-msgs"); if(list) list.scrollTop = list.scrollHeight; const t = document.getElementById("net-body"); if(t){ t.value = ""; t.focus({preventScroll:true}); } schedule("net"); }
 };
-FORMS.oppSearch = async fd => { S.oppQ = String(fd.get("q") || ""); render(); const el = document.getElementById("opp-q"); if(el) el.focus(); };
 FORMS.myDetails = async (fd, form) => {
   const names = form.dataset.names === "1";
   const first = String(fd.get("first") || "").trim(), last = String(fd.get("last") || "").trim();
@@ -5859,6 +5984,16 @@ document.addEventListener("toggle", ev => {
   if(!d.classList || !d.classList.contains("skill-dd") || (S.drillSearch||"").trim()) return;
   if(d.open) S.openSkills.add(d.dataset.skill); else S.openSkills.delete(d.dataset.skill);
 }, true);
+document.addEventListener("input", ev => {
+  if(!ev.target.dataset || ev.target.dataset.input !== "oppSearch") return;
+  S.oppQ = ev.target.value;
+  clearTimeout(S.oppQT); S.oppQT = setTimeout(() => { if(S.view !== "opps") return; const cur = document.getElementById("opp-q"), pos = cur ? cur.selectionStart : null, had = cur && document.activeElement === cur;
+    render(); const el = document.getElementById("opp-q"); if(el && had){ el.focus(); try{ el.setSelectionRange(pos, pos); }catch(_){} } }, 150);
+});
+document.addEventListener("keydown", ev => {   /* Escape closes the Filter by panel */
+  if(ev.key !== "Escape" || !S.oppFiltOpen || !ev.target.closest || !ev.target.closest(".opp-filt, .opp-filt-btn")) return;
+  ev.preventDefault(); ACTS.oppFiltToggle();
+});
 document.addEventListener("input", ev => {
   if(!ev.target.dataset || ev.target.dataset.input !== "drillSearch") return;
   S.drillSearch = ev.target.value;

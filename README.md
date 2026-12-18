@@ -38,6 +38,8 @@ Content lives in `tactics.js` (`ROLE_TASKS`, `TASK_DEMOS`, `TASK_PHASES`).
 3. `python3 tools/i18n_build.py` writes `i18n/es.json`. Bump `data-i18nv` in `index.html` so browsers fetch the new file.
 Anything marked `translate="no"` (like the NextPass logo) is never translated.
 
+**Opportunities page tools**: a **Filter by** button opens Location (US state, read from the listing's location like "Cincinnati, OH"), Age group (U8 to U19 or Adult, read from text like "U15-U17", "16+", "Grades 9-12", "Class of 2028" or "Born 2010-2012"; listings that don't say stay in), Gender, Date range (next 7 days, 30 days, 3 months or picked dates), Listed by and Type. Filters that are on show as chips that remove them. Next to it, **Sort by** (date soonest or latest, recently added, name A to Z or Z to A, location) and a search box that filters as you type. Parsing lives in `oppStates` and `oppAgeSpan` in `app.js`; no database update needed.
+
 **Invite links** (update 020): coaches copy a coach invite link (`#coach-join-<club code>`) or a team's family invite link (`#team-<team id>`) from the box under the club code. The family link fills in the team; a coach still approves each request.
 
 **Review baseline** (update 019): every review records what the ratings are measured against (age group, league, team, or for U16 and up, ability to play at a higher level). Field reviews now cover 19 skills, including weak foot, skill moves, sprint speed, stamina, vision and attitude.

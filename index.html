@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-i18nv="91">
+<html lang="en" data-i18nv="92">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1286,10 +1286,25 @@ nav.app-tabs .nav-dd-menu button[data-team="all"] + .dd-sub[aria-current="page"]
 }
 
 /* Recruiting → Opportunities */
-.opp-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
-.opp-tools select{min-width:160px}
-.opp-search{display:flex;gap:8px;align-items:flex-end;flex:1;min-width:240px}
-.opp-search .f{flex:1}
+.opp-tools{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.opp-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.opp-filt-btn{min-height:42px;gap:8px}
+.opp-filt-btn.on{border-color:var(--accent-edge)}
+.opp-filt-btn .badge{margin-left:0}
+.opp-filt-btn .dd-caret{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);margin-left:2px}
+.opp-filt-btn[aria-expanded="true"] .dd-caret{transform:rotate(-135deg) translateY(-1px)}
+.opp-sort{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:600}
+.opp-sort select{min-width:190px;min-height:42px}
+.opp-q{position:relative;flex:1 1 260px;min-width:220px}
+.opp-q svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.opp-q input{width:100%;min-height:42px;padding-left:38px}
+.opp-filt{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.opp-filt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;align-items:end}
+.opp-filt-grid select,.opp-filt-grid input{width:100%}
+.opp-filt p{margin:0}
+.opp-chips{display:flex;flex-wrap:wrap;gap:8px}
+.opp-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:600;cursor:pointer;min-height:32px}
+.opp-chip:hover{border-color:var(--accent-edge)}
 .opp-list{display:flex;flex-direction:column;gap:12px}
 .card.opp{display:grid;grid-template-columns:76px minmax(0,1fr);gap:20px;align-items:start}
 .opp-date{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:76px;padding:10px 0 8px;border-radius:10px;background:var(--turf);color:#fff}
@@ -1301,7 +1316,7 @@ nav.app-tabs .nav-dd-menu button[data-team="all"] + .dd-sub[aria-current="page"]
 .card.opp-found .opp-date{background:var(--blue-deep)}
 .opp-body h2{margin:0}
 .opp-details{white-space:pre-wrap;max-width:70ch;color:var(--ink)}
-@media (max-width:700px){ .card.opp{grid-template-columns:58px minmax(0,1fr);gap:14px} .opp-date{width:58px} .od-d{font-size:1.9rem} .opp-tools select{min-width:0;width:100%} .opp-tools > .f{flex:1 1 140px} }
+@media (max-width:700px){ .card.opp{grid-template-columns:58px minmax(0,1fr);gap:14px} .opp-date{width:58px} .od-d{font-size:1.9rem} .opp-sort{flex:1 1 auto} .opp-sort select{min-width:0;flex:1} .opp-q{flex-basis:100%} .opp-filt-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
 
 /* My player: Select Player dropdown */
 .player-select{min-width:220px;max-width:320px;font-size:.9rem}
