@@ -2471,7 +2471,8 @@ function oppCardHtml(o){
   }
 /* an event NextPass found on the web: no applying through NextPass, just the host's own sign-up page */
 function foundCardHtml(o){
-  const d = oppDay(o.startsOn), facts = [o.ages, o.gender === "Any" ? "" : o.gender, o.cost].filter(Boolean).join(" · ");
+  const who = o.gender === "Any" ? "" : o.section === "pro" ? ({Boys:"Men", Girls:"Women"})[o.gender] || o.gender : o.gender;
+  const d = oppDay(o.startsOn), facts = [o.ages, who, o.cost].filter(Boolean).join(" · ");
   return `<article class="card opp opp-found">
       <div class="opp-date" aria-hidden="true"><span class="od-m">${esc(d.toLocaleDateString(LOC, {month:"short"}))}</span><span class="od-d">${d.getDate()}</span></div>
       <div class="stack opp-body">
