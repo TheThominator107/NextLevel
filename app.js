@@ -258,7 +258,7 @@ const S = {ticks:{},
   chartSkill:"overall", preview:false, loading:true, noDb:false, notice:null, subClubId:undefined,
   profiles:[], comments:[], ptab:"dev", assets:null, publicSlug:null, pub:null,
   sessions:[], homeSessions:[], teamCal:[], calMonth:null, calDay:null, calTeam:"all", calKid:"all", sessTab:"plan", sessTeam:null, draft:null, tdPhase:"All", tdSkill:"", tdSearch:"", tdAllAges:false,
-  messages:[], chatTeam:null, pmessages:[], reactions:[], reactFor:null, opps:[], oppKind:"", oppGender:"", oppQ:"", meetings:[], teamCoaches:[], pmPlayer:null, pmTab:"chat", meetingId:null
+  messages:[], chatTeam:null, pmessages:[], reactions:[], reactFor:null, opps:[], found:[], oppKind:"", oppGender:"", oppQ:"", meetings:[], teamCoaches:[], pmPlayer:null, pmTab:"chat", meetingId:null
 };
 const APP_URL = location.origin + "/";
 /* Inside the NextPass iPhone and Android apps (mobile/ wraps this site): the stores don't allow buying plans
@@ -664,6 +664,8 @@ async function loadKey(key){
   else if(key === "messages") q = byClub("messages").order("created_at", {ascending:false}).limit(600);
   else if(key === "pmessages") q = byClub("private_messages").order("created_at", {ascending:false}).limit(1500);
   else if(key === "opps") q = sb.from("opportunities").select("*").gte("starts_on", new Date(Date.now() - 60*86400000).toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1000);
+  /* tryouts, combines and ID camps NextPass finds on the web every morning (update 055); families only */
+  else if(key === "found"){ if(!fam) return; q = sb.from("web_opportunities").select("*").gte("starts_on", new Date().toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1500); }
   else if(key === "reactions") q = byClub("message_reactions").order("created_at", {ascending:false}).limit(5000);
   else if(key === "requests") q = byClub("join_requests").order("created_at", {ascending:false}).limit(300);
   else if(key === "blocks") q = sb.from("user_blocks").select("*").eq("blocker", S.uid);
@@ -694,6 +696,7 @@ async function loadKey(key){
     if(key === "highlights"){ S.highlights = []; S.hlMissing = isStaff(); render(); return; } /* not there until database update 038 is run */
     if(key === "reactions"){ S.reactionsMissing = true; render(); return; } /* not there until database update 022 is run */
     if(key === "opps"){ S.oppsMissing = true; render(); return; } /* not there until database update 024 is run */
+    if(key === "found"){ S.found = []; return; } /* not there until database update 055 is run */
     if(key === "apps" || key === "net" || key === "blocks" || key === "reports"){ S[key] = []; return; } /* not there until database updates 044 and 045 are run */
     if(key === "teamCal" || key === "homeSessions"){ S.calMissing = true; render(); return; } /* not there until database update 029 is run */
     if(key === "clubBilling"){ S.clubBilling = []; return; } /* not there until database update 031 is run */
@@ -724,7 +727,7 @@ function subscribeClub(cid){
   S.club = null; S.teams = []; S.players = []; S.reviews = []; S.assignments = []; S.drills = []; S.members = []; S.links = [];
   S.homeSessions = []; S.teamCal = []; S.highlights = []; S.hlAll = null;
   S.tac = null; S.tacSel = null; S.tacEdit = false; S.tacView = null; S.sp = null; S.spSel = null; S.spView = null;
-  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.apps = []; S.net = []; S.netWith = null; S.blocks = []; S.reports = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.famTeam = undefined; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
+  S.profiles = []; S.comments = []; S.messages = []; S.pmessages = []; S.reactions = []; S.reactFor = null; S.opps = []; S.found = []; S.apps = []; S.net = []; S.netWith = null; S.blocks = []; S.reports = []; S.meetings = []; S.teamCoaches = []; S.clubs = []; S.famTeam = undefined; S.requests = []; S.interest = []; S.shortlist = []; S.scout = null; S.college = null; S.pro = null; S.proLoaded = false; S.scouts = []; S.owner = false; S.sessions = []; S.tactics = []; S.teamInstr = []; S.sessionsMissing = false; S.draft = null;
   if(!cid) return;
   ALL_KEYS.forEach(k => loadKey(k));
   channel = sb.channel("club-" + cid)
@@ -740,7 +743,7 @@ function subscribeClub(cid){
     })
     .subscribe();
 }
-const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","apps","net","blocks","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions","highlights"];
+const ALL_KEYS = ["club","teams","players","reviews","assignments","drills","links","members","profiles","comments","messages","pmessages","reactions","opps","found","apps","net","blocks","meetings","teamCoaches","requests","interest","shortlist","college","pro","owner","scouts","sessions","tactics","teamInstr","teamCal","homeSessions","highlights"];
 function refreshAll(){ ALL_KEYS.forEach(schedule); }
 function fixView(){
   const staffViews = ["dash","roster","player","sessions","tactics","chat","messages","calendar","drills","recruit","opps","network","plans","club","settings"], famViews = ["dash","home","chat","messages","calendar","training","drills","tactics","recruit","opps","plans","settings"];
@@ -2176,7 +2179,8 @@ function recruitView(){
   </section>`;
   /* 2. opportunities that match */
   const today = new Date().toLocaleDateString("en-CA"), q = (S.recQ || "").trim().toLowerCase();
-  const list = S.opps.filter(o => (o.endsOn || o.startsOn) >= today && kinds.includes(o.kind)
+  const web = (S.found || []).filter(o => paths.includes(o.section)).map(o => ({...o, found:true}));
+  const list = S.opps.concat(web).filter(o => (o.endsOn || o.startsOn) >= today && kinds.includes(o.kind)
       && (!q || [o.title, o.host, o.location, o.ages, o.details].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.title.localeCompare(b.title));
   const shown = S.recAll ? list : list.slice(0, 5);
@@ -2186,7 +2190,7 @@ function recruitView(){
     <p class="small muted" aria-live="polite">${list.length ? `${list.length} upcoming` : ""}</p>
     ${list.length ? `<div class="opp-list">${shown.map(oppCardHtml).join("")}</div>${list.length > shown.length ? `<div><button class="btn" data-act="recAll">Show all ${list.length}</button></div>` : ""}`
       : `<div class="card stack"><p class="muted">${kinds.length ? "Nothing coming up for these events yet. Tick more events above, or check back: coaches add new ones all the time." : "Tick at least one event above to see what's coming up."}</p>${q ? `<div><button class="btn" data-act="recClearQ">Clear the search</button></div>` : ""}</div>`}
-    <p class="small muted">Listings come from coaches on ${APP_NAME}. Check the details with the host before you sign up or pay.</p>
+    <p class="small muted">${web.length ? `Most listings come from coaches on ${APP_NAME}. Ones marked “Found online” are tryouts, combines and camps ${APP_NAME} finds on the web every day, linked to the host's own sign-up page.` : `Listings come from coaches on ${APP_NAME}.`} Check the details with the host before you sign up or pay.</p>
   </section>`;
   /* 3. interest and the recruitment profile for that path */
   const msgs = (S.interest || []).filter(i => i.status !== "archived" && (i.playerId === p.id || !i.playerId) && (paths.includes(secOf(i)) || secOf(i) === sec));
@@ -2443,6 +2447,7 @@ function oppWhen(o){
   return b ? `${a} – ${b}` : a;
 }
 function oppCardHtml(o){
+    if(o.found) return foundCardHtml(o);
     const mine = o.createdBy === S.uid, canDel = mine || (isAdmin() && o.clubId && o.clubId === S.me.clubId), d = oppDay(o.startsOn);
     const facts = [o.ages, o.gender === "Any" ? "Boys and girls" : o.gender, o.cost].filter(Boolean).join(" · ");
     return `<article class="card opp">
@@ -2464,6 +2469,24 @@ function oppCardHtml(o){
         </div>
       </div></article>`;
   }
+/* an event NextPass found on the web: no applying through NextPass, just the host's own sign-up page */
+function foundCardHtml(o){
+  const d = oppDay(o.startsOn), facts = [o.ages, o.gender === "Any" ? "" : o.gender, o.cost].filter(Boolean).join(" · ");
+  return `<article class="card opp opp-found">
+      <div class="opp-date" aria-hidden="true"><span class="od-m">${esc(d.toLocaleDateString(LOC, {month:"short"}))}</span><span class="od-d">${d.getDate()}</span></div>
+      <div class="stack opp-body">
+        <div class="row" style="gap:8px"><span class="pill opp-kind k-${esc(o.kind)}">${oppKindLabel(o.kind)}</span><span class="pill plain found-tag">Found online</span>${o.host ? `<span class="small muted">${esc(o.host)}</span>` : ""}</div>
+        <h2 class="h3">${esc(o.title)}</h2>
+        <p class="small"><b>${esc(oppWhen(o))}</b></p>
+        ${o.location ? `<p class="small">${esc(o.location)}</p>` : ""}
+        ${facts ? `<p class="small muted">${esc(facts)}</p>` : ""}
+        ${o.details ? `<p class="small opp-details">${esc(o.details)}</p>` : ""}
+        <div class="row" style="gap:8px">
+          <a class="btn sm primary" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer nofollow">Sign up on their site<span class="sr-only"> for ${esc(o.title)} (opens in a new tab)</span></a>
+          ${S.owner ? `<button class="btn sm ghost" data-act="hideFound" data-id="${esc(o.id)}">Hide<span class="sr-only"> ${esc(o.title)}</span></button>` : ""}
+        </div>
+      </div></article>`;
+}
 function oppsView(){
   if(famLocked()) return famLockedView("Opportunities", "Find tryouts, showcases, tournaments and camps listed by clubs, college coaches and scouts.");
   const today = new Date().toLocaleDateString("en-CA"), can = canListOpps();
@@ -3779,6 +3802,7 @@ document.addEventListener("keydown", ev => {
 });
 
 ACTS.openRec = ds => { S.playerId = ds.id; S.view = "player"; S.preview = false; S.ptab = "recruit"; S.recSec = ds.sec; window.scrollTo(0,0); render(); };
+ACTS.hideFound = async ds => { const ok = await save(async () => { const {error} = await sb.from("web_opportunities").update({hidden:true}).eq("id", ds.id); if(error) throw error; }, "Hidden from everyone"); if(ok){ S.found = S.found.filter(o => o.id !== ds.id); render(); } };
 ACTS.delOpp = async ds => { const ok = await save(() => S.db.doc("opps/" + ds.id).delete(), "Opportunity deleted"); if(ok) schedule("opps"); };
 ACTS.oppClear = () => { S.oppKind = ""; S.oppGender = ""; S.oppQ = ""; render(); };
 ACTS.clubRecheck = async () => { await loadMe(); if(!clubWaiting()) toast("Your club is approved"); else toast("Still waiting. We'll update this page when it's approved."); };
