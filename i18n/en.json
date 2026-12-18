@@ -2690,7 +2690,6 @@
 "4498": "Girls",
 "4499": "ID camp",
 "4500": "Last day (if more than one)",
-"4506": "Listings come from coaches on {0}. Check the details with the host before you sign up or pay.",
 "4507": "More info and sign-up",
 "4508": "No upcoming opportunities yet",
 "4509": "Nothing matches",
@@ -7426,5 +7425,9 @@
 "9857": "{0} Check the details with the host before you sign up or pay.",
 "9858": "Most listings come from coaches on {0}. Ones marked “Found online” are tryouts, combines and camps {1} finds on the web every week, linked to the host's own sign-up page.",
 "9859": "Men",
-"9860": "Women"
+"9860": "Women",
+"9861": "Coaches and found online",
+"9862": "Coaches on {0}",
+"9863": "Listed by",
+"9864": "web"
 }

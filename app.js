@@ -258,7 +258,7 @@ const S = {ticks:{},
   chartSkill:"overall", preview:false, loading:true, noDb:false, notice:null, subClubId:undefined,
   profiles:[], comments:[], ptab:"dev", assets:null, publicSlug:null, pub:null,
   sessions:[], homeSessions:[], teamCal:[], calMonth:null, calDay:null, calTeam:"all", calKid:"all", sessTab:"plan", sessTeam:null, draft:null, tdPhase:"All", tdSkill:"", tdSearch:"", tdAllAges:false,
-  messages:[], chatTeam:null, pmessages:[], reactions:[], reactFor:null, opps:[], found:[], oppKind:"", oppGender:"", oppQ:"", meetings:[], teamCoaches:[], pmPlayer:null, pmTab:"chat", meetingId:null
+  messages:[], chatTeam:null, pmessages:[], reactions:[], reactFor:null, opps:[], found:[], oppSrc:"", oppKind:"", oppGender:"", oppQ:"", meetings:[], teamCoaches:[], pmPlayer:null, pmTab:"chat", meetingId:null
 };
 const APP_URL = location.origin + "/";
 /* Inside the NextPass iPhone and Android apps (mobile/ wraps this site): the stores don't allow buying plans
@@ -654,8 +654,8 @@ async function loadKey(key){
   if(staffOnly && !["owner","scouts","clubBilling","reports","blocks"].includes(key)) return;
   if(key === "reports" && !S.owner) return;
   /* college coaches and pro scouts only load their own details, shortlist and messages */
-  if(col && !["college","shortlist","interest","opps","apps","net","blocks"].includes(key)) return;
-  if(pro && !["pro","shortlist","interest","opps","apps","net","blocks"].includes(key)) return;
+  if(col && !["college","shortlist","interest","opps","found","apps","net","blocks"].includes(key)) return;
+  if(pro && !["pro","shortlist","interest","opps","found","apps","net","blocks"].includes(key)) return;
   if(key === "net" && fam) return;
   if((key === "college" && !col) || (key === "pro" && !pro) || (key === "shortlist" && fam) || (key === "sessions" && fam) || (key === "homeSessions" && !fam)) return;
   const byClub = t => fam ? sb.from(t).select("*") : sb.from(t).select("*").eq("club_id", cid);
@@ -664,8 +664,8 @@ async function loadKey(key){
   else if(key === "messages") q = byClub("messages").order("created_at", {ascending:false}).limit(600);
   else if(key === "pmessages") q = byClub("private_messages").order("created_at", {ascending:false}).limit(1500);
   else if(key === "opps") q = sb.from("opportunities").select("*").gte("starts_on", new Date(Date.now() - 60*86400000).toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1000);
-  /* tryouts, combines and ID camps NextPass finds on the web every week (update 055); families only */
-  else if(key === "found"){ if(!fam) return; q = sb.from("web_opportunities").select("*").gte("starts_on", new Date().toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1500); }
+  /* tryouts, combines and ID camps NextPass finds on the web every week (update 055) */
+  else if(key === "found"){ q = sb.from("web_opportunities").select("*").gte("starts_on", new Date().toLocaleDateString("en-CA")).order("starts_on", {ascending:true}).limit(1500); }
   else if(key === "reactions") q = byClub("message_reactions").order("created_at", {ascending:false}).limit(5000);
   else if(key === "requests") q = byClub("join_requests").order("created_at", {ascending:false}).limit(300);
   else if(key === "blocks") q = sb.from("user_blocks").select("*").eq("blocker", S.uid);
@@ -2492,8 +2492,9 @@ function oppsView(){
   if(famLocked()) return famLockedView("Opportunities", "Find tryouts, showcases, tournaments and camps listed by clubs, college coaches and scouts.");
   const today = new Date().toLocaleDateString("en-CA"), can = canListOpps();
   const q = S.oppQ.trim().toLowerCase();
-  const all = S.opps.filter(o => (o.endsOn || o.startsOn) >= today);
-  const list = all.filter(o => (!S.oppKind || o.kind === S.oppKind)
+  const web = (S.found || []).map(o => ({...o, found:true}));
+  const all = S.opps.concat(web).filter(o => (o.endsOn || o.startsOn) >= today);
+  const list = all.filter(o => (!S.oppSrc || (S.oppSrc === "web") === !!o.found) && (!S.oppKind || o.kind === S.oppKind)
       && (!S.oppGender || o.gender === S.oppGender || o.gender === "Any")
       && (!q || [o.title, o.host, o.location, o.ages, o.details].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.title.localeCompare(b.title));
@@ -2502,6 +2503,7 @@ function oppsView(){
       ${can && !S.oppsMissing ? `<button class="btn primary" data-act="modal" data-m="opp">Add a tryout or event</button>` : ""}</div>`;
   if(S.oppsMissing) return head + `<div class="card stack"><h2>Opportunities aren't switched on yet</h2><p class="muted">Your club admin needs to run the latest database update. Then listings show up here.</p></div>`;
   const tools = `<div class="lib-tools opp-tools">
+      ${web.length ? `<label class="f small" for="opp-src">Listed by<select id="opp-src" data-change="oppSrc"><option value="">Coaches and found online</option><option value="coach" ${S.oppSrc === "coach" ? "selected" : ""}>Coaches on ${APP_NAME}</option><option value="web" ${S.oppSrc === "web" ? "selected" : ""}>Found online</option></select></label>` : ""}
       <label class="f small" for="opp-kind">Type<select id="opp-kind" data-change="oppKind"><option value="">All types</option>${OPP_KINDS.map(([k,l]) => `<option value="${k}" ${S.oppKind === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="f small" for="opp-gender">Players<select id="opp-gender" data-change="oppGender"><option value="">Boys and girls</option><option value="Boys" ${S.oppGender === "Boys" ? "selected" : ""}>Boys</option><option value="Girls" ${S.oppGender === "Girls" ? "selected" : ""}>Girls</option></select></label>
       <form class="opp-search" data-form="oppSearch" role="search"><label class="f small" for="opp-q">Search<input type="search" id="opp-q" name="q" value="${esc(S.oppQ)}" placeholder="Place, club, school or age"></label><button class="btn" type="submit">Search</button></form>
@@ -2512,7 +2514,7 @@ function oppsView(){
     ? `<div class="card stack"><h2>Nothing matches</h2><p class="muted">Try another type or clear the search.</p><div><button class="btn" data-act="oppClear">Show all</button></div></div>`
     : `<div class="card stack"><h2>No upcoming opportunities yet</h2><p class="muted">${can ? (isCollege() ? "Add your program's ID camps, showcases and events so families can find them." : isPro() ? "Add your tryouts, combines and scouting events so families can find them." : "Add your club's tryouts, tournaments, camps and events so families can find them.") : "When clubs, college coaches and scouts add tryouts, events, showcases or camps, they show up here."}</p>${can ? `<div><button class="btn primary" data-act="modal" data-m="opp">Add a tryout or event</button></div>` : ""}</div>`;
   return head + tools + (list.length ? `<div class="opp-list">${list.map(card).join("")}</div>` : empty)
-    + `<p class="small muted">Listings come from coaches on ${APP_NAME}. Check the details with the host before you sign up or pay.</p>`;
+    + `<p class="small muted">${web.length ? `Most listings come from coaches on ${APP_NAME}. Ones marked “Found online” are tryouts, combines and camps ${APP_NAME} finds on the web every week, linked to the host's own sign-up page.` : `Listings come from coaches on ${APP_NAME}.`} Check the details with the host before you sign up or pay.</p>`;
 }
 /* emoji reactions on chat messages: one per person per message */
 const REACTS = [["👍","Thumbs up"],["👎","Thumbs down"],["❗","Important"],["❓","Question"],["😂","Laughing"]];
@@ -3805,7 +3807,7 @@ document.addEventListener("keydown", ev => {
 ACTS.openRec = ds => { S.playerId = ds.id; S.view = "player"; S.preview = false; S.ptab = "recruit"; S.recSec = ds.sec; window.scrollTo(0,0); render(); };
 ACTS.hideFound = async ds => { const ok = await save(async () => { const {error} = await sb.from("web_opportunities").update({hidden:true}).eq("id", ds.id); if(error) throw error; }, "Hidden from everyone"); if(ok){ S.found = S.found.filter(o => o.id !== ds.id); render(); } };
 ACTS.delOpp = async ds => { const ok = await save(() => S.db.doc("opps/" + ds.id).delete(), "Opportunity deleted"); if(ok) schedule("opps"); };
-ACTS.oppClear = () => { S.oppKind = ""; S.oppGender = ""; S.oppQ = ""; render(); };
+ACTS.oppClear = () => { S.oppSrc = ""; S.oppKind = ""; S.oppGender = ""; S.oppQ = ""; render(); };
 ACTS.clubRecheck = async () => { await loadMe(); if(!clubWaiting()) toast("Your club is approved"); else toast("Still waiting. We'll update this page when it's approved."); };
 ACTS.reactOpen = ds => openReact(ds.k, ds.id);
 ACTS.react = async ds => {
@@ -4084,7 +4086,7 @@ document.addEventListener("change", ev => {
   if(ev.target.dataset && ev.target.dataset.change === "childSel"){
     if(ev.target.value === "__add"){ ev.target.value = S.childId || ev.target.options[0].value; openModal(MODALS.addChild({})); return; }
     S.childId = ev.target.value; render(); const el = document.getElementById("sel-player"); if(el) el.focus(); return; }
-  if(ev.target.dataset && (ev.target.dataset.change === "oppKind" || ev.target.dataset.change === "oppGender")){ S[ev.target.dataset.change] = ev.target.value; render(); const el = document.getElementById(ev.target.id); if(el) el.focus(); return; }
+  if(ev.target.dataset && (ev.target.dataset.change === "oppKind" || ev.target.dataset.change === "oppGender" || ev.target.dataset.change === "oppSrc")){ S[ev.target.dataset.change] = ev.target.value; render(); const el = document.getElementById(ev.target.id); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "chatTeam"){ S.chatTeam = ev.target.value; render(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "homeTeam"){ S.homeTeam = ev.target.value; render(); const el = document.getElementById("home-team"); if(el) el.focus(); return; }
   if(ev.target.dataset && ev.target.dataset.change === "calTeam"){ S.calTeam = ev.target.value; render(); const el = document.getElementById("cal-team"); if(el) el.focus(); return; }
